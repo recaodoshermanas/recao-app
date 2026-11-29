@@ -2,6 +2,8 @@
 // Es gasto del mes: suma en la Cuenta de resultado, Cierre de mes, Tesorería y el resumen de Finanzas; y según la forma de pago
 // sale en Efectivo de los sobres, en el sobre del turno (Apertura de sobres y Finanzas → Caja) o en la caja fuerte.
 // Todo pasa por las funciones mantenimiento(s)_* (solo dirección). El documento (foto o PDF) se guarda y se lee en mantenimiento-foto.
+// #243: la misma pantalla sirve para «Oficina» (nuestra parte de los gastos de la oficina compartida): <Mantenimiento cat="oficina" />.
+// Mismo circuito (formas de pago, banco, sobres, caja fuerte, foto); en la Cuenta de resultados va en su propia línea «Oficina».
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "../../../src/lib/supabase.js";
 import { Cargando, Panel, Pestanas, avisar, hoyStr } from "../ui.jsx";
@@ -37,14 +39,28 @@ const ESTADOS = {
   no_encontrada: { label: "No encontrado en el banco", bg: "#FBEAE7", fg: "#B23A2C" },
   anterior: { label: "Sin comprobar (anterior)", bg: "#F0ECE2", fg: "#5E5444" },
 };
+// #243: textos de cada pestaña
+const TIPOS = {
+  mantenimiento: {
+    rpc: "mantenimientos_datos", titulo: "Mantenimiento", nuevo: "+ Nuevo mantenimiento", uno: "mantenimiento", vacio: "No hay mantenimiento con estos filtros.",
+    sub: "Reparaciones, técnicos, pintura, arreglos, material de obra… Es gasto del mes: sale en la Cuenta de resultado, Cierre de mes, Tesorería y el resumen de Finanzas. Mételo solo aquí (no como factura ni en «Otros gastos»).",
+    ejemplo: "Ej.: Fontanero baño", nuevoPanel: "Nuevo mantenimiento", editarPanel: "Editar mantenimiento",
+  },
+  oficina: {
+    rpc: "oficina_datos", titulo: "Oficina", nuevo: "+ Nuevo gasto de oficina", uno: "gasto de oficina", vacio: "No hay gastos de oficina con estos filtros.",
+    sub: "Nuestra parte de los gastos de la oficina compartida (alquiler, luz, internet, limpieza…). Mete solo nuestra parte, ya calculada: la app no divide nada. Es gasto del mes en que se paga y sale en la línea «Oficina» de la Cuenta de resultados. Mételo solo aquí (no como factura ni en Mantenimiento).",
+    ejemplo: "Ej.: Alquiler oficina noviembre", nuevoPanel: "Nuevo gasto de oficina", editarPanel: "Editar gasto de oficina",
+  },
+};
 const DONDE = {
-  efectivo_sobres: "Sale sola en Efectivo de los sobres como salida «Mantenimiento» y descuenta del efectivo disponible.",
+  efectivo_sobres: "Sale sola en Efectivo de los sobres como salida y descuenta del efectivo disponible.",
   efectivo_caja: "Cuenta como una factura pagada con «Efectivo de caja»: se resta de lo que debería haber en el sobre de ese día y turno (caja 1; si no hubo cierre de caja 1, caja 2) y sale en Finanzas → Caja.",
   caja_fuerte: "Descuenta del saldo de la caja fuerte (Finanzas → Caja).",
   banco_bbva: "Queda «Pendiente de ver en el banco» hasta que la app lo cruce con una salida de BBVA (transferencia o tarjeta).",
 };
 
-export function Mantenimiento() {
+export function Mantenimiento({ cat = "mantenimiento" }) {
+  const T = TIPOS[cat] || TIPOS.mantenimiento;
   const hoy = hoyStr();
   const [d, setD] = useState(null);
   const [fallo, setFallo] = useState(false);
@@ -54,7 +70,7 @@ export function Mantenimiento() {
   const [panel, setPanel] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const cargar = useCallback(async () => { try { setD(await sb.rpc("mantenimientos_datos")); setFallo(false); } catch (e) { setFallo(true); } }, []);
+  const cargar = useCallback(async () => { try { setD(await sb.rpc(T.rpc)); setFallo(false); } catch (e) { setFallo(true); } }, [T.rpc]);
   useEffect(() => { cargar(); }, [cargar]);
 
   const items = d?.items || [];
@@ -76,7 +92,7 @@ export function Mantenimiento() {
     setBusy(false);
   };
 
-  if (fallo) return <div className="card"><h2>Mantenimiento</h2><p className="empty">No se ha podido cargar. Recarga la página en un momento.</p></div>;
+  if (fallo) return <div className="card"><h2>{T.titulo}</h2><p className="empty">No se ha podido cargar. Recarga la página en un momento.</p></div>;
   if (!d) return <div className="card"><Cargando /></div>;
   const nConf = d.por_confirmar.length;
   const mesNombre = MESES[Number(hoy.slice(5, 7)) - 1];
@@ -86,10 +102,10 @@ export function Mantenimiento() {
       <div className="card">
         <div className="head" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div>
-            <h2>Mantenimiento</h2>
-            <p className="sub">Reparaciones, técnicos, pintura, arreglos, material de obra… Es gasto del mes: sale en la Cuenta de resultado, Cierre de mes, Tesorería y el resumen de Finanzas. Mételo solo aquí (no como factura ni en «Otros gastos»).</p>
+            <h2>{T.titulo}</h2>
+            <p className="sub">{T.sub}</p>
           </div>
-          <button className="btn-p" onClick={() => setPanel({ editar: { fecha: hoy, forma_pago: "" } })}>+ Nuevo mantenimiento</button>
+          <button className="btn-p" onClick={() => setPanel({ editar: { fecha: hoy, forma_pago: "" } })}>{T.nuevo}</button>
         </div>
         <div style={{ display: "flex", gap: 28, flexWrap: "wrap", margin: "14px 0 6px", alignItems: "flex-end" }}>
           <div><div className="sub">Este mes ({mesNombre})</div><div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.01em" }}>{eur(totalMes, 2)}</div></div>
@@ -99,12 +115,12 @@ export function Mantenimiento() {
             <label><span className="sr">Mes</span><select value={mes} onChange={(e) => setMes(e.target.value)}><option value="">Todos los meses</option>{MESES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m[0].toUpperCase() + m.slice(1)}</option>)}</select></label>
           </div>
         </div>
-        <Pestanas valor={tab} onChange={setTab} etiqueta="Vista" opciones={[{ id: "lista", label: "Mantenimiento" }, { id: "confirmar", label: "Por confirmar", n: nConf }]} />
+        <Pestanas valor={tab} onChange={setTab} etiqueta="Vista" opciones={[{ id: "lista", label: T.titulo }, { id: "confirmar", label: "Por confirmar", n: nConf }]} />
       </div>
 
       {tab === "lista" && (
         <div className="card" style={{ marginTop: 16 }}>
-          {!lista.length ? <p className="empty">No hay mantenimiento con estos filtros.</p> : (
+          {!lista.length ? <p className="empty">{T.vacio}</p> : (
             <div className="tabla-scroll">
               <table className="ranking es-tabla">
                 <thead><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Forma de pago</th><th>Comprobación</th><th className="r">Importe</th><th></th></tr></thead>
@@ -145,7 +161,7 @@ export function Mantenimiento() {
 
       {tab === "confirmar" && (
         <div className="card" style={{ marginTop: 16 }}>
-          <p className="sub">Salidas de BBVA que podrían ser el pago de un mantenimiento pero no se marcan solas: o hay más de una opción, o no cuadran al céntimo (margen de {eur(d.margen, 2)}). Tú decides.</p>
+          <p className="sub">Salidas de BBVA que podrían ser el pago de un {T.uno} pero no se marcan solas: o hay más de una opción, o no cuadran al céntimo (margen de {eur(d.margen, 2)}). Tú decides.</p>
           {!nConf ? <p className="empty">No hay nada por confirmar.</p> : d.por_confirmar.map((p) => (
             <div key={p.id} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", margin: "12px 0" }}>
               <strong>{p.concepto} · {eur(p.importe, 2)}</strong> <span className="pf" style={{ display: "inline" }}>del {fecha(p.fecha)}</span>
@@ -159,7 +175,7 @@ export function Mantenimiento() {
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
-                    <button className="btn-p" disabled={busy} onClick={() => accion("mantenimiento_confirmar", { p_id: p.id, p_mov: o.mov.id }, "Mantenimiento comprobado")}>Confirmar</button>
+                    <button className="btn-p" disabled={busy} onClick={() => accion("mantenimiento_confirmar", { p_id: p.id, p_mov: o.mov.id }, "Comprobado en el banco")}>Confirmar</button>
                     <button className="btn-txt" disabled={busy} onClick={() => accion("mantenimiento_descartar", { p_id: p.id, p_mov: o.mov.id }, "Propuesta descartada")}>No es este</button>
                   </div>
                 </div>
@@ -169,13 +185,14 @@ export function Mantenimiento() {
         </div>
       )}
 
-      {panel?.editar && <PanelMantenimiento m={panel.editar} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
-      {panel?.enlazar && <PanelEnlazar m={panel.enlazar} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
+      {panel?.editar && <PanelMantenimiento m={panel.editar} cat={cat} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
+      {panel?.enlazar && <PanelEnlazar m={panel.enlazar} cat={cat} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
     </>
   );
 }
 
-function PanelMantenimiento({ m, onClose, onListo }) {
+function PanelMantenimiento({ m, cat, onClose, onListo }) {
+  const T = TIPOS[cat] || TIPOS.mantenimiento;
   const nuevo = !m.id;
   const [f, setF] = useState({
     fecha: m.fecha || hoyStr(), concepto: m.concepto || "", importe: m.importe != null ? String(m.importe).replace(".", ",") : "",
@@ -211,19 +228,19 @@ function PanelMantenimiento({ m, onClose, onListo }) {
   const guardar = async () => {
     setBusy(true);
     try {
-      await sb.rpc("mantenimiento_guardar", { p: { id: m.id || null, fecha: f.fecha, concepto: f.concepto, importe: x, forma_pago: f.forma_pago, turno: f.forma_pago === "efectivo_caja" ? f.turno : null, proveedor: f.proveedor, num_factura: f.num_factura, nota: f.nota, ...(docPath ? { doc_path: docPath } : {}) } });
+      await sb.rpc("mantenimiento_guardar", { p: { id: m.id || null, categoria: cat, fecha: f.fecha, concepto: f.concepto, importe: x, forma_pago: f.forma_pago, turno: f.forma_pago === "efectivo_caja" ? f.turno : null, proveedor: f.proveedor, num_factura: f.num_factura, nota: f.nota, ...(docPath ? { doc_path: docPath } : {}) } });
       avisar("Guardado"); onListo();
     } catch (e) { avisar(msg(e), "mal"); setBusy(false); }
   };
   const borrar = async () => {
     if (!window.confirm(`¿Borrar «${m.concepto}»? Desaparece de todos los sitios (Cuenta de resultado, Cierre de mes, Tesorería, sobres, caja…).`)) return;
     setBusy(true);
-    try { await sb.rpc("mantenimiento_borrar", { p_id: m.id }); avisar("Mantenimiento borrado"); onListo(); }
+    try { await sb.rpc("mantenimiento_borrar", { p_id: m.id }); avisar("Borrado"); onListo(); }
     catch (e) { avisar(msg(e), "mal"); setBusy(false); }
   };
   const tieneDoc = docPath || m.doc;
   return (
-    <Panel titulo={nuevo ? "Nuevo mantenimiento" : "Editar mantenimiento"} onClose={onClose} ancho="460px"
+    <Panel titulo={nuevo ? T.nuevoPanel : T.editarPanel} onClose={onClose} ancho="460px"
       pie={<>{!nuevo && <button className="btn-txt peligro" disabled={busy} onClick={borrar}>Borrar</button>}<button className="btn-p" disabled={busy || leyendo || !ok} onClick={guardar}>{busy ? "Guardando…" : "Guardar"}</button></>}>
       <input ref={camara} type="file" accept="image/*" capture="environment" style={{ display: "none" }} aria-hidden="true" tabIndex={-1} onChange={elegirDoc} />
       <input ref={archivo} type="file" accept="image/*,application/pdf,.pdf" style={{ display: "none" }} aria-hidden="true" tabIndex={-1} onChange={elegirDoc} />
@@ -238,7 +255,7 @@ function PanelMantenimiento({ m, onClose, onListo }) {
         <label className="campo">Fecha de la factura<input type="date" value={f.fecha} onChange={set("fecha")} /></label>
         <label className="campo">Importe (€)<input inputMode="decimal" value={f.importe} onChange={set("importe")} placeholder="0,00" /></label>
       </div>
-      <label className="campo">Concepto<input value={f.concepto} maxLength={120} onChange={set("concepto")} placeholder="Ej.: Fontanero baño" /></label>
+      <label className="campo">Concepto<input value={f.concepto} maxLength={120} onChange={set("concepto")} placeholder={T.ejemplo} /></label>
       <div className="campo-t"><span>Forma de pago</span>
         <div className="seg seg-wrap">{["efectivo_sobres", "efectivo_caja", "caja_fuerte", "banco_bbva"].map((v) => <button key={v} aria-pressed={f.forma_pago === v} onClick={() => setF({ ...f, forma_pago: v })}>{FORMAS[v]}</button>)}</div>
       </div>
@@ -262,7 +279,8 @@ function PanelMantenimiento({ m, onClose, onListo }) {
   );
 }
 
-function PanelEnlazar({ m, onClose, onListo }) {
+function PanelEnlazar({ m, cat, onClose, onListo }) {
+  const T = TIPOS[cat] || TIPOS.mantenimiento;
   const [movs, setMovs] = useState(null);
   const [importe, setImporte] = useState(String(m.importe).replace(".", ","));
   const [desde, setDesde] = useState("");
@@ -282,7 +300,7 @@ function PanelEnlazar({ m, onClose, onListo }) {
   };
   return (
     <Panel titulo="Enlazar con el banco" sub={`${m.concepto} · ${eur(m.importe, 2)} · ${fecha(m.fecha)}`} onClose={onClose} ancho="480px">
-      <p className="sub">Busca la salida de BBVA que pagó este mantenimiento, o márcalo a mano con una nota.</p>
+      <p className="sub">Busca la salida de BBVA que pagó este {T.uno}, o márcalo a mano con una nota.</p>
       <div className="fila-campos">
         <label className="campo">Importe (€)<input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} /></label>
         <label className="campo">Desde<input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>

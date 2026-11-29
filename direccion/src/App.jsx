@@ -15,7 +15,7 @@ import { Inversiones } from "./finanzas/Inversiones.jsx"; // #40
 import { Mantenimiento } from "./finanzas/Mantenimiento.jsx"; // #42
 import { StockFinanzas } from "./finanzas/StockFinanzas.jsx"; // #120
 import { Plegable } from "./finanzas/Facil.jsx"; // #149
-import { CabCaja, CabSobres, CabBancos, CabPagos, CabCompras, CabMantenimiento, CabInversiones } from "./finanzas/DiaFacil.jsx"; // #149
+import { CabCaja, CabSobres, CabBancos, CabPagos, CabCompras, CabMantenimiento, CabOficina, CabInversiones } from "./finanzas/DiaFacil.jsx"; // #149, #243
 import { Glosario, ExplicaResumen, Recorrido } from "./finanzas/Guia.jsx"; // #142
 import { Horarios } from "./personas/Horarios.jsx";
 import { Solicitudes } from "./personas/Solicitudes.jsx";
@@ -310,6 +310,7 @@ export default function App() {
       pagos: <><CabPagos /><Plegable titulo="Detalle de facturas pendientes, posibles pagos y pagadas" abierta><PagosPendientes /></Plegable></>,
       inversiones: <><CabInversiones /><Plegable titulo="Lista y alta de inversiones" abierta><Inversiones /></Plegable></>,
       mantenimiento: <><CabMantenimiento /><Plegable titulo="Lista y alta de arreglos" abierta><Mantenimiento /></Plegable></>,
+      oficina: <><CabOficina /><Plegable titulo="Lista y alta de gastos de oficina" abierta><Mantenimiento cat="oficina" /></Plegable></>, // #243
     }[extra] || <Legado area={area.id} sub={extra} datos={datos} user={user} mesFoco={mesFoco} onEditMonth={editarMes} />;
     contenido = (
       <>

@@ -191,6 +191,15 @@ export const CabMantenimiento = () => (
     info3="Cuántos arreglos hay apuntados este año. Ejemplo: 7 arreglos." />
 );
 
+// #243: Oficina compartida (nuestra parte), misma forma que Mantenimiento
+export const CabOficina = () => (
+  <CabLista rpc="oficina_datos"
+    fija="Oficina: nuestra parte de los gastos de la oficina compartida (alquiler, luz, internet…)."
+    frase={(x) => (x.hayMes ? `Este mes llevamos ${x.mes} de gastos de oficina` : "Este mes no hay gastos de oficina")}
+    plural="oficina" titulo3="Nº de gastos"
+    info3="Cuántos gastos de oficina hay apuntados este año. Ejemplo: 12 gastos." />
+);
+
 export const CabInversiones = () => (
   <CabLista rpc="inversiones_datos"
     fija="Inversiones: compras que duran años (maquinaria, muebles, obras) y no son gasto del día a día."

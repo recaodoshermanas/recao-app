@@ -43,6 +43,7 @@ export function filasDetalle(mes) {
   if (n0(mes.marketing) > 0) add("Gastos fijos", "Marketing (gasto fijo, efectivo de sobres)", mes.marketing);
   (mes.lineas || []).forEach((l) => add("Otros gastos", l.concepto, l.importe));
   (mes.mantenimiento_det || []).forEach((l) => add("Mantenimiento", l.concepto, l.importe));
+  (mes.oficina_det || []).forEach((l) => add("Oficina", l.concepto, l.importe)); // #243
   if (n0(mes.inversiones) > 0) add("Inversiones (fuera del resultado)", "Inversiones del mes", mes.inversiones);
   return r;
 }

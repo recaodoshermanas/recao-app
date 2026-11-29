@@ -21,14 +21,14 @@ export function useRecaoData(user) {
         sb.select("proveedores", "select=*&activo=eq.true&order=nombre.asc"),
         sb.select("config", "select=*"),
         sb.select("inversiones", "select=id,fecha,concepto,importe&activo=eq.true&order=fecha.asc").catch(() => []), // #40: única fuente de las inversiones
-        sb.select("mantenimientos", "select=id,fecha,concepto,importe&activo=eq.true&order=fecha.asc").catch(() => []), // #42: única fuente del mantenimiento
+        sb.select("mantenimientos", "select=id,fecha,concepto,importe,categoria&activo=eq.true&order=fecha.asc").catch(() => []), // #42: única fuente del mantenimiento
       ]);
       setFacturas(facs);
       const mObj = {};
       const invMes = {};
       (invs || []).forEach(i => { (invMes[i.fecha.slice(0, 7)] ||= []).push({ id: String(i.id), concepto: i.concepto, amount: Number(i.importe) }); });
       const manMes = {};
-      (mants || []).forEach(i => { (manMes[i.fecha.slice(0, 7)] ||= []).push({ id: String(i.id), concepto: i.concepto, amount: Number(i.importe) }); });
+      (mants || []).forEach(i => { (manMes[i.fecha.slice(0, 7)] ||= []).push({ id: String(i.id), concepto: i.categoria === "oficina" ? `Oficina · ${i.concepto}` : i.concepto, amount: Number(i.importe) }); }); // #243: la oficina va junto al mantenimiento en esta vista antigua
       mes.forEach(m => { mObj[m.mes] = { ...m, inversiones: invMes[m.mes] || [], mantenimiento: manMes[m.mes] || [] }; });
       // #43: desde oct-2026 la paquetería de cada mes sale de los cobros de BBVA (+ correcciones a mano)
       try {

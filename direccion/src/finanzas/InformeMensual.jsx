@@ -15,7 +15,7 @@ const difPct = (a, b) => (!b || a == null ? "–" : `${a >= b ? "+" : "−"}${nu
 
 const CATS = [
   ["mercancia", "Compras de mercancía"], ["personal", "Personal"], ["local", "Local y suministros"],
-  ["servicios", "Servicios"], ["mantenimiento", "Mantenimiento y equipamiento"], ["impuestos", "Impuestos"], ["otros", "Otros"],
+  ["servicios", "Servicios"], ["mantenimiento", "Mantenimiento y equipamiento"], ["oficina", "Oficina"], ["impuestos", "Impuestos"], ["otros", "Otros"],
 ];
 
 function Tabla({ cols, filas }) {
@@ -159,10 +159,10 @@ const MET = {
   res_tienda: ["Resultado de la tienda", (v) => eur(v, 0)], res_paqueteria: ["Resultado de la paquetería", (v) => eur(v, 0)], resultado: ["Beneficio del negocio", (v) => eur(v, 0)],
   gastos: ["Gastos totales", (v) => eur(v, 0)], mercancia: ["Compras de mercancía (gasto)", (v) => eur(v, 0)], personal: ["Personal (total)", (v) => eur(v, 0)],
   local: ["Local y suministros", (v) => eur(v, 0)], servicios: ["Servicios", (v) => eur(v, 0)], impuestos: ["Impuestos", (v) => eur(v, 0)],
-  mantenimiento: ["Mantenimiento y equipamiento", (v) => eur(v, 0)], otros: ["Otros", (v) => eur(v, 0)],
+  mantenimiento: ["Mantenimiento y equipamiento", (v) => eur(v, 0)], oficina: ["Oficina", (v) => eur(v, 0)], otros: ["Otros", (v) => eur(v, 0)],
   descuadres_caja: ["Descuadres de caja", (v) => eur(v, 2)], dinero_total: ["Dinero total a fin de mes (bancos + efectivo)", (v) => eur(v, 0)],
 };
-const CATS_V2 = [["mercancia", "Compras de mercancía"], ["personal", "Personal"], ["local", "Local y suministros"], ["servicios", "Servicios"], ["mantenimiento", "Mantenimiento y equipamiento"], ["impuestos", "Impuestos"], ["otros", "Otros"]];
+const CATS_V2 = [["mercancia", "Compras de mercancía"], ["personal", "Personal"], ["local", "Local y suministros"], ["servicios", "Servicios"], ["mantenimiento", "Mantenimiento y equipamiento"], ["oficina", "Oficina"], ["impuestos", "Impuestos"], ["otros", "Otros"]];
 const CAT_NOMBRE = Object.fromEntries(CATS_V2);
 
 // tabla con los meses anteriores, la media, este mes y el mismo mes del año anterior

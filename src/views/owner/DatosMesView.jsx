@@ -112,8 +112,8 @@ export function DatosMesView({ facturas, monthlyData, config, onReload, initialM
     let vivo = true;
     const [a, m] = selMonth.split("-").map(Number);
     const sig = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
-    sb.select("mantenimientos", `select=id,concepto,importe&activo=eq.true&fecha=gte.${selMonth}-01&fecha=lt.${sig}-01&order=fecha.asc`)
-      .then((r) => { if (vivo) setMantenimiento((r || []).map((i) => ({ id: String(i.id), concepto: i.concepto, amount: Number(i.importe) }))); }).catch(() => {});
+    sb.select("mantenimientos", `select=id,concepto,importe,categoria&activo=eq.true&fecha=gte.${selMonth}-01&fecha=lt.${sig}-01&order=fecha.asc`)
+      .then((r) => { if (vivo) setMantenimiento((r || []).map((i) => ({ id: String(i.id), concepto: i.categoria === "oficina" ? `Oficina · ${i.concepto}` : i.concepto, amount: Number(i.importe) }))); }).catch(() => {}); // #243
     return () => { vivo = false; };
   }, [selMonth, monthlyData]);
 
@@ -348,7 +348,7 @@ export function DatosMesView({ facturas, monthlyData, config, onReload, initialM
       <Aviso z="otros" />
       </div>
 
-      <Bloque id="cm-mant" titulo="Mantenimiento" sub="solo lectura" pks={["confirmar"]} {...BL}>
+      <Bloque id="cm-mant" titulo="Mantenimiento y oficina" sub="solo lectura" pks={["confirmar"]} {...BL}>
       <div>
         {mantenimiento.length === 0 ? <div style={{ fontFamily: F, fontSize: "13px", color: C.mut, marginBottom: "8px" }}>Ninguno este mes.</div> : mantenimiento.map(i => (
           <div key={i.id} style={{ display: "flex", justifyContent: "space-between", gap: "8px", marginBottom: "8px", fontFamily: F, fontSize: "13px", color: C.char }}>
@@ -356,6 +356,8 @@ export function DatosMesView({ facturas, monthlyData, config, onReload, initialM
           </div>
         ))}
         <a href="#/finanzas/mantenimiento" style={{ fontFamily: F, fontSize: "12.5px", fontWeight: 600, color: C.blu }}>Gestionar en Mantenimiento</a>
+        <span style={{ fontFamily: F, fontSize: "12.5px", color: C.mut }}> · </span>
+        <a href="#/finanzas/gastos/oficina" style={{ fontFamily: F, fontSize: "12.5px", fontWeight: 600, color: C.blu }}>Gestionar en Oficina</a>
       </div>
       </Bloque>
 

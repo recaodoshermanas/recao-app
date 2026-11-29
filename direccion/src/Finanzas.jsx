@@ -19,6 +19,7 @@ const CATS = [
   { id: "servicios", label: "Servicios" },
   { id: "impuestos", label: "Impuestos" },
   { id: "mantenimiento", label: "Mantenimiento y equipamiento" },
+  { id: "oficina", label: "Oficina" }, // #243: nuestra parte de la oficina compartida (Gastos → Oficina)
   { id: "marketing", label: "Marketing" }, // #147
   { id: "otros", label: "Otros" },
 ];
@@ -493,12 +494,13 @@ const valorFila = (f, m) => (f.get ? f.get(m) : m[f.k]);
 const ENLACE = {
   ventas: "cierre", paqueteria: "cierre", personal: "cierre", ss: "cierre", local: "cierre", servicios: "cierre", impuestos: "cierre", otros: "cierre",
   descuadres_caja: "cierre", variacion_existencias: "cierre",
-  mercancia: "facturas", compras_mercancia: "facturas", mantenimiento: "mantenimiento", reparto_sobres: "sobres", marketing: "sobres", inversiones: "inversiones",
+  mercancia: "facturas", compras_mercancia: "facturas", mantenimiento: "mantenimiento", oficina: "oficina", reparto_sobres: "sobres", marketing: "sobres", inversiones: "inversiones",
 };
 const PANTALLA = {
   cierre: { l: "Cierre de mes", ruta: "#/finanzas/resultados/cierre" },
   facturas: { l: "Facturas", ruta: "#/finanzas/gastos/facturas" },
   mantenimiento: { l: "Mantenimiento", ruta: "#/finanzas/gastos/mantenimiento" },
+  oficina: { l: "Oficina", ruta: "#/finanzas/gastos/oficina" },
   sobres: { l: "Efectivo de sobres", ruta: "#/finanzas/efectivo/sobres" },
   inversiones: { l: "Inversiones", ruta: "#/finanzas/gastos/inversiones" },
 };
@@ -710,7 +712,7 @@ function DetalleMes({ mes, disponibles, onCambio, onEditMonth }) {
               <li key={l.concepto + i}>
                 <span className="n">{l.concepto}</span>
                 <select value={l.categoria} disabled={guardando === l.concepto} onChange={(e) => cambiar(l.concepto, e.target.value)} aria-label={`Categoría de ${l.concepto}`}>
-                  {CATS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  {CATS.filter((c) => c.id !== "oficina").map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
                 </select>
                 <span className="v">{eur(n0(l.importe), 2)}</span>
               </li>
@@ -723,6 +725,13 @@ function DetalleMes({ mes, disponibles, onCambio, onEditMonth }) {
             {mes.mantenimiento_det.map((l) => <li key={l.id}><span>{l.concepto}</span><span>{eur(n0(l.importe), 2)}</span></li>)}
           </ul>
           <a className="sub" href="#/finanzas/mantenimiento">Gestionar en Mantenimiento</a>
+        </>}
+        {(mes.oficina_det || []).length > 0 && <>
+          <h3 className="fh3">Oficina</h3>
+          <ul className="pq-l">
+            {mes.oficina_det.map((l) => <li key={l.id}><span>{l.concepto}</span><span>{eur(n0(l.importe), 2)}</span></li>)}
+          </ul>
+          <a className="sub" href="#/finanzas/gastos/oficina">Gestionar en Oficina</a>
         </>}
         {n0(mes.inversiones) > 0 && <p className="sub fuera">Inversiones (fuera del resultado): {eur(sinDecimales(mes.inversiones))}</p>}
       </div>
