@@ -49,20 +49,27 @@ import { DIAS_TXT, txtDia, PREG_FIJAS, LINEAS, COMO, dias, parteDe, nombreCorto,
 const CIERRE_PREG = ["¿Con qué te has quedado más insegura?", "¿Qué de estos cuatro días crees que no vas a saber hacer sola?", "¿Hay algo que te haya chocado de cómo trabajamos aquí?", "Dudas de la documentación que se llevó a casa. De paso te enteras de si la ha leído."];
 
 const ANTES = [["antes_cuenta", "Cuenta en la app creada y probada"], ["antes_horario", "Horario cargado, primer ciclo"], ["antes_sitio", "Sitio para sus cosas"], ["antes_equipo", "Equipo avisado"], ["antes_docs", "Documentación impresa"], ["antes_avisar", "Compañera del día 1 avisada"]];
-const DIA_KEYS = ["guion", "preguntas", "parte"];
+// #244: dirección solo marca a mano el aviso del día 1. El guion de los días 2 en adelante le sale a la compañera en su app (#242)
+// y «preguntas» y «parte» se marcan solos cuando ella cierra el turno con el parte. Si la app no tuviera el guion, poner false.
+const GUION_EN_APP = true;
+const AUTO_KEYS = ["preguntas", "parte"];
+const diaKeys = (d) => (d.n === 1 ? ["avisar", ...AUTO_KEYS] : GUION_EN_APP ? AUTO_KEYS : ["guion", ...AUTO_KEYS]);
 // Las acogidas de antes (#230) guardaban el día 1 como dia_guion / dia_parte
 const LEGADO = { d1_guion: "dia_guion", d1_parte: "dia_parte" };
 const ck = (a, k) => { const c = a.checks || {}; return k in c ? !!c[k] : !!(LEGADO[k] && c[LEGADO[k]]); };
-const diaHecho = (a, d) => DIA_KEYS.every((k) => ck(a, `d${d.n}_${k}`));
+// Una línea automática cuenta como hecha si ya está marcada o si hay parte de ese día
+const hechoDia = (a, d, k) => ck(a, `d${d.n}_${k}`) || (AUTO_KEYS.includes(k) && !!parteDe(a, d));
+const diaHecho = (a, d) => diaKeys(d).every((k) => hechoDia(a, d, k));
 const DESPUES = (a) => [
   ["despues_videos", "Adelantarle 2 vídeos"],
   ["despues_sola", `Dos preguntas al acabar su primer turno sola${a.primer_sola ? " · " + fechaCorta(a.primer_sola) : ""}`],
   ["despues_d15", `Repaso a los 15 días${a.ultimo_formacion ? " · " + fechaCorta(masDias(a.ultimo_formacion, 15)) : ""}`],
 ];
 const totales = (a) => {
-  const keys = [...ANTES.map(([k]) => k), ...dias(a).flatMap((d) => DIA_KEYS.map((k) => `d${d.n}_${k}`)), ...DESPUES(a).map(([k]) => k)];
-  const hechos = keys.filter((k) => ck(a, k)).length + (a.decision ? 1 : 0);
-  const total = keys.length + 1;
+  const keys = [...ANTES.map(([k]) => k), ...DESPUES(a).map(([k]) => k)];
+  const delDia = dias(a).flatMap((d) => diaKeys(d).map((k) => hechoDia(a, d, k)));
+  const hechos = keys.filter((k) => ck(a, k)).length + delDia.filter(Boolean).length + (a.decision ? 1 : 0);
+  const total = keys.length + delDia.length + 1;
   return { hechos, total, pct: Math.round((hechos / total) * 100) };
 };
 const pct = (a) => totales(a).pct;
@@ -217,6 +224,11 @@ function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
   const Casilla = ({ k, t, mini }) => (
     <button className={`aco-ck${ck(a, k) ? " done" : ""}`} onClick={() => marcar(k)} disabled={!activa} aria-pressed={ck(a, k)}><i /><span>{t}{mini && <small>{mini}</small>}</span></button>
   );
+  // #244: líneas que se marcan solas al cerrar la compañera su turno con el parte: no responden a la pulsación
+  const Auto = ({ d, k, t, mini }) => {
+    const h = hechoDia(a, d, k);
+    return <div className={`aco-ck aco-auto${h ? " done" : ""}`} aria-checked={h} role="checkbox" aria-disabled="true"><i /><span>{t}<small>{mini}{h ? "" : " · llega sola al cerrar ella el turno"}</small></span></div>;
+  };
   const Enlace = ({ t, onClick }) => <button className="aco-ck aco-ir" onClick={onClick}><i /><span>{t}</span></button>;
   return (
     <div className="aco">
@@ -243,10 +255,11 @@ function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
         const esHoy = d.fecha === hoy;
         const quien = quienLleva(a, d);
         const p = parteDe(a, d);
-        const hechas = DIA_KEYS.filter((k) => ck(a, `d${d.n}_${k}`)).length;
+        const ks = diaKeys(d);
+        const hechas = ks.filter((k) => hechoDia(a, d, k)).length;
         return (
           <div key={d.fecha} className={`aco-blk${esHoy ? " aco-hoy" : ""}`}>
-            <div className="aco-bh">Día {d.n} · {T.tit}<em>{esHoy ? "HOY · " : ""}{fechaCorta(d.fecha)} · {hechas} de 3</em></div>
+            <div className="aco-bh">Día {d.n} · {T.tit}<em>{esHoy ? "HOY · " : ""}{fechaCorta(d.fecha)} · {hechas} de {ks.length}</em></div>
             <div className="aco-lleva">{quien ? <>La lleva <b>{quien}</b>{d.n === 1 && a.acoge_id ? " (elegida a mano)" : ", la principal del turno"}</> : "Ese día no hay principal en el horario"}</div>
             {d.n === 1 && activa && (
               <label className="aco-sel aco-sel-in">Quién la lleva el día 1
@@ -256,9 +269,11 @@ function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
                 </select>
               </label>
             )}
-            <Casilla k={`d${d.n}_guion`} t={`Guion enviado a ${nombreCorto(quien) || "la compañera"}`} mini={`el guion del día ${d.n}`} />
-            <Casilla k={`d${d.n}_preguntas`} t="Las preguntas del cierre hechas" mini={`las dos fijas + la del día: «${T.preg}»`} />
-            <Casilla k={`d${d.n}_parte`} t="Parte de esa tarde recibido" mini="si se ha soltado · qué le ha costado · si la ve lista para mañana" />
+            {d.n === 1 ? <Casilla k="d1_avisar" t={`Avisar a ${nombreCorto(quien) || "la compañera"} de que hoy la lleva ella`} mini="en persona o por WhatsApp" />
+              : GUION_EN_APP ? <div className="aco-info">El guion le sale a {nombreCorto(quien) || "la compañera"} en su app · no hay que mandarle nada</div>
+              : <Casilla k={`d${d.n}_guion`} t={`Guion enviado a ${nombreCorto(quien) || "la compañera"}`} mini={`el guion del día ${d.n}`} />}
+            <Auto d={d} k="preguntas" t="Las preguntas del cierre hechas" mini={`las dos fijas + la del día: «${T.preg}»`} />
+            <Auto d={d} k="parte" t="Parte de esa tarde recibido" mini="si se ha soltado · qué le ha costado · si la ve lista para mañana" />
             {!p && d.fecha < hoy && !ck(a, `d${d.n}_parte`) && <div className="aco-lleva aco-rojo">Parte pendiente: nadie lo dejó al cerrar el turno de ese día.</div>}{/* #242 */}
             {p && (
               <>
@@ -400,7 +415,6 @@ function Guion({ a, hoy, n, setN, guardar, volver }) {
     if (d.n === 1) { patch.guion_para = a.acoge_final_id || null; guardar(a, patch, { guion_para_nombre: a.acoge_final_nombre || null }); }
     else guardar(a, patch);
   };
-  const kParte = `d${d.n}_parte`;
   return (
     <div className="aco">
       <button className="aco-back" onClick={volver}>← Ficha de {nombreCorto(a.nombre)}</button>
@@ -432,9 +446,10 @@ function Guion({ a, hoy, n, setN, guardar, volver }) {
       </div>
       <p className="aco-small">Dos fijas los cuatro días y una del día. Las contesta ella: sirven para ayudarla, no la califican. Lo que la califica es el parte de abajo.</p>
       <div className="aco-blk">
-        <div className="aco-bh">Las tres líneas a dirección<em>{ck(a, kParte) ? "recibidas" : "pendiente"}</em></div>
+        <div className="aco-bh">Las tres líneas a dirección<em>{hechoDia(a, d, "parte") ? "recibidas" : "pendiente"}</em></div>
         {LINEAS.map((t) => <div key={t} className="aco-ck"><i /><span>{t}</span></div>)}
-        <button className={`aco-ck${ck(a, kParte) ? " done" : ""}`} onClick={() => guardar(a, { checks: { ...(a.checks || {}), [kParte]: !ck(a, kParte) } })}><i /><span><b>Ya me las ha mandado</b> (marca «Parte de esa tarde recibido» del día {d.n})</span></button>
+        {/* #244: ya no se marca a mano: llega sola cuando la compañera cierra el turno con el parte */}
+        <div className={`aco-ck aco-auto${hechoDia(a, d, "parte") ? " done" : ""}`}><i /><span>{hechoDia(a, d, "parte") ? <b>Recibidas</b> : <b>Pendiente</b>}<small>{hechoDia(a, d, "parte") ? `«Parte de esa tarde recibido» del día ${d.n} está marcado` : `se marca sola cuando ${nombreCorto(quien) || "la compañera"} cierra el turno con el parte`}</small></span></div>
       </div>
     </div>
   );

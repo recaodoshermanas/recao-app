@@ -112,3 +112,7 @@ div.aco-ck i { border-radius: 50%; width: 8px; height: 8px; border: none; backgr
 :root[data-theme="dark"] .aco-blk.aco-hoy > .aco-bh em { color: #F6E3B8; }
 :root[data-theme="dark"] .aco-hist span.ok { background: #183421; color: #DDF3E1; }
 :root[data-theme="dark"] .aco-hist span.no { background: #3A1E19; color: #F6D3CB; }
+/* #244: líneas que se marcan solas (círculo de puntos mientras están pendientes) y línea informativa sin casilla */
+div.aco-ck.aco-auto i { width: 22px; height: 22px; border-radius: 50%; border: 2px dotted var(--ghost); background: none; }
+div.aco-ck.aco-auto.done i { background: var(--up); border: 2px solid var(--up); }
+.aco-info { border-top: 1px solid var(--grid); padding: 12px 15px; min-height: 48px; display: flex; align-items: center; font-size: 13.5px; color: var(--muted); }
