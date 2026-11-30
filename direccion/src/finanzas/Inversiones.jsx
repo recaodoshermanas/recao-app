@@ -23,7 +23,7 @@ function prepararFoto(file) {
   });
 }
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const FORMAS = { efectivo_sobres: "Efectivo sobres", banco_bbva: "Banco (BBVA)", sin_indicar: "Sin indicar" };
+const FORMAS = { efectivo_sobres: "Efectivo sobres", caja_fuerte: "Caja fuerte", banco_bbva: "Banco (BBVA)", sin_indicar: "Sin indicar" };
 const ESTADOS = {
   efectivo: { label: "Efectivo · sin banco", bg: "#EDE4F5", fg: "#5A3A7A" },
   pendiente: { label: "Pendiente de ver en el banco", bg: "#FBF0DA", fg: "#8A6410" },
@@ -207,9 +207,10 @@ function PanelInversion({ inv, onClose, onListo }) {
       </div>
       <label className="campo">Concepto<input value={f.concepto} maxLength={120} onChange={set("concepto")} placeholder="Ej.: Arcón congelador" /></label>
       <div className="campo-t"><span>Forma de pago</span>
-        <div className="seg">{[["efectivo_sobres", "Efectivo sobres"], ["banco_bbva", "Banco (BBVA)"]].map(([v, l]) => <button key={v} aria-pressed={f.forma_pago === v} onClick={() => setF({ ...f, forma_pago: v })}>{l}</button>)}</div>
+        <div className="seg seg-wrap">{[["efectivo_sobres", "Efectivo sobres"], ["caja_fuerte", "Caja fuerte"], ["banco_bbva", "Banco (BBVA)"]].map(([v, l]) => <button key={v} aria-pressed={f.forma_pago === v} onClick={() => setF({ ...f, forma_pago: v })}>{l}</button>)}</div>
       </div>
       {f.forma_pago === "efectivo_sobres" && <p className="sub">Sale sola en Efectivo de los sobres como salida «Inversión» y descuenta del efectivo disponible.</p>}
+      {f.forma_pago === "caja_fuerte" && <p className="sub">Descuenta del saldo de la caja fuerte (Finanzas → Caja). No sale en Efectivo de los sobres ni se busca en el banco. No la metas también como factura pagada con caja fuerte, o se descontaría dos veces.</p>}
       {f.forma_pago === "banco_bbva" && <p className="sub">Queda «Pendiente de ver en el banco» hasta que la app la cruce con una salida de BBVA.</p>}
       <label className="campo">Proveedor (opcional)<input list="inv-provs" value={f.proveedor} maxLength={120} onChange={set("proveedor")} /></label>
       <datalist id="inv-provs">{provs.map((p) => <option key={p} value={p} />)}</datalist>
