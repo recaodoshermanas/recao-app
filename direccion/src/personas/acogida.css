@@ -116,3 +116,15 @@ div.aco-ck i { border-radius: 50%; width: 8px; height: 8px; border: none; backgr
 div.aco-ck.aco-auto i { width: 22px; height: 22px; border-radius: 50%; border: 2px dotted var(--ghost); background: none; }
 div.aco-ck.aco-auto.done i { background: var(--up); border: 2px solid var(--up); }
 .aco-info { border-top: 1px solid var(--grid); padding: 12px 15px; min-height: 48px; display: flex; align-items: center; font-size: 13.5px; color: var(--muted); }
+
+/* #245: líneas dadas por buenas a mano, bloque del día 1 */
+div.aco-ck.aco-auto.aco-manual i { background: var(--amarillo); border: 2px solid var(--amarillo-hondo); }
+.aco-ck.aco-manual span { text-decoration: none; color: var(--text); }
+.aco-ck .aco-mnota { color: var(--amarillo-hondo) !important; font-weight: 600; }
+.aco-mbtn { margin-left: auto; white-space: nowrap; font-size: 12.5px; }
+.aco-mform { margin: 0 15px 12px; padding: 10px 12px; border: 1.5px dashed var(--amarillo-hondo); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.aco-mform label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.aco-mform input { font: inherit; font-size: 14px; padding: 9px 11px; border: 1px solid var(--ghost); border-radius: 10px; background: var(--card); color: var(--text); }
+.aco-mcuenta { color: var(--amarillo-hondo); font-weight: 600; }
+.aco-silencio b, .aco-silencio span { color: var(--down) !important; }
+.aco-silencio span { font-weight: 600; }

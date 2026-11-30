@@ -5,7 +5,7 @@
 import { useState, useEffect } from "react";
 import { F, SF, C } from "../lib/styles.js";
 import { sb } from "../lib/supabase.js";
-import { txtDia, guionDia, loQueLlevamos, nombreCorto, COMO, PREG_FIJAS } from "../lib/acogida.js";
+import { txtDia, guionDia, loQueLlevamos, nombreCorto, COMO, PREG_FIJAS, recepcionDia1, SILENCIOS, PENDIENTE_DIA1, A_MEDIAS_DIA1 } from "../lib/acogida.js";
 
 const diaDe = (x) => (x.dias || []).find((d) => d.fecha === x.fecha) || null;
 const sinComillas = (s) => String(s || "").replace(/[«»]/g, "");
@@ -14,7 +14,12 @@ export function AcogidaHoy({ estilo }) {
   const [lista, setLista] = useState(null);
   const [abierto, setAbierto] = useState({});
   useEffect(() => {
-    sb.rpc("acogida_mi_dia", {}).then((r) => setLista(Array.isArray(r) ? r : [])).catch(() => setLista([]));
+    const cargar = () => sb.rpc("acogida_mi_dia", {}).then((r) => setLista(Array.isArray(r) ? r : [])).catch(() => setLista((l) => l || []));
+    cargar();
+    // #245: la recepción de dirección se marca esa misma mañana: al volver a la app se recarga
+    const vis = () => { if (document.visibilityState === "visible") cargar(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => document.removeEventListener("visibilitychange", vis);
   }, []);
   if (!lista || !lista.length) return null;
   return lista.map((x) => {
@@ -39,12 +44,42 @@ export function AcogidaHoy({ estilo }) {
             {L.consejo && <div style={{ ...amar, fontWeight: 700 }}>· {L.consejo}</div>}
           </div>
         )}
+        {d.n === 1 && <Contado rec={x.recepcion} />}
         <div style={{ fontFamily: F, fontSize: 13.5, color: "#EDE7DC", lineHeight: 1.5, whiteSpace: "pre-wrap", marginTop: 10 }}>{completo ? g : resumen}</div>
         <button onClick={() => setAbierto((a) => ({ ...a, [x.acogida_id]: !completo }))} style={{ marginTop: 10, background: "none", border: "none", padding: 0, color: C.gold, fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{completo ? "Ver menos" : "Ver el guion completo →"}</button>
         <div style={{ fontFamily: F, fontSize: 11.5, color: "#9a927f", marginTop: 8, lineHeight: 1.4 }}>Al cerrar tu turno te pedirá lo que te diga {nombreCorto(x.nombre)} y cómo la ves.</div>
       </div>
     );
   });
+}
+
+// #245: el día 1, encima del guion, lo que dirección ya le ha contado en la recepción. Solo se lee.
+const ROJO = "#FF8E80";
+function Contado({ rec }) {
+  const R = recepcionDia1(rec);
+  const tit = { fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", marginTop: 8 };
+  const lin = { fontFamily: F, fontSize: 13, color: "#EDE7DC", lineHeight: 1.45 };
+  return (
+    <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #4A4A4A" }}>
+      <div style={{ ...tit, color: C.gold, marginTop: 0 }}>Lo que ya le ha contado dirección esta mañana</div>
+      {R.estado === "pendiente" ? <div style={{ ...lin, color: C.gold }}>{PENDIENTE_DIA1}</div> : (
+        <>
+          <div style={{ ...tit, color: "#9a927f" }}>Lo contado</div>
+          {R.contado.length ? R.contado.map((t) => <div key={t} style={lin}>✓ {t}</div>) : <div style={lin}>Ningún paso marcado como hecho.</div>}
+          {R.fuera.length > 0 && <>
+            <div style={{ ...tit, color: C.gold }}>Se ha quedado fuera · cuéntaselo tú</div>
+            {R.fuera.map((t) => <div key={t} style={{ ...lin, color: C.gold }}>→ {t}</div>)}
+          </>}
+          {R.faltan.length > 0 && <>
+            <div style={{ ...lin, color: C.gold, marginTop: 8 }}>{A_MEDIAS_DIA1}</div>
+            {R.faltan.map((t) => <div key={t} style={{ ...lin, color: "#9a927f" }}>? {t}</div>)}
+          </>}
+        </>
+      )}
+      <div style={{ ...tit, color: ROJO }}>Lo que no se le cuenta</div>
+      {SILENCIOS.map((t) => <div key={t} style={{ ...lin, color: ROJO, fontWeight: 600 }}>⛔ {t}</div>)}
+    </div>
+  );
 }
 
 // Cierre de turno: dos bloques por cada trabajadora nueva que lleva hoy

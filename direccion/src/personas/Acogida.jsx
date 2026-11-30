@@ -45,7 +45,7 @@ const PASOS = [
     do: ["Llama a {C} y dilo delante de las dos.", "Entrégale la documentación."],
     warn: "Entregada no es explicada. No te pongas a explicársela ahora: firmar no es haber leído." },
 ];
-import { DIAS_TXT, txtDia, PREG_FIJAS, LINEAS, COMO, dias, parteDe, nombreCorto, diaSola, loQueLlevamos, textoCopiar } from "../../../src/lib/acogida.js"; // #242: textos comunes con la app
+import { DIAS_TXT, txtDia, PREG_FIJAS, LINEAS, COMO, dias, parteDe, nombreCorto, diaSola, loQueLlevamos, textoCopiar, recepcionDia1, SILENCIOS, PENDIENTE_DIA1, A_MEDIAS_DIA1 } from "../../../src/lib/acogida.js"; // #242: textos comunes con la app
 const CIERRE_PREG = ["¿Con qué te has quedado más insegura?", "¿Qué de estos cuatro días crees que no vas a saber hacer sola?", "¿Hay algo que te haya chocado de cómo trabajamos aquí?", "Dudas de la documentación que se llevó a casa. De paso te enteras de si la ha leído."];
 
 const ANTES = [["antes_cuenta", "Cuenta en la app creada y probada"], ["antes_horario", "Horario cargado, primer ciclo"], ["antes_sitio", "Sitio para sus cosas"], ["antes_equipo", "Equipo avisado"], ["antes_docs", "Documentación impresa"], ["antes_avisar", "Compañera del día 1 avisada"]];
@@ -59,6 +59,9 @@ const LEGADO = { d1_guion: "dia_guion", d1_parte: "dia_parte" };
 const ck = (a, k) => { const c = a.checks || {}; return k in c ? !!c[k] : !!(LEGADO[k] && c[LEGADO[k]]); };
 // Una línea automática cuenta como hecha si ya está marcada o si hay parte de ese día
 const hechoDia = (a, d, k) => ck(a, `d${d.n}_${k}`) || (AUTO_KEYS.includes(k) && !!parteDe(a, d));
+// #245: líneas automáticas que dirección dio por buenas a mano (con nota) porque el parte no llegó
+const manualDe = (a, d, k) => (!parteDe(a, d) && (a.manuales || {})[`d${d.n}_${k}`]) || null;
+const nManuales = (a) => dias(a).reduce((n, d) => n + AUTO_KEYS.filter((k) => manualDe(a, d, k)).length, 0);
 const diaHecho = (a, d) => diaKeys(d).every((k) => hechoDia(a, d, k));
 const DESPUES = (a) => [
   ["despues_videos", "Adelantarle 2 vídeos"],
@@ -209,6 +212,15 @@ function Tarjeta({ a, hoy, onClick }) {
 
 function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
   const activa = a.estado === "en_curso" || a.estado === "borrador";
+  const [manual, setManual] = useState(null); // #245: { key: "n_clave", nota }
+  const darPorBuena = async (d, k) => {
+    const nota = (manual?.nota || "").trim();
+    if (!nota) { avisar("Escribe una nota para darla por buena", "mal"); return; }
+    setManual({ ...manual, enviando: true });
+    try { await sb.rpc("acogida_dar_por_buena", { p_acogida: a.id, p_n: d.n, p_clave: k, p_nota: nota }); setManual(null); avisar("Línea dada por buena a mano"); await recargar(); }
+    catch (e) { setManual({ ...manual, enviando: false }); avisar(e?.message ? `No se ha podido: ${e.message}` : "No se ha podido dar por buena", "mal"); }
+  };
+  const nMan = nManuales(a);
   const marcar = (k) => activa && guardar(a, { checks: { ...(a.checks || {}), [k]: !ck(a, k) } });
   const companeras = (equipo || []).filter((u) => u.activo && u.rol === "trabajadora" && u.id !== a.usuario_id);
   const ds = dias(a);
@@ -227,7 +239,28 @@ function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
   // #244: líneas que se marcan solas al cerrar la compañera su turno con el parte: no responden a la pulsación
   const Auto = ({ d, k, t, mini }) => {
     const h = hechoDia(a, d, k);
-    return <div className={`aco-ck aco-auto${h ? " done" : ""}`} aria-checked={h} role="checkbox" aria-disabled="true"><i /><span>{t}<small>{mini}{h ? "" : " · llega sola al cerrar ella el turno"}</small></span></div>;
+    const m = manualDe(a, d, k);
+    const puede = activa && !h && d.fecha < hoy && !parteDe(a, d);
+    if (m) return <div className="aco-ck aco-auto aco-manual done" aria-checked role="checkbox" aria-disabled="true"><i /><span>{t}<small className="aco-mnota">Dada por buena a mano{m.por ? ` por ${nombreCorto(m.por)}` : ""} el {fechaCorta(String(m.en).slice(0, 10))} · «{m.nota}»</small></span></div>;
+    return (
+      <>
+        <div className={`aco-ck aco-auto${h ? " done" : ""}`} aria-checked={h} role="checkbox" aria-disabled="true"><i /><span>{t}<small>{mini}{h ? "" : " · llega sola al cerrar ella el turno"}</small></span>
+          {puede && manual?.key !== `${d.n}_${k}` && <button className="btn-txt aco-mbtn" onClick={() => setManual({ key: `${d.n}_${k}`, nota: "" })}>Darla por buena</button>}
+        </div>
+        {puede && manual?.key === `${d.n}_${k}` && (
+          <div className="aco-mform">
+            <label>Nota para darla por buena (obligatoria)
+              <input autoFocus value={manual.nota} maxLength={300} placeholder="p. ej. «me lo contó de palabra»" onChange={(e) => setManual({ ...manual, nota: e.target.value })} />
+            </label>
+            <div className="aco-btns">
+              <button className="aco-btn" disabled={!manual.nota.trim() || manual.enviando} onClick={() => darPorBuena(d, k)}>Dar por buena</button>
+              <button className="aco-btn ghost" onClick={() => setManual(null)}>Cancelar</button>
+            </div>
+            <p className="aco-small">Quedará marcada como cerrada a mano, con la nota y la fecha. No es lo mismo que el parte de la compañera.</p>
+          </div>
+        )}
+      </>
+    );
   };
   const Enlace = ({ t, onClick }) => <button className="aco-ck aco-ir" onClick={onClick}><i /><span>{t}</span></button>;
   return (
@@ -239,6 +272,7 @@ function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
           {a.estado !== "en_curso" ? <span className="aco-tag gris">{a.estado === "borrador" ? "Borrador" : a.estado === "terminada" ? "Terminada" : "Cancelada"}</span> : a.decision ? <span className="aco-tag gris">Formación terminada</span> : null}</div>
         <div className="aco-pb"><i style={{ width: `${tot.pct}%` }} /></div>
         <div className="aco-row"><span>{tot.hechos} de {tot.total} pasos</span><span>{tot.pct} %</span></div>
+        {nMan > 0 && <div className="aco-row aco-mcuenta">{nMan === 1 ? "1 línea cerrada a mano" : `${nMan} líneas cerradas a mano`} por dirección, sin parte de la compañera</div>}
         {a.estado === "borrador" && <div className="aco-row aco-rojo">Aún no tiene fecha: coge sus días de los turnos de Formación en Horarios. <button className="btn-txt" onClick={() => ir("personas/horarios")}>Ir a Horarios</button></div>}
         {a.estado === "en_curso" && ds.length === 0 && <div className="aco-row aco-rojo">No tiene ningún turno de Formación en el horario: ponle sus días en Horarios. <button className="btn-txt" onClick={() => ir("personas/horarios")}>Ir a Horarios</button></div>}
         {faltaDecision(a, hoy) && <div className="aco-row aco-rojo">Ha acabado la formación y falta decidir si entra sola. <button className="btn-txt" onClick={() => ver("cierre")}>Abrir el cierre</button></div>}
@@ -272,9 +306,9 @@ function Ficha({ a, hoy, equipo, guardar, volver, ver, verGuion, recargar }) {
             {d.n === 1 ? <Casilla k="d1_avisar" t={`Avisar a ${nombreCorto(quien) || "la compañera"} de que hoy la lleva ella`} mini="en persona o por WhatsApp" />
               : GUION_EN_APP ? <div className="aco-info">El guion le sale a {nombreCorto(quien) || "la compañera"} en su app · no hay que mandarle nada</div>
               : <Casilla k={`d${d.n}_guion`} t={`Guion enviado a ${nombreCorto(quien) || "la compañera"}`} mini={`el guion del día ${d.n}`} />}
-            <Auto d={d} k="preguntas" t="Las preguntas del cierre hechas" mini={`las dos fijas + la del día: «${T.preg}»`} />
-            <Auto d={d} k="parte" t="Parte de esa tarde recibido" mini="si se ha soltado · qué le ha costado · si la ve lista para mañana" />
-            {!p && d.fecha < hoy && !ck(a, `d${d.n}_parte`) && <div className="aco-lleva aco-rojo">Parte pendiente: nadie lo dejó al cerrar el turno de ese día.</div>}{/* #242 */}
+            {Auto({ d, k: "preguntas", t: "Las preguntas del cierre hechas", mini: `las dos fijas + la del día: «${T.preg}»` })}
+            {Auto({ d, k: "parte", t: "Parte de esa tarde recibido", mini: "si se ha soltado · qué le ha costado · si la ve lista para mañana" })}
+            {!p && d.fecha < hoy && !ck(a, `d${d.n}_parte`) && <div className="aco-lleva aco-rojo">Parte pendiente: nadie lo dejó al cerrar el turno de ese día.{activa ? " Si te lo contó de otra forma, puedes darlo por bueno a mano con una nota." : ""}</div>}{/* #242 · #245 */}
             {p && (
               <>
                 <div className="aco-sub"><em>Lo que contestó ella · la ayuda, no la califica</em>
@@ -422,6 +456,7 @@ function Guion({ a, hoy, n, setN, guardar, volver }) {
       <p className="aco-cap">Un guion por día: cada día se le pide otra cosa</p>
       <div className="aco-seg">{ds.map((x) => <button key={x.n} className={x.n === d.n ? "on" : ""} onClick={() => { setN(x.n); setEstado(""); }}>Día {x.n}</button>)}</div>
       <p className="aco-cap">{fechaCorta(d.fecha)} · {T.tit} · {quien ? `la lleva ${nombreCorto(quien)}` : "ese día no hay principal en el horario"}</p>
+      {d.n === 1 && <ContadoDia1 rec={a.recepcion} />}
       {L && (
         <div className="aco-prev"><em>Lo que llevamos · {d.n === 2 ? "día 1" : `días 1 a ${d.n - 1}`}</em>
           {!L.hayAlgo && <span className="aco-small">Todavía no ha llegado ningún parte de los días anteriores.</span>}
@@ -451,6 +486,21 @@ function Guion({ a, hoy, n, setN, guardar, volver }) {
         {/* #244: ya no se marca a mano: llega sola cuando la compañera cierra el turno con el parte */}
         <div className={`aco-ck aco-auto${hechoDia(a, d, "parte") ? " done" : ""}`}><i /><span>{hechoDia(a, d, "parte") ? <b>Recibidas</b> : <b>Pendiente</b>}<small>{hechoDia(a, d, "parte") ? `«Parte de esa tarde recibido» del día ${d.n} está marcado` : `se marca sola cuando ${nombreCorto(quien) || "la compañera"} cierra el turno con el parte`}</small></span></div>
       </div>
+    </div>
+  );
+}
+
+// #245: el día 1, lo que dirección ya le ha contado en la recepción (sale de lo marcado en el modo guiado; no se edita)
+function ContadoDia1({ rec }) {
+  const R = recepcionDia1(rec);
+  return (
+    <div className="aco-prev"><em>Lo que ya le ha contado dirección esta mañana</em>
+      {R.estado === "pendiente" ? <span className="aco-small"><b>{PENDIENTE_DIA1}</b></span> : <>
+        <div className="aco-pr"><b>Lo contado</b>{R.contado.length ? R.contado.map((t) => <span key={t}>✓ {t}</span>) : <span>Ningún paso marcado como hecho</span>}</div>
+        {R.fuera.length > 0 && <div className="aco-pr"><b>Se ha quedado fuera · que se lo cuente ella</b>{R.fuera.map((t) => <span key={t}>→ {t}</span>)}</div>}
+        {R.faltan.length > 0 && <div className="aco-pr"><b>{A_MEDIAS_DIA1}</b>{R.faltan.map((t) => <span key={t}>? {t}</span>)}</div>}
+      </>}
+      <div className="aco-pr aco-silencio"><b>Lo que no se le cuenta</b>{SILENCIOS.map((t) => <span key={t}>⛔ {t}</span>)}</div>
     </div>
   );
 }

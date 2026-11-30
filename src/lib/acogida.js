@@ -55,5 +55,54 @@ export function textoLlevamos(L) {
   if (L.consejo) l.push(`· ${L.consejo}`);
   return l.join("\n") + "\n\n";
 }
+// #245: lo que dirección ya le ha contado el día 1 en la recepción de 30 minutos (modo guiado del panel), para la principal del día 1.
+// Una línea por cada uno de los nueve pasos, en el mismo orden que la recepción. No se escribe a mano: sale de lo marcado.
+export const PASOS_CONTADO = [
+  "Lo tenía todo preparado antes de que entrara: documentación y app",
+  "La ha presentado al equipo, a cada una por su nombre",
+  "La frase del día: hoy no tiene que rendir; que mire, pregunte y se equivoque",
+  "Sus cosas y el sitio: dónde deja el bolso, el baño, dónde come y cuándo descansa",
+  "La vuelta a la tienda: las zonas, el almacén y la cámara, la basura y el material de limpieza",
+  "Los productos por los que más preguntan los clientes y dónde están",
+  "Las tres cosas que pedimos (buen trato, rendir y llevarse bien) y que hay un plus cada mes",
+  "Lo que no se puede deshacer: «no lo sé, ahora te lo miro», errores al cobrar, caducados y alérgenos",
+  "Que hoy va contigo y que la documentación se la lleva a casa para leerla",
+];
+// Los tres silencios salen siempre, se haya hecho o no la recepción
+export const SILENCIOS = [
+  "No le menciones las cámaras.",
+  "No le cuentes cómo se pierde el plus ni nada del régimen disciplinario (fallos, plazos, sanciones).",
+  "No le expliques la documentación que se ha llevado a casa: eso lo hace dirección con ella más adelante.",
+];
+export function recepcionDia1(rec) {
+  const r = rec || {};
+  const hechos = (r.hechos || []).filter((i) => PASOS_CONTADO[i]);
+  const saltados = (r.saltados || []).filter((i) => PASOS_CONTADO[i] && !hechos.includes(i));
+  const terminada = (r.paso || 0) >= PASOS_CONTADO.length;
+  const empezada = terminada || hechos.length > 0 || saltados.length > 0;
+  const faltan = PASOS_CONTADO.map((_, i) => i).filter((i) => !hechos.includes(i) && !saltados.includes(i));
+  return {
+    estado: !empezada ? "pendiente" : terminada ? "hecha" : "a_medias",
+    contado: hechos.map((i) => PASOS_CONTADO[i]),
+    fuera: saltados.map((i) => PASOS_CONTADO[i]),
+    faltan: terminada ? [] : faltan.map((i) => PASOS_CONTADO[i]),
+  };
+}
+export const PENDIENTE_DIA1 = "Dirección todavía no ha hecho la recepción de esta mañana, o la ha hecho sin marcarla en el panel. Antes de empezar, pregúntale a dirección qué le ha contado.";
+export const A_MEDIAS_DIA1 = "Dirección no ha terminado de marcar la recepción. Estos pasos están sin marcar: pregúntale si se los ha contado.";
+export function textoDia1(rec) {
+  const R = recepcionDia1(rec);
+  const l = ["LO QUE YA LE HA CONTADO DIRECCIÓN ESTA MAÑANA"];
+  if (R.estado === "pendiente") l.push(PENDIENTE_DIA1);
+  else {
+    l.push("Lo contado:");
+    l.push(...(R.contado.length ? R.contado.map((t) => `· ${t}`) : ["· Ningún paso marcado como hecho"]));
+    if (R.fuera.length) { l.push("", "Se ha quedado fuera (cuéntaselo tú):"); l.push(...R.fuera.map((t) => `· ${t}`)); }
+    if (R.faltan.length) { l.push("", A_MEDIAS_DIA1); l.push(...R.faltan.map((t) => `· ${t}`)); }
+  }
+  l.push("", "⛔ LO QUE NO SE LE CUENTA:");
+  l.push(...SILENCIOS.map((t) => `⛔ ${t}`));
+  return l.join("\n") + "\n\n";
+}
 export const guionDia = (a, d) => txtDia(d.n).guion.replaceAll("{N}", nombreCorto(a.nombre)).replaceAll("{SOLA}", diaSola(a));
-export const textoCopiar = (a, d) => textoLlevamos(loQueLlevamos(a, d)) + guionDia(a, d);
+export const textoCopiar = (a, d) => (d.n === 1 ? textoDia1(a.recepcion) : "") + textoLlevamos(loQueLlevamos(a, d)) + guionDia(a, d);
