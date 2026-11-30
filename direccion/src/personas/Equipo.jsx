@@ -162,7 +162,7 @@ function Ficha({ persona, yo, onClose, onCambio }) {
       persona.eventual || sinTienda(persona) ? null : sb.rpc("plus_calculo", { p_uid: uid, p_anio: anio, p_mes: mes }).catch(() => null),
       persona.eventual || sinTienda(persona) ? null : sb.rpc("dias_debidos_resumen", { p_desde: hoy, p_hasta: hoy }).catch(() => null), // #197
     ]);
-    setD({ hor, vac: resumenCalendario(sal[0]?.dias_totales ?? totalDefecto(anio), vac.map((x) => x.fecha), sols, hoy), horas, f30, s90, plus: Array.isArray(plus) ? plus[0] : plus, proxVac: sols.filter((s) => s.estado === "aceptado" && s.fecha_fin >= hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0] , debe: deb && (deb.nomina || []).includes(uid) ? Number((deb.saldos || {})[uid] || 0) : null });
+    setD({ hor, vac: resumenCalendario(sal[0]?.dias_totales ?? totalDefecto(anio), vac.map((x) => x.fecha), sols, hoy), horas, f30, s90, plus: Array.isArray(plus) ? plus[0] : plus, sueltos: [anio, anio + 1].map((a) => ({ anio: a, usados: sols.filter((s) => s.clase === "suelto" && s.estado !== "rechazado" && Number(String(s.fecha_inicio).slice(0, 4)) === a).reduce((t, s) => t + (s.dias || 0), 0), pend: sols.filter((s) => s.clase === "suelto" && s.estado === "pendiente" && Number(String(s.fecha_inicio).slice(0, 4)) === a).reduce((t, s) => t + (s.dias || 0), 0) })), proxVac: sols.filter((s) => s.estado === "aceptado" && s.fecha_fin >= hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0] , debe: deb && (deb.nomina || []).includes(uid) ? Number((deb.saldos || {})[uid] || 0) : null });
   }, [persona, hoy, anio, mes]);
   useEffect(() => { setD(null); cargar(); }, [cargar]);
   if (!persona) return null;
@@ -198,6 +198,9 @@ function Ficha({ persona, yo, onClose, onCambio }) {
           {!persona.eventual && !sinTienda(persona) && (
             <div className="ficha-kpis">
               <div><span>Vacaciones que le quedan</span><b>{d.vac.restantes}</b><small>de {d.vac.total} · {d.vac.cogidos} cogidas{d.vac.pendientes ? ` · ${d.vac.pendientes} pendientes` : ""}</small></div>
+              {d.sueltos.map((x) => (
+                <div key={x.anio}><span>Días sueltos {x.anio}</span>{x.anio >= 2027 ? <><b>{Math.max(0, 3 - x.usados)}<small>/3</small></b><small>le quedan · {x.usados} usados{x.pend ? ` (${x.pend} pendientes)` : ""}</small></> : <><b>–</b><small>en {x.anio} no hay tope de sueltos (se piden como siempre)</small></>}</div>
+              ))}
               <div className={n0(d.f30) >= 3 ? "mal" : ""}><span>Fallos · 30 días</span><b>{d.f30 ?? "–"}<small>/4</small></b><small>{n0(d.s90)} de 3 falsedades en 90 días</small></div>
               {d.debe != null && <div className={d.debe > 0 ? "mal" : ""}><span>Días que debe</span><b>{d.debe}</b><small>turnos cubiertos desde la bolsa, menos devoluciones</small></div>}
               <div><span>Plus de {MESES[mes - 1]}</span><b>{d.plus ? eur(d.plus.total, 2) : "–"}</b><small>{d.plus ? `mensual ${pctTxt(d.plus.pct_mensual)} · trayectoria ${pctTxt(d.plus.pct_tray)}` : ""}</small></div>

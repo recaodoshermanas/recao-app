@@ -56,6 +56,12 @@ export function MisVacacionesView({ user }) {
   const anioHoy = Number(hoy.slice(0, 4));
   const anios = [...new Set([anioHoy, ...(anioHoy >= 2026 ? [anioHoy + 1] : []), ...sols.map((s) => Number(String(s.fecha_inicio).slice(0, 4))).filter((a) => a >= anioHoy)])].sort();
   const bloques = agruparRangos(vacDias, descansos);
+  // #246: 3 días sueltos por año natural (desde 2027). Cuentan pendientes y aprobados; los del año siguiente se abren cada 1 de diciembre.
+  const SUELTOS = 3;
+  const esV2 = ANIO >= 2027;
+  const sueltosUsados = solsAnio.filter((s) => s.clase === "suelto" && s.estado !== "rechazado").reduce((a, s) => a + (s.dias || 0), 0);
+  const sueltosQuedan = Math.max(0, SUELTOS - sueltosUsados);
+  const aunNoAbre = ANIO > anioHoy && hoy < `${anioHoy}-12-01`;
 
   const solicitar = async (fechas) => {
     if (!fechas.length) return;
@@ -108,8 +114,22 @@ export function MisVacacionesView({ user }) {
 
       {msg && <div style={{ fontFamily: F, fontSize: 13, color: C.char, background: C.gold, padding: "8px 12px", borderRadius: 10, marginTop: 12, textAlign: "center" }}>{msg}</div>}
 
-      {!abierto ? (
-        <button onClick={() => { setErrs([]); setAbierto(true); }} style={{ ...btnDark, fontSize: 15, padding: 14, marginTop: 12 }}>{hoy >= "2027-01-01" ? "+ Pedir días sueltos" : "+ Solicitar vacaciones"}</button>
+      {esV2 && (
+        <div style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "10px 13px", marginTop: 10, fontFamily: F, fontSize: 13, color: C.char, lineHeight: 1.45 }}>
+          <b>Días sueltos {ANIO}:</b> {sueltosQuedan === 0 ? `ya has gastado los ${SUELTOS}` : `te ${sueltosQuedan === 1 ? "queda" : "quedan"} ${sueltosQuedan} de ${SUELTOS}`}
+          <div style={{ fontSize: 11.5, color: C.mut, marginTop: 2 }}>Cuentan también los pendientes de aprobar. No se pueden coger en verano ni en periodo cerrado, y tienen que caer en un día que trabajes.</div>
+        </div>
+      )}
+      {aunNoAbre ? (
+        <div role="note" style={{ background: "#FBF3E2", border: "1px solid #F0DEB0", borderRadius: 12, padding: "11px 13px", marginTop: 12, fontFamily: F, fontSize: 13, color: "#7A5A12", lineHeight: 1.45, textAlign: "center" }}>
+          Los días sueltos de {ANIO} se pueden pedir a partir del 1 de diciembre de {anioHoy}.
+        </div>
+      ) : esV2 && sueltosQuedan === 0 && !abierto ? (
+        <div style={{ background: "#F3F3F4", borderRadius: 12, padding: "12px 13px", marginTop: 12, fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center" }}>
+          Ya has gastado tus {SUELTOS} días sueltos de {ANIO}.
+        </div>
+      ) : !abierto ? (
+        <button onClick={() => { setErrs([]); setAbierto(true); }} style={{ ...btnDark, fontSize: 15, padding: 14, marginTop: 12 }}>{esV2 ? "+ Pedir días sueltos" : "+ Solicitar vacaciones"}</button>
       ) : (
         <div style={{ marginTop: 12 }}>
           {errs.length > 0 && (
@@ -118,7 +138,7 @@ export function MisVacacionesView({ user }) {
               {errs.map((x, i) => <div key={i} style={{ fontFamily: F, fontSize: 12.5, color: C.red, lineHeight: 1.4, marginTop: i ? 4 : 0 }}>• {x}</div>)}
             </div>
           )}
-          <VacacionesPicker usuarioId={user.id} maxDias={Math.max(0, r.restantes)} submitLabel="Enviar" onSubmit={solicitar} onCancel={() => { setAbierto(false); setErrs([]); }} />
+          <VacacionesPicker usuarioId={user.id} anio={ANIO} maxDias={Math.max(0, esV2 ? Math.min(r.restantes, sueltosQuedan) : r.restantes)} submitLabel="Enviar" onSubmit={solicitar} onCancel={() => { setAbierto(false); setErrs([]); }} />
         </div>
       )}
 

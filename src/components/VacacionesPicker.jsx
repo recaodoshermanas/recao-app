@@ -9,8 +9,9 @@ const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const navBtn = { border: `1.5px solid ${C.brd}`, background: "#fff", borderRadius: 10, width: 34, height: 34, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
 
-export function VacacionesPicker({ usuarioId, maxDias, submitLabel = "Enviar solicitud", onSubmit, onCancel }) {
-  const [cursor, setCursor] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
+export function VacacionesPicker({ usuarioId, maxDias, submitLabel = "Enviar solicitud", onSubmit, onCancel, anio }) {
+  // #246: si se piden días del año siguiente, el calendario empieza en enero de ese año
+  const [cursor, setCursor] = useState(() => { const d = new Date(); return anio && anio > d.getFullYear() ? { y: anio, m: 0 } : { y: d.getFullYear(), m: d.getMonth() }; });
   const [mapa, setMapa] = useState({});
   const [sel, setSel] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
