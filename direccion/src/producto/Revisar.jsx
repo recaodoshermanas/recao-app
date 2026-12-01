@@ -395,6 +395,7 @@ function Nuevos({ d, P, U, cargar, otras }) {
                       <span className="pn">{p?.name || a.nombre}{p?.archivado ? " (archivado)" : ""}</span>
                       <span className="pf">{ORIGEN[a.origen]}{a.proveedor ? ` · ${a.proveedor}` : ""}{p?.category_name ? ` · ${p.category_name}` : ""} · {a.barcode || (a.sin_codigo ? "sin código" : "falta el código")} · {U.get(a.creado_por) || "sistema"} · {hace(a.creado_en)}</span>
                       {a.nombre_documento && a.nombre_documento !== a.nombre && <span className="pf">En factura: «{a.nombre_documento}»</span>}
+                      {Array.isArray(a.parecidos_vistos) && a.parecidos_vistos.length > 0 && <span className="pf" style={{ color: "#8A5A00" }}>Se le enseñaron parecidos y dijo que no eran: {a.parecidos_vistos.map((x) => `«${x.nombre}»`).join(", ")}</span>}
                       <Otras lista={a.product_id ? otras(a.product_id, "nuevos") : []} />
                     </td>
                     <td>{a._m.map(([k, t]) => chip(k, t))}{a.precio_marcado && chip("margen", `Precio marcado · ${eur(a.pvp, 2)}`)}{a.precio_marcado && !a.revisado && <span className="pf">Viene con el precio puesto: compruébalo y pulsa «Revisado».</span>}</td>
