@@ -52,7 +52,7 @@ export default function RecaoApp() {
       <Header user={user} onLogout={logout} />
       {user.rol === "trabajadora" && user.eventual && <EventualApp user={user} />}
       {user.rol === "trabajadora" && !user.eventual && <WorkerApp user={user} facturas={facturas} proveedores={proveedores} onReload={reload} />}
-      {user.rol === "admin" && <OwnerView facturas={facturas} monthlyData={monthlyData} proveedores={proveedores} config={config} onReload={reload} currentUser={user} />}
+      {user.rol === "admin" && <OwnerView facturas={facturas.filter((f) => !f.solo_stock) /* #252: las «solo para stock» no cuentan en finanzas */} monthlyData={monthlyData} proveedores={proveedores} config={config} onReload={reload} currentUser={user} />}
     </div>
   );
 }
