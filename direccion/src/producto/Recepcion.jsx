@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { sb } from "../../../src/lib/supabase.js";
 import { Panel, Pestanas, Cargando, avisar, fechaCorta, hace } from "../ui.jsx";
 import { eur, pct } from "../fmt.js";
+import { ChatAyuda } from "./ChatAyuda.jsx"; // #250
 
 const fn = (accion, datos = {}) => sb.fn("recepcion", { accion, ...datos });
 const numero = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return isFinite(n) ? n : null; };
@@ -42,6 +43,7 @@ export function Recepcion() {
     { id: "avisos", label: "Avisos", n: d.avisos.length },
     { id: "pedidos", label: "Pedidos" },
     { id: "proveedores", label: "Proveedores" },
+    { id: "chat", label: "Chat de ayuda" },
     { id: "ajustes", label: "Ajustes" },
   ];
   return (
@@ -55,6 +57,7 @@ export function Recepcion() {
         {tab === "avisos" && <ListaAvisos lista={d.avisos} onCambio={cargar} />}
         {tab === "pedidos" && <Pedidos proveedores={d.proveedores} onCambio={cargar} />}
         {tab === "proveedores" && <Fichas fichas={d.fichas} proveedores={d.proveedores} onCambio={cargar} />}
+        {tab === "chat" && <ChatAyuda />}
         {tab === "ajustes" && <Ajustes config={d.config} onCambio={cargar} />}
       </div>
     </>

@@ -4,6 +4,7 @@ import { IcoRight, IcoCheck } from "../../lib/icons.jsx";
 import { sb } from "../../lib/supabase.js";
 import { crearLector, abrirCamara, mensajeErrorCamara, MSG_SIN_LECTOR } from "../../lib/lectorCamara.js";
 import { Instrucciones } from "../../components/Instrucciones.jsx";
+import { ChatAyudaRecepcion } from "../../components/ChatAyudaRecepcion.jsx"; // #250
 
 // Recepción de pedidos: la trabajadora confirma lo que ha llegado. El stock sube con lo que ella confirma.
 const fn = (accion, datos = {}) => sb.fn("recepcion", { accion, ...datos });
@@ -837,6 +838,39 @@ function NoEsProducto({ l, onCambio, onAnadirExpo, hijos, onQuitar }) {
 // ---------- #249 · antes de dar de alta un producto nuevo: «¿Es alguno de estos?» y luego el código de barras ----------
 // Una línea NUEVO no deja confirmar hasta que la trabajadora ha visto los parecidos y ha escaneado el código (o «No tiene código»).
 const faltaComprobar = (l) => l.tipo === "venta" && l.emparejado === "nuevo" && !l.product_id && regaloDe(l) == null && numero(l.q) > 0 && !l.nuevo?.comprobado;
+// #250: cómo está cada línea, en texto, para el chat de ayuda (lo que ve la trabajadora y lo que le falta contestar)
+function lineaParaChat(l, aviso, avisoAsoc) {
+  const titulo = l.nuevo?.nombre || l.producto?.nombre || l.descripcion || "línea sin nombre";
+  const p = [titulo];
+  if (l.descripcion && l.descripcion !== titulo) p.push(`en el papel: «${l.descripcion}»`);
+  if (l.tipo !== "venta") { p.push(`no es producto (${l.no_producto_motivo || l.tipo || "otro"})`); return p.join(" · "); }
+  const u = Number(l.unidades_por || 1), qn = numero(l.q), cant = Number(l.cant_doc);
+  if (alPeso(l)) p.push(`al peso: ${fmt(l.q)} kg recibidos${l.cant_doc != null ? `, factura ${fmt(l.cant_doc)} kg` : ""}${importeNoCuadra(l) ? " · aviso «No cuadra con la factura»" : ""}`);
+  else {
+    if (l.cant_doc != null) p.push(`factura ${fmt(l.cant_doc)}${u > 1 + 1e-9 ? ` × ${fmt(u)} uds` : u < 1 - 1e-9 ? ` piezas (packs de ${packDe(u)})` : ""}${l.base_unit != null ? ` a ${dinero(l.base_unit)} €/ud sin IVA` : ""}`);
+    p.push(`contadas ${l.q === "" ? "?" : l.q}`);
+  }
+  if (l.uds_doc != null && Math.abs(qn - Number(l.uds_doc)) > 1e-3) p.push(`en rojo: «El documento dice ${fmt(l.uds_doc)}»`);
+  if (qn < 0 || Number(l.uds_doc) < 0) p.push("en negativo (devolución)");
+  if (regaloDe(l) != null) p.push("regalo");
+  else if (l.emparejado === "nuevo" && !l.product_id) p.push(l.nuevo?.comprobado ? "NUEVO: comprobado, se da de alta al confirmar" : "NUEVO");
+  else if (l.producto) p.push(`asociado a «${l.producto.nombre}»${l.producto.pvp != null ? ` (se vende a ${dinero(l.producto.pvp)} €)` : ""}`);
+  const pend = [];
+  if (!l.producto && l.emparejado !== "nuevo") pend.push("«¿Qué producto es?»");
+  if (faltaComprobar(l)) pend.push("«1 · Antes de darlo de alta: ¿es alguno de estos?» / escanear el código");
+  if (l.emparejado === "propuesta" && l.producto) pend.push("«Lo he asociado por el nombre. ¿Es este producto?»");
+  if (avisoAsoc) pend.push(`${avisoAsoc.motivos.join("; ")}. ¿Es el mismo producto?`);
+  if (aviso?.tipo === "bulto") pend.push("«Parece un bulto… ¿Cuántas unidades trae?»");
+  if (aviso?.tipo === "cambio") pend.push(`el coste por unidad pasa de ${dinero(aviso.actual)} € a ${dinero(aviso.nuevo)} € («Unidades por bulto» / «Sí, es correcto»)`);
+  if (cajaPorContestar(l)) pend.push("«¿Se venden sueltas?»");
+  if (l.cant_doc != null && !alPeso(l) && cant > 0 && qn > 0 && l.preg_no !== String(qn)) {
+    if (u > 1 + 1e-9 && Math.abs(qn - cant) < 1e-6) pend.push("«¿Se vende el pack como 1 unidad?»");
+    else if (Math.abs(u - 1) < 1e-9 && cant > qn && Number.isInteger(cant / qn) && cant / qn >= 2) pend.push(`«¿Se venden en packs de ${cant / qn}?»`);
+  }
+  if (decimalSinPeso(l)) pend.push("tiene decimales y va por unidades en la caja");
+  if (pend.length) p.push(`pendiente: ${pend.join(" + ")}`);
+  return p.join(" · ");
+}
 const resumenVistos = (lista) => (lista || []).map((p) => ({ id: p.id, nombre: p.nombre }));
 function ListaParecidos({ nombre, descripcion, supplierId, recepcionId, onElegir, onNinguno, compacto }) {
   const [lista, setLista] = useState(null);
@@ -1124,6 +1158,15 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
   const listaAviso = lineas.filter((l, i) => avisos[i]);
   const avisosAsoc = lineas.map((l) => avisoAsociacion(l, fichas));
   const listaAsoc = lineas.filter((l, i) => avisosAsoc[i]);
+  // #250: lo que ve el chat de ayuda de este pedido
+  const textosChat = lineas.map((l, i) => lineaParaChat(l, avisos[i], avisosAsoc[i]));
+  const lineasChat = lineas.map((l, i) => ({ k: String(l.id ?? l.k ?? `n${i}`), texto: textosChat[i], etiqueta: `${l.nuevo?.nombre || l.producto?.nombre || l.descripcion || "Línea sin nombre"}${textosChat[i].includes("pendiente:") ? " (pregunta algo)" : ""}`.slice(0, 80) }));
+  const contextoChat = () => ({
+    pantalla: abono ? "Revisar el pedido (abono)" : "Revisar el pedido", recepcion_id: rec.id, proveedor: rec.proveedor, via: rec.via, abono: !!abono,
+    documento: [tipoDoc(rec.doc_tipo), rec.doc_numero ? `nº ${rec.doc_numero}${rec.doc_numero_generado ? " (código interno)" : ""}` : null, rec.doc_fecha ? fechaDoc(rec.doc_fecha) : null].filter(Boolean).join(" · ") || null,
+    total: facImporte || null, aviso: msg || null, repetido: parecidas.length > 0,
+    lineas: textosChat.slice(0, 80), lineas_cortadas: textosChat.length > 80 ? textosChat.length : null,
+  });
   const listaPend = lineas.filter((l) => l.tipo === "venta" && !l.producto && (abono || numero(l.q) < 0 ? numero(l.q) !== 0 && !l.product_id : l.emparejado !== "nuevo" && numero(l.q) > 0));
   const pendientes = listaPend.length;
   const difs = lineas.filter((l) => l.uds_doc != null && Math.abs(numero(l.q) - Number(l.uds_doc)) > 1e-3).length;
@@ -1262,6 +1305,7 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
         </div>
         <div style={{ fontFamily: F, fontSize: 12, color: C.mut }}>{[tipoDoc(rec.doc_tipo), rec.doc_numero ? `${rec.doc_numero}${rec.doc_numero_generado ? " (código interno)" : ""}` : null, (rec.doc_tipo || rec.doc_numero || rec.doc_fecha) ? fechaDoc(rec.doc_fecha) : null, rec.total != null ? eur(rec.total) : null].filter(Boolean).join(" · ") || (manual ? "Sin factura: apunta lo que ha llegado" : "")}</div>
       </div>
+      <ChatAyudaRecepcion contexto={contextoChat} lineas={lineasChat} />
       {rec.prueba && <div style={{ fontFamily: F, fontSize: 12.5, background: "#EAF0F8", color: "#2F5C8F", borderRadius: 12, padding: "8px 12px" }}>Modo prueba hasta el inventario: se guarda todo, pero el stock de la caja aún no cambia. Los productos nuevos sí se dan de alta en la caja.</div>}
       <Aviso msg={msg} tipo={msg && /ya estaba|^He visto|^Hecho:/.test(msg) && !/No he podido leer/.test(msg) ? "bien" : "mal"} />
       {parecidas.map((p) => (
@@ -1566,6 +1610,7 @@ export function RecepcionView({ onContar }) {
     <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 12, maxWidth: 540, margin: "0 auto" }}>
       {input}
       <Instrucciones pantalla="recepcion" sinMargen />
+      <ChatAyudaRecepcion contexto={() => ({ pantalla: `Lista de pedidos por recepcionar (aún no ha abierto ninguno). En la lista: ${(lista || []).slice(0, 30).map((r) => `${r.proveedor}${r.estado === "esperando_documento" ? " (esperando la factura por correo)" : r.via === "email" ? " (factura recibida)" : " (sin terminar)"}`).join("; ") || "ninguno"}` })} />
       <p style={{ margin: 0, fontFamily: F, fontSize: 13, color: C.mut }}>Elige el pedido que acaba de llegar. El stock sube cuando confirmas.</p>
       {prueba && <div style={{ fontFamily: F, fontSize: 12.5, background: "#EAF0F8", color: "#2F5C8F", borderRadius: 12, padding: "8px 12px" }}>Modo prueba hasta el inventario: el stock de la caja aún no cambia. Ojo: los productos nuevos que des de alta sí entran en la caja.</div>}
       <Aviso msg={msg} />
