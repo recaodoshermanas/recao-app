@@ -447,8 +447,12 @@ function Incidencias({ lista, P, U, onHecho, otras, sec, vacio, titulo }) {
   const resolver = async (i, accion, txt) => {
     if (accion !== "descartar" && !window.confirm(txt)) return;
     setBusy(i.id);
-    try { const r = await fn("incidencia_resolver", { id: i.id, accion_resolver: accion }); avisar(r.resolucion || "Resuelta"); onHecho(); }
-    catch (e) { avisar(e.message || "No se ha podido", "mal"); }
+    try {
+      // #249: «Recibido con otro código» se resuelve en la base de datos (el cambio de código va al TPV desde allí)
+      const r = i.tipo === "otro_codigo" ? await sb.rpc("incidencia_otro_codigo_resolver", { p_id: i.id, p_poner: accion === "poner_codigo" }) : await fn("incidencia_resolver", { id: i.id, accion_resolver: accion });
+      avisar(r?.resolucion || "Resuelta"); onHecho();
+    }
+    catch (e) { avisar(msg(e), "mal"); }
     setBusy(null);
   };
   return (
@@ -466,7 +470,7 @@ function Incidencias({ lista, P, U, onHecho, otras, sec, vacio, titulo }) {
                 <tr key={i.id}>
                   <td><span className="pn">{i.barcode}</span><span className="pf">{U.get(i.creado_por) || "sistema"} · {hace(i.creado_en)}</span></td>
                   <td>
-                    <span className="pn">{i.tipo === "no_es_este" ? "«No es este producto»" : "Posible duplicado"}</span>
+                    <span className="pn">{i.tipo === "no_es_este" ? "«No es este producto»" : i.tipo === "otro_codigo" ? "Recibido con otro código" : "Posible duplicado"}</span>
                     {i.texto && <span className="pf">{i.texto}</span>}
                     {i.datos?.nombre && <span className="pf">Quería dar de alta: {i.datos.nombre}{i.datos.pvp ? ` a ${eur(i.datos.pvp, 2)}` : ""}{i.datos.proveedor ? ` (${i.datos.proveedor})` : ""}</span>}
                     {i.foto_url && <a className="btn-txt" href={i.foto_url} target="_blank" rel="noopener noreferrer">Ver foto</a>}
@@ -475,7 +479,8 @@ function Incidencias({ lista, P, U, onHecho, otras, sec, vacio, titulo }) {
                   <td style={{ minWidth: 230 }}>
                     {(i.tipo === "posible_duplicado" || i.datos?.nombre) && <button className="btn-p" disabled={busy === i.id} onClick={() => resolver(i, "reasignar", `Se le quita el código ${i.barcode} a «${ex?.name || "?"}» y se le pone a «${nombreNuevo || "el producto nuevo"}»${i.tipo === "no_es_este" ? ", que se da de alta ahora" : ""}. ¿Seguimos?`)}>El código es del nuevo</button>}{" "}
                     {i.tipo === "no_es_este" && i.datos?.nombre && <button className="btn-l" disabled={busy === i.id} onClick={() => resolver(i, "crear_sin_codigo", `Se da de alta «${i.datos.nombre}» sin código y «${ex?.name || "?"}» se queda con el código. ¿Seguimos?`)}>Crear el nuevo sin código</button>}{" "}
-                    <button className="btn-txt" disabled={busy === i.id} onClick={() => resolver(i, "descartar")}>Descartar: está bien</button>
+                    {i.tipo === "otro_codigo" && <button className="btn-l" disabled={busy === i.id} onClick={() => resolver(i, "poner_codigo", `«${ex?.name || "?"}» pasa a tener el código ${i.barcode} en el TPV (deja de tener el ${i.datos?.codigo_anterior || "que tenía"}). ¿Seguimos?`)}>Ponerle este código</button>}{" "}
+                    <button className="btn-txt" disabled={busy === i.id} onClick={() => resolver(i, "descartar")}>{i.tipo === "otro_codigo" ? "Dejarlo como está" : "Descartar: está bien"}</button>
                   </td>
                 </tr>
               );

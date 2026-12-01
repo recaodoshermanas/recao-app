@@ -872,7 +872,7 @@ function lineaParaChat(l, aviso, avisoAsoc) {
   return p.join(" · ");
 }
 const resumenVistos = (lista) => (lista || []).map((p) => ({ id: p.id, nombre: p.nombre }));
-function ListaParecidos({ nombre, descripcion, supplierId, recepcionId, onElegir, onNinguno, compacto }) {
+function ListaParecidos({ nombre, descripcion, supplierId, recepcionId, onElegir, onNinguno, compacto, paso = "1 · Antes de darlo de alta: " }) {
   const [lista, setLista] = useState(null);
   useEffect(() => {
     let vivo = true;
@@ -885,7 +885,7 @@ function ListaParecidos({ nombre, descripcion, supplierId, recepcionId, onElegir
   if (!lista.length) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ fontFamily: F, fontSize: compacto ? 12.5 : 14, fontWeight: 700, color: "#6B4A0C" }}>1 · Antes de darlo de alta: ¿es alguno de estos?</div>
+      <div style={{ fontFamily: F, fontSize: compacto ? 12.5 : 14, fontWeight: 700, color: "#6B4A0C" }}>{paso}¿es alguno de estos?</div>
       <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>Son productos que ya tenemos con un nombre parecido. Si es uno de ellos, tócalo y no se crea nada nuevo.</div>
       {lista.map((p) => (
         <button key={p.id} type="button" onClick={() => onElegir(p)} style={{ textAlign: "left", background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "8px 12px", minHeight: 48, fontFamily: F, cursor: "pointer", display: "flex", alignItems: "center", gap: 10 }}>
@@ -900,13 +900,19 @@ function ListaParecidos({ nombre, descripcion, supplierId, recepcionId, onElegir
     </div>
   );
 }
-function CompruebaNuevo({ l, supplierId, recepcionId, marcar, onCambio }) {
-  const ya = !!(l.nuevo?.codigo || l.nuevo?.sin_codigo); // dado de alta con la ficha: ya tiene código o «No tiene código»
-  const [vistos, setVistos] = useState(null); // null = aún en «¿es alguno de estos?»
-  const [codigo, setCodigo] = useState("");
-  const [sinCodigo, setSinCodigo] = useState(false);
+// #249 (cambio de Javi, 01/12): primero el CÓDIGO, que es lo más fiable, y después los parecidos.
+// 1) código (o «No tiene código») → si ya es de un producto, se asocia; 2) si no, «¿Es alguno de estos?»;
+//    a) elige uno sin código → se asocia y al confirmar se le guarda el código pasado; b) elige uno con OTRO código → aviso y, si confirma,
+//    se asocia sin tocar su código y queda para revisar; 3) ninguno → alta nueva con el código pasado.
+// codigoAsoc: lo que el servidor hace con el código al confirmar ({ product_id, codigo, otro }).
+const codigoAsoc = (p, codigo) => (codigo && p.barcode !== codigo ? { product_id: p.id, codigo, otro: p.barcode || null } : null);
+function PasosNuevo({ nombre, descripcion, supplierId, recepcionId, saltarCodigo, inicial, onAsociar, onNuevo, compacto }) {
+  const [paso, setPaso] = useState(saltarCodigo ? "parecidos" : "codigo");
+  const [codigo, setCodigo] = useState(inicial?.codigo || "");
+  const [sinCodigo, setSinCodigo] = useState(!!inicial?.sin_codigo);
   const [estado, setEstado] = useState("");
   const [existe, setExiste] = useState(null);
+  const [dudoso, setDudoso] = useState(null); // producto elegido que tiene otro código
   useEffect(() => {
     setExiste(null);
     if (sinCodigo || !codigo || codigo.length < 8) { setEstado(""); return; }
@@ -918,29 +924,52 @@ function CompruebaNuevo({ l, supplierId, recepcionId, marcar, onCambio }) {
     }).catch(() => vivo && setEstado("")), 300);
     return () => { vivo = false; clearTimeout(t); };
   }, [codigo, sinCodigo]);
-  const asociar = (p, porCodigo) => onCambio({ producto: { id: p.id, nombre: p.nombre, pvp: p.pvp }, product_id: p.id, emparejado: "ok", tipo: "venta", aviso_codigo: porCodigo ? p.nombre : undefined });
-  const listo = (v) => onCambio({ nuevo: { ...l.nuevo, comprobado: true, parecidos_vistos: v, ...(ya ? {} : { codigo: sinCodigo ? null : codigo, sin_codigo: sinCodigo }) } });
-  const ninguno = (v) => { if (ya) listo(v); else setVistos(v); };
+  const cod = sinCodigo ? null : codigo || null;
+  const elegir = (p) => {
+    if (cod && p.barcode && p.barcode !== cod) { setDudoso(p); return; }
+    onAsociar(p, { codigo_asoc: codigoAsoc(p, cod) });
+  };
+  const titulo = { fontFamily: F, fontSize: compacto ? 12.5 : 14, fontWeight: 700, color: "#6B4A0C" };
+  const enlace = { background: "none", border: "none", alignSelf: "flex-start", fontFamily: F, fontSize: 12.5, color: "#6B4A0C", textDecoration: "underline", cursor: "pointer", padding: 0 };
+  if (paso === "codigo") return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={titulo}>1 · Antes de darlo de alta: pasa el código de barras</div>
+      <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>Con la pistola o la cámara. Si el producto no trae código, marca «No tiene código».</div>
+      <CampoCodigo id={`pn-${nombre}`} codigo={codigo} setCodigo={setCodigo} sinCodigo={sinCodigo} setSinCodigo={setSinCodigo} estado={estado === "existe" ? "" : estado} />
+      {existe && (
+        <div style={{ ...card, padding: 12, border: `1.5px solid ${C.grn}` }}>
+          <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>Este código ya es de «{existe.nombre}»</div>
+          <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>PVP {eur(existe.pvp)}{existe.proveedor ? ` · ${existe.proveedor}` : ""}. No se crea nada nuevo: la línea va a ese producto.</div>
+          <button type="button" onClick={() => onAsociar(existe, { aviso_codigo: existe.nombre })} style={{ ...btnDark, background: C.grn, color: "#fff" }}>Vale, asociarlo a ese producto</button>
+        </div>
+      )}
+      {(sinCodigo || estado === "nuevo") && <button type="button" onClick={() => setPaso("parecidos")} style={{ ...btnDark, height: 48 }}>Seguir</button>}
+    </div>
+  );
+  if (dudoso) return (
+    <div style={{ ...card, padding: 12, border: `1.5px solid #C98A1B`, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>Este producto tiene otro código ({dudoso.barcode}). ¿Seguro que es el mismo?</div>
+      <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>«{dudoso.nombre}» · has pasado el {cod}. Lo normal es que NO sea el mismo (otro tamaño, envase nuevo o una promo). Si dices que sí, la línea va a ese producto, no se le cambia el código y dirección lo revisa.</div>
+      <button type="button" onClick={() => onAsociar(dudoso, { codigo_asoc: codigoAsoc(dudoso, cod) })} style={{ ...btnDark, height: 48 }}>Sí, es el mismo</button>
+      <button type="button" onClick={() => setDudoso(null)} style={{ ...btnPeq, borderColor: "#B9AE9A", color: "#4A4236" }}>No, volver a la lista</button>
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ fontFamily: F, fontSize: 12, color: C.mut }}>{cod ? `Código ${cod}: no está en la tienda.` : "Sin código."}</div>
+      <ListaParecidos compacto={compacto} paso="2 · " nombre={nombre} descripcion={descripcion} supplierId={supplierId} recepcionId={recepcionId}
+        onElegir={elegir} onNinguno={(v) => onNuevo({ codigo: cod, sin_codigo: sinCodigo, vistos: v })} />
+      {!saltarCodigo && <button type="button" onClick={() => setPaso("codigo")} style={enlace}>Volver al código</button>}
+    </div>
+  );
+}
+function CompruebaNuevo({ l, supplierId, recepcionId, marcar, onCambio }) {
+  const ya = !!(l.nuevo?.codigo || l.nuevo?.sin_codigo); // dado de alta con la ficha: ya tiene código o «No tiene código»
   return (
     <div style={{ background: "#FBF0DA", borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 8, border: marcar ? `2px solid ${C.red}` : "none" }}>
-      {vistos === null ? (
-        <ListaParecidos compacto nombre={l.nuevo?.nombre || l.descripcion} descripcion={l.descripcion} supplierId={supplierId} recepcionId={recepcionId} onElegir={(p) => asociar(p, false)} onNinguno={ninguno} />
-      ) : (
-        <>
-          <div style={{ fontFamily: F, fontSize: 12.5, fontWeight: 700, color: "#6B4A0C" }}>{vistos.length ? "2 · " : ""}Escanea el código de barras del producto</div>
-          {!vistos.length && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>No he encontrado nada parecido en la tienda.</div>}
-          <CampoCodigo id={`cn-${l.id ?? l.k}`} codigo={codigo} setCodigo={setCodigo} sinCodigo={sinCodigo} setSinCodigo={setSinCodigo} estado={estado === "existe" ? "" : estado} />
-          {existe && (
-            <div style={{ ...card, padding: 12, border: `1.5px solid ${C.grn}` }}>
-              <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>Este código ya es de «{existe.nombre}»</div>
-              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>PVP {eur(existe.pvp)}{existe.proveedor ? ` · ${existe.proveedor}` : ""}. No se crea nada nuevo: la línea va a ese producto.</div>
-              <button type="button" onClick={() => asociar(existe, true)} style={{ ...btnDark, background: C.grn, color: "#fff" }}>Vale, asociarlo a ese producto</button>
-            </div>
-          )}
-          {(sinCodigo || estado === "nuevo") && <button type="button" onClick={() => listo(vistos)} style={{ ...btnDark, height: 48 }}>Listo: se da de alta al confirmar</button>}
-          {vistos.length > 0 && <button type="button" onClick={() => setVistos(null)} style={{ background: "none", border: "none", alignSelf: "flex-start", fontFamily: F, fontSize: 12.5, color: "#6B4A0C", textDecoration: "underline", cursor: "pointer", padding: 0 }}>Volver a ver los parecidos</button>}
-        </>
-      )}
+      <PasosNuevo compacto saltarCodigo={ya} nombre={l.nuevo?.nombre || l.descripcion} descripcion={l.descripcion} supplierId={supplierId} recepcionId={recepcionId}
+        onAsociar={(p, extra) => onCambio({ producto: { id: p.id, nombre: p.nombre, pvp: p.pvp }, product_id: p.id, emparejado: "ok", tipo: "venta", aviso_codigo: undefined, codigo_asoc: null, ...extra })}
+        onNuevo={(r) => onCambio({ nuevo: { ...l.nuevo, comprobado: true, parecidos_vistos: r.vistos, ...(ya ? {} : { codigo: r.codigo, sin_codigo: r.sin_codigo }) } })} />
     </div>
   );
 }
@@ -971,6 +1000,7 @@ function Linea({ l, abono, manual, aviso, avisoAsoc, onCambio, onAsociar, marcar
           {regalo && <div style={{ fontFamily: F, fontSize: 12, color: "#1E6B3C" }}>Regalo: va al mismo producto{normal ? ` que «${normal.nuevo?.nombre || normal.producto?.nombre || normal.descripcion}»` : ""}, con coste 0.</div>}
           {!regalo && !devol && l.emparejado === "nuevo" && !l.product_id && l.nuevo?.auto && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>{l.nuevo?.comprobado ? <>Producto nuevo: se da de alta al confirmar{l.nuevo.sin_codigo ? " · sin código" : l.nuevo.codigo ? ` · ${l.nuevo.codigo}` : ""}</> : "No lo he encontrado en la tienda"}{l.precio_marcado != null ? ` (precio marcado ${eur(l.precio_marcado)})` : ""}. <button type="button" onClick={() => onAsociar("buscar")} style={{ ...btnDark, height: 48, marginTop: 8 }}>Ya existe</button></div>}
           {!regalo && l.emparejado === "nuevo" && !l.product_id && !l.nuevo?.auto && l.nuevo && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>PVP {eur(l.nuevo.pvp)}{l.nuevo.sin_codigo ? " · sin código" : l.nuevo.codigo ? ` · ${l.nuevo.codigo}` : ""} · se da de alta al confirmar. <button type="button" onClick={() => onAsociar("editar")} style={{ background: "none", border: "none", padding: 0, fontFamily: F, fontSize: 12, color: "#6B4A0C", textDecoration: "underline", cursor: "pointer" }}>Cambiar</button></div>}
+          {l.codigo_asoc && Number(l.codigo_asoc.product_id) === Number(l.product_id) && <div style={{ fontFamily: F, fontSize: 12, color: l.codigo_asoc.otro ? "#8A5A00" : "#1E6B3C", fontWeight: 600 }}>{l.codigo_asoc.otro ? `Has pasado el código ${l.codigo_asoc.codigo} y este producto tiene el ${l.codigo_asoc.otro}: no se le cambia; dirección lo revisa.` : `Al confirmar se le guarda el código ${l.codigo_asoc.codigo} para reconocerlo la próxima vez.`}</div>}
           {l.aviso_codigo && l.product_id && <div style={{ fontFamily: F, fontSize: 12, color: "#1E6B3C", fontWeight: 600 }}>El código escaneado ya era de «{l.aviso_codigo}»: va a ese producto, no se crea nada.</div>}
           {l.descripcion && l.descripcion !== titulo && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut }}>{l.via === "foto" ? "Leído: «" + l.descripcion + "»" : l.descripcion}</div>}
           {l.cant_doc != null && !alPeso(l) && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut }}>Factura: {fmt(l.cant_doc)}{u > 1 ? ` × ${fmt(u)} uds` : ""}{pack ? ` piezas = ${fmt(udsDoc(l.cant_doc, u))} packs de ${packDe(u)}` : ""}{l.base_unit != null ? ` · ${eur(l.base_unit)}/${pack ? "pack" : "ud"} sin IVA` : ""}</div>}
@@ -1233,6 +1263,9 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
         id: rec.id,
         lineas: lineas.map((l) => { const ce = costeExpo.get(l.id ?? l.k); return { id: l.id || undefined, product_id: l.product_id ?? l.producto?.id ?? null, uds_confirmadas: numero(l.q), tipo: l.tipo, no_producto_motivo: l.tipo !== "venta" ? (l.no_producto_motivo || "otro") : null, no_producto_texto: l.tipo !== "venta" ? l.no_producto_texto || null : null, expositor_de: l.expositor_de ?? undefined, unidades_por: l.unidades_por, descripcion: l.descripcion, nuevo: l.emparejado === "nuevo" && !l.product_id ? (ce != null ? { ...l.nuevo, coste: ce } : l.nuevo) : undefined, coste_sin_iva: ce != null && l.emparejado !== "nuevo" ? ce : l.emparejado === "nuevo" ? undefined : l.coste_txt ? subeCent(numero(l.coste_txt)) : manual && l.coste_ref != null ? l.coste_ref : undefined }; }),
       });
+      // #249: códigos pasados al asociar a un parecido: sin código → se le guarda; con otro → queda para revisar
+      const conCodigo = abono ? [] : lineas.filter((l) => l.codigo_asoc && Number(l.codigo_asoc.product_id) === Number(l.product_id ?? l.producto?.id)).map((l) => ({ product_id: Number(l.codigo_asoc.product_id), codigo: l.codigo_asoc.codigo, descripcion: l.descripcion || null }));
+      if (conCodigo.length) { try { await sb.rpc("recepcion_codigos_asociados", { p_recepcion_id: rec.id, p_items: conCodigo }); } catch (e) { console.error("códigos asociados", e); } }
       // #164: devolución dentro de una factura normal (líneas en negativo): después de confirmar se resta su stock
       if (!abono && lineas.some((l) => l.tipo === "venta" && numero(l.q) < 0)) {
         try {
@@ -1260,7 +1293,7 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
   );
   if (panel?.modo === "nuevo" || panel?.modo === "editar") {
     const l = panel.idx != null ? lineas[panel.idx] : null;
-    // #249: «Es nuevo» primero enseña los parecidos que ya tenemos
+    // #249: «Es nuevo» primero pide el código y luego enseña los parecidos que ya tenemos
     const nombreBusca = panel.modo === "nuevo" ? (panel.nombre || (l ? l.nuevo?.nombre || l.descripcion : "")) : "";
     if (panel.modo === "nuevo" && nombreBusca && !panel.vistos) return (
       <div style={{ padding: "18px 16px", display: "flex", flexDirection: "column", gap: 10, maxWidth: 540, margin: "0 auto" }}>
@@ -1269,14 +1302,14 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
           <button type="button" onClick={() => setPanel(null)} style={{ ...btnPeq, height: 38 }}>Volver</button>
         </div>
         <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>«{nombreBusca}»</div>
-        <ListaParecidos nombre={nombreBusca} descripcion={l?.descripcion} supplierId={prov?.supplier_id ?? rec.supplier_id} recepcionId={rec.id}
-          onElegir={(p) => { if (l) { cambiar(panel.idx, { producto: { id: p.id, nombre: p.nombre, pvp: p.pvp }, product_id: p.id, emparejado: "ok", tipo: "venta" }); setPanel(null); } else anadir({ ...p }, panel.expo); }}
-          onNinguno={(v) => setPanel((x) => (x ? { ...x, vistos: v } : x))} />
+        <PasosNuevo nombre={nombreBusca} descripcion={l?.descripcion} supplierId={prov?.supplier_id ?? rec.supplier_id} recepcionId={rec.id} inicial={{ codigo: panel.codigo }}
+          onAsociar={(p, extra) => { if (l) { cambiar(panel.idx, { producto: { id: p.id, nombre: p.nombre, pvp: p.pvp }, product_id: p.id, emparejado: "ok", tipo: "venta", nuevo: null, aviso_codigo: undefined, codigo_asoc: null, ...extra }); setPanel(null); } else { anadir({ ...p }, panel.expo); if (extra?.codigo_asoc) setLineas((ls) => ls.map((x, k) => (k === ls.length - 1 ? { ...x, codigo_asoc: extra.codigo_asoc } : x))); } }}
+          onNuevo={(r) => setPanel((x) => (x ? { ...x, vistos: r.vistos, codigo: r.codigo || "", sin_codigo: r.sin_codigo } : x))} />
       </div>
     );
     const inicial = l?.nuevo && !l.nuevo.auto && l.nuevo.pvp != null
       ? { ...l.nuevo, unidades: numero(l.q) }
-      : { codigo: panel.codigo || "", nombre: panel.nombre || (l ? (l.nuevo?.nombre || l.descripcion) : ""), unidades: l ? numero(l.q) || null : null, coste: l?.base_unit ?? null, marcado: l?.precio_marcado != null ? true : null, precio_marcado: l?.precio_marcado ?? null };
+      : { codigo: panel.codigo || "", sin_codigo: !!panel.sin_codigo, nombre: panel.nombre || (l ? (l.nuevo?.nombre || l.descripcion) : ""), unidades: l ? numero(l.q) || null : null, coste: l?.base_unit ?? null, marcado: l?.precio_marcado != null ? true : null, precio_marcado: l?.precio_marcado ?? null };
     return (
       <FichaProducto modo="pedido" recepcion={rec} proveedor={prov || { nombre: rec.proveedor, supplier_id: rec.supplier_id }} inicial={inicial}
         onCerrar={() => setPanel(null)}
