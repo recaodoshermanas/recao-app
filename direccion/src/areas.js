@@ -89,7 +89,7 @@ export const grupoDe = (subId) => PROD_GRUPOS.find((g) => g.subs.includes(subId)
 // La URL es #/finanzas/<apartado>/<pestaña>. Las pantallas "legado" vienen de la app (Facturas, Cierre de mes, Tesorería).
 export const FIN_PESTANAS = {
   dia: [{ id: "sobres", label: "Sobres" }, { id: "facturas", label: "Facturas" }, { id: "compras", label: "Compras" }, { id: "bancos", label: "Bancos" }, { id: "pagos", label: "Facturas pendientes de pago" }, { id: "mantenimiento", label: "Mantenimiento" }, { id: "oficina", label: "Oficina" }, { id: "inversiones", label: "Inversiones" }],
-  cierre: [{ id: "cierre", label: "Lista de cierre" }, { id: "caja", label: "Descuadres de caja" }],
+  cierre: [{ id: "cierre", label: "Lista de cierre" }, { id: "caja", label: "Caja fuerte y descuadres" }],
   como: [{ id: "resultados", label: "Cuenta de resultados" }, { id: "tesoreria", label: "Tesorería" }, { id: "historia", label: "La historia del dinero" }],
 };
 // #142: Finanzas se reorganiza por tareas. Los enlaces antiguos (#/finanzas/efectivo/caja, #/finanzas/banco/bancos…)

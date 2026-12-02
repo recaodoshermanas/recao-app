@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../src/lib/supabase.js";
 import { eur, num, pct, parseDate, mesAnio } from "../fmt.js";
 import { Que } from "./Guia.jsx"; // #142: botón «?» que explica cada cifra
+import { FraseFija, TresNumeros, Plegable as PlegableFin } from "./Facil.jsx"; // misma cabecera y plegables que el resto de Finanzas
 
 const n0 = (v) => Number(v) || 0;
 const fechaTxt = (f) => parseDate(f).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
@@ -13,18 +14,9 @@ const NUM = { textAlign: "right", whiteSpace: "nowrap" };
 
 const FRASE_FIJA = "Aquí ves cuánto dinero tenemos metido en mercancía en la tienda.";
 
-// #152: tarjeta plegada (cerrada por defecto) con su total y ✅ (todo bien) o ⚠️ (hay algo pendiente)
+// #152: tarjeta plegada (cerrada por defecto): la misma de todo Finanzas; ⚠️ solo si hay algo pendiente
 function Plegable({ titulo, total, aviso, children }) {
-  return (
-    <details className="card fpleg" style={{ margin: "14px 0", padding: "12px 16px" }}>
-      <summary style={{ cursor: "pointer", fontWeight: 700, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <span>{aviso ? "⚠️" : "✅"} {titulo}</span>
-        {total && <span className="sub" style={{ margin: 0, fontWeight: 400 }}>{total}</span>}
-        {aviso && <span className="sub" style={{ margin: 0, fontWeight: 400 }}>· {aviso}</span>}
-      </summary>
-      {children}
-    </details>
-  );
+  return <PlegableFin titulo={titulo} total={total || null} pendiente={aviso || null}>{children}</PlegableFin>;
 }
 
 function Kpi({ titulo, valor, sub, tono, que }) {
@@ -143,19 +135,16 @@ export function StockFinanzas() {
 
   return (
     <>
-      {/* #152: frase fija, frase respuesta y 3 números */}
-      <div className="card c12" style={{ marginBottom: 14 }}>
-        <p className="sub" style={{ marginTop: 0 }}>{FRASE_FIJA}</p>
-        <p style={{ fontSize: 22, fontWeight: 800, margin: "6px 0 14px" }}>Tenemos {eur(valor, 0)} en mercancía en la tienda</p>
-        <div className="grid sin-margen">
-          <Kpi titulo="Valor del stock" valor={eur(valor, 0)} que={`Lo que costaría comprar de nuevo todo lo que hay en la tienda hoy, con IVA y recargo (coste completo). Sale de la foto de la noche del ${fechaTxt(s.fecha)}. Si falta el coste de algún producto, ese producto no suma (sale en «Sin valorar»).`}
-            sub={difMes == null ? `${num(u.productos_con_stock)} productos con stock` : `${difMes >= 0 ? "↑" : "↓"} ${eur(Math.abs(difMes), 0)} ${difMes >= 0 ? "más" : "menos"} que a fin de ${mesAnio(`${mesAnt.mes}-01`)}`} />
-          <Kpi titulo="Stock parado" valor={eur(parado, 0)} sub={`${num(nParado)} productos sin venderse en 30 días o más`} tono={parado > 0 ? "mal" : ""}
-            que="Productos que llevan tiempo sin venderse (30 días o más). Es dinero dormido: está metido en mercancía que no se mueve. Los que nunca aparecen en las ventas cuentan como «90 días o más»." />
-          <Kpi titulo="Margen" valor={eur(margen, 0)} sub={n0(mp.pvp) ? `${pct(margen / n0(mp.pvp) * 100)} sobre el precio de venta` : ""} tono={margen < 0 ? "mal" : ""}
-            que={`Lo que ganaríamos si vendiéramos todo el stock a su precio de venta actual: precio de venta menos coste completo.${ejTxt}`} />
-        </div>
-      </div>
+      {/* #152: frase fija, frase respuesta y 3 números (mismo formato que el resto de Finanzas) */}
+      <FraseFija>{FRASE_FIJA}</FraseFija>
+      <TresNumeros frase={`Tenemos ${eur(valor, 0)} en mercancía en la tienda`} numeros={[
+        { t: "Valor del stock", v: eur(valor, 0), info: `Lo que costaría comprar de nuevo todo lo que hay en la tienda hoy, con IVA y recargo (coste completo). Sale de la foto de la noche del ${fechaTxt(s.fecha)}. Si falta el coste de algún producto, ese producto no suma (sale en «Sin valorar»).`,
+          flecha: { txt: difMes == null ? `${num(u.productos_con_stock)} productos con stock` : `${difMes >= 0 ? "↑" : "↓"} ${eur(Math.abs(difMes), 0)} ${difMes >= 0 ? "más" : "menos"} que a fin de ${mesAnio(`${mesAnt.mes}-01`).toLowerCase()}`, tono: "neutro" } },
+        { t: "Stock parado", v: eur(parado, 0), info: "Productos que llevan tiempo sin venderse (30 días o más). Es dinero dormido: está metido en mercancía que no se mueve. Los que nunca aparecen en las ventas cuentan como «90 días o más».",
+          flecha: { txt: `${num(nParado)} productos sin venderse en 30 días o más`, tono: parado > 0 ? "baja" : "neutro" } },
+        { t: "Margen", v: eur(margen, 0), info: `Lo que ganaríamos si vendiéramos todo el stock a su precio de venta actual: precio de venta menos coste completo.${ejTxt}`,
+          flecha: n0(mp.pvp) ? { txt: `${pct(margen / n0(mp.pvp) * 100)} sobre el precio de venta`, tono: margen < 0 ? "baja" : "neutro" } : null },
+      ]} />
 
       <Plegable titulo="Valor del stock y su evolución" total={eur(valor, 0)}>
       <div className="grid">

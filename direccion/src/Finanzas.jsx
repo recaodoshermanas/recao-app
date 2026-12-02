@@ -607,15 +607,15 @@ function Comparacion({ mes, disponibles }) {
   return (
     <div className="card c12">
       <h2>Comparación</h2>
-      <p className="sub">{mesAnio(mes.mes)} frente al mes anterior ({mesAnio(claveMes(mes.mes, -1))}) y al mismo mes del año anterior ({mesAnio(claveMes(mes.mes, -12))}). Verde = mejor, rojo = peor.</p>
+      <p className="sub">{mesAnio(mes.mes)} frente al mes anterior ({mesAnio(claveMes(mes.mes, -1))}){anio ? ` y al mismo mes del año anterior (${mesAnio(claveMes(mes.mes, -12))})` : `. Aún no hay datos de ${mesAnio(claveMes(mes.mes, -12)).toLowerCase()} para comparar con el año anterior`}. Verde = mejor, rojo = peor.</p>
       {!mes.cerrado && ant && <p className="sub" style={{ color: "#9A4A00", fontWeight: 700 }}>Compara un mes a medias con un mes completo.</p>}
       <div className="tabla-scroll">
         <table className="fpl comp">
-          <thead><tr><th /><th>{mesCorto(mes.mes)} {String(parseDate(mes.mes).getFullYear()).slice(2)}</th><th>Mes anterior</th><th>Diferencia</th><th>Año anterior</th><th>Diferencia</th></tr></thead>
+          <thead><tr><th /><th>{mesCorto(mes.mes)} {String(parseDate(mes.mes).getFullYear()).slice(2)}</th><th>Mes anterior</th><th>Diferencia</th>{anio && <><th>Año anterior</th><th>Diferencia</th></>}</tr></thead>
           <tbody>
             {filas.map((f) => (
               <tr key={f.k} className={f.b ? "b" : ""}>
-                <th>{f.l}</th><td>{num(n0(mes[f.k]))}</td>{celdas(f, ant)}{celdas(f, anio)}
+                <th>{f.l}</th><td>{num(n0(mes[f.k]))}</td>{celdas(f, ant)}{anio && celdas(f, anio)}
               </tr>
             ))}
           </tbody>
@@ -897,18 +897,21 @@ function ProveedoresTabla({ mesActual }) {
     const tend = completo && ma > 0 ? (mu - ma) / ma * 100 : null;
     return { ...p, t, total, n, tend };
   }).filter((p) => p.n > 0).sort((a, b) => b.total - a.total), [datos, cols, cur]);
+  const hayTend = filas.some((p) => p.tend != null); // la tendencia necesita 6 meses cerrados: hasta entonces no se enseña la columna
   return (
     <div className="grid">
       <div className="card c12">
         <div className="head">
           <div><h2>Proveedores</h2><p className="sub">Facturas registradas en la app. El detalle por proveedor existe desde julio de 2026.</p></div>
-          <select value={per} onChange={(e) => setPer(e.target.value)}>{PERIODOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-          <a className="enlace" href="#/finanzas/facturas">Ver facturas →</a>
+          <div className="filtros-t" style={{ marginBottom: 0, marginLeft: "auto", alignItems: "center" }}>
+            <label><span className="sr">Periodo</span><select value={per} onChange={(e) => setPer(e.target.value)}>{PERIODOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <a className="enlace" href="#/finanzas/dia/facturas">Ver facturas →</a>
+          </div>
         </div>
         {fallo ? <p className="sub">No se han podido cargar los proveedores.</p> : !datos ? <p className="sub">Cargando…</p> : (
           <div className="tabla-scroll">
             <table className="ranking">
-              <thead><tr><th>Proveedor</th>{cols.map((ym) => <th key={ym} className="r">{mesCorto(ym + "-01")}{ym === cur ? " (en curso)" : ""}</th>)}<th className="r">Total</th><th className="r">Facturas</th><th className="r" data-tip="Media mensual de los 3 últimos meses cerrados frente a la de los 3 anteriores. Sube = se compra más.">Tendencia</th></tr></thead>
+              <thead><tr><th>Proveedor</th>{cols.map((ym) => <th key={ym} className="r">{mesCorto(ym + "-01")}{ym === cur ? " (en curso)" : ""}</th>)}<th className="r">Total</th><th className="r">Facturas</th>{hayTend && <th className="r" data-tip="Media mensual de los 3 últimos meses cerrados frente a la de los 3 anteriores. Sube = se compra más.">Tendencia</th>}</tr></thead>
               <tbody>
                 {filas.map((p) => (
                   <tr key={p.clave}>
@@ -916,7 +919,7 @@ function ProveedoresTabla({ mesActual }) {
                     {cols.map((ym) => <td key={ym} className="r">{p.t(ym) ? eur(sinDecimales(p.t(ym))) : "–"}</td>)}
                     <td className="r b">{eur(sinDecimales(p.total))}</td>
                     <td className="r">{p.n}</td>
-                    <td className="r b" style={p.tend == null || Math.abs(p.tend) < 0.5 ? undefined : { color: p.tend > 0 ? "var(--down)" : "var(--up)" }}>{p.tend == null ? "–" : `${p.tend > 0 ? "↑" : p.tend < 0 ? "↓" : ""} ${pct(Math.abs(p.tend), 0)}`}</td>
+                    {hayTend && <td className="r b" style={p.tend == null || Math.abs(p.tend) < 0.5 ? undefined : { color: p.tend > 0 ? "var(--down)" : "var(--up)" }}>{p.tend == null ? "–" : `${p.tend > 0 ? "↑" : p.tend < 0 ? "↓" : ""} ${pct(Math.abs(p.tend), 0)}`}</td>}
                   </tr>
                 ))}
               </tbody>

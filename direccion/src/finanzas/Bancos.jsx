@@ -6,6 +6,8 @@ import { sb } from "../../../src/lib/supabase.js";
 import { Cargando, avisar } from "../ui.jsx";
 import { eur } from "../fmt.js";
 import { leerPdf, parsearTexto } from "../../../src/lib/caixaExtracto.js";
+// La base de datos escribe los importes del texto «Explicado por» en formato inglés (1,919.50 €): aquí se pasan al español (1.919,50 €)
+const esNum = (t) => String(t ?? "").replace(/\b(\d{1,3}(?:,\d{3})*)\.(\d{2})(?=\s*€)/g, (_, e, d) => `${e.replace(/,/g, ".")},${d}`);
 
 const fn = (accion, datos = {}) => sb.fn("bancos", { accion, ...datos });
 const BANCOS = ["BBVA", "CaixaBank"];
@@ -306,7 +308,7 @@ export function Bancos() {
         <div className="head" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div><h2>Movimientos</h2><p className="sub">{lista.length} movimientos · entradas <span style={{ color: "var(--up)", fontWeight: 700 }}>{eur(entra, 2)}</span> · salidas <span style={{ color: "var(--down)", fontWeight: 700 }}>{eur(-sale, 2)}</span> · diferencia <b>{eur(entra + sale, 2)}</b></p></div>
           <div className="filtros-t" style={{ marginBottom: 0 }}>
-            <label><span className="sr">Buscar</span><input type="search" value={fTexto} onChange={(e) => setFTexto(e.target.value)} placeholder="Buscar concepto u ordenante" style={{ minWidth: 190 }} /></label>
+            <label><span className="sr">Buscar</span><input type="search" value={fTexto} onChange={(e) => setFTexto(e.target.value)} placeholder="Buscar concepto u ordenante" style={{ minWidth: 230 }} /></label>
             <label><span className="sr">Etiqueta</span><select value={fEtq} onChange={(e) => setFEtq(e.target.value)}><option value="">Todas las etiquetas</option>{ETIQUETAS.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
             <label><span className="sr">Banco</span><select value={fBanco} onChange={(e) => setFBanco(e.target.value)}><option value="">Todos los bancos</option>{[...conectados].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
             <label><span className="sr">Explicación</span><select value={fExp} onChange={(e) => setFExp(e.target.value)}><option value="">Todos</option><option value="sin">Sin explicar</option></select></label>
@@ -323,7 +325,7 @@ export function Bancos() {
                   <tr key={m.id}>
                     <td style={{ whiteSpace: "nowrap" }}>{fecha(m.fecha_operacion)}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{C[m.cuenta_id]?.banco}</td>
-                    <td>{m.concepto || "—"}{m.contraparte && <span className="pf">{m.contraparte}</span>}</td>
+                    <td style={{ minWidth: 260 }}>{m.concepto || "—"}{m.contraparte && <span className="pf">{m.contraparte}</span>}</td>
                     <td className="r" style={{ fontWeight: 700, color: m.importe < 0 ? "var(--down)" : "var(--up)" }}>{m.importe > 0 ? "+" : ""}{eur(m.importe, 2)}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {editEtq === m.id ? (
@@ -337,7 +339,7 @@ export function Bancos() {
                     <td>
                       {!aplica(m) ? (prop[m.id] ? propDom(m) : <span className="pf">—</span>) : conc[m.id] ? (
                         <>
-                          {conc[m.id].ir ? <a className="enlace" href={conc[m.id].ir}>{conc[m.id].texto}</a> : conc[m.id].texto}
+                          {conc[m.id].ir ? <a className="enlace" href={conc[m.id].ir}>{esNum(conc[m.id].texto)}</a> : esNum(conc[m.id].texto)}
                           {conc[m.id].tipo === "manual" && <span className="pf">{conc[m.id].nota} · {conc[m.id].quien}, {fechaHora(conc[m.id].cuando)} · <button className="btn-txt" disabled={!!busy} onClick={() => quitarMano(m.id)}>Quitar</button></span>}
                           {conc[m.id].tipo === "venta_transferencia" && <span className="pf"><button className="btn-txt" disabled={!!busy} onClick={() => quitarVentaTr(m.id)}>{busy === `v-${m.id}` ? "Quitando…" : "Quitar marca"}</button></span>}
                           {conc[m.id].tipo === "manual" && puedeVentaTr(m) && (ventaTr === m.id ? formVentaTr(m) : <span className="pf"><button className="btn-l" disabled={!!busy} onClick={() => { setVentaTr(m.id); setDiaTr(""); }}>Es una venta cobrada por transferencia</button></span>)}

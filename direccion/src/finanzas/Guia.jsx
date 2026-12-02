@@ -3,11 +3,22 @@
 import { useEffect, useState } from "react";
 
 const CSS = `
+.gu-sec { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 18px 20px; margin-top: 12px; }
+.gu-sec > h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.gu-sec > .sub { margin: 4px 0 0; }
+.gu-sec > .gu-pie { margin: 14px 0 0; font-size: 14px; color: var(--text-2); }
+.gu-sec .gu-g { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 720px) { .gu-sec .gu-g { grid-template-columns: 1fr; } }
 .gu-b { background: none; border: 1px solid var(--line); border-radius: 99px; width: 22px; height: 22px; font-weight: 800; font-size: 12px; cursor: pointer; color: var(--text); margin-left: 6px; }
 .gu-t { margin: 10px 0 0; padding: 12px 14px; background: var(--grid); border-radius: var(--r-s); font-size: 14px; line-height: 1.5; }
 .gu-g { display: grid; gap: 8px; margin-top: 12px; }
-.gu-g details { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 14px; }
-.gu-g summary { font-weight: 700; cursor: pointer; }
+.gu-g details { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 11px 14px; align-self: start; }
+.gu-g summary { font-weight: 700; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.gu-g summary::-webkit-details-marker { display: none; }
+.gu-g summary::after { content: "›"; margin-left: auto; color: var(--text-2); font-size: 18px; line-height: 1; transition: transform .15s; }
+.gu-g details[open] summary::after { transform: rotate(90deg); }
+.gu-rec { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.gu-rec .gu-b { width: auto; height: auto; padding: 5px 12px; margin: 0; font-size: 13px; font-weight: 700; background: var(--card); }
 .gu-g p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
 .gu-tour { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 60; padding: 16px; }
 .gu-tour > div { background: var(--card); color: var(--text); border-radius: var(--r-l); padding: 24px; max-width: 460px; width: 100%; }
@@ -34,7 +45,7 @@ export const TERMINOS = [
 
 export function Glosario() {
   return (
-    <section className="panel">
+    <section className="gu-sec">
       <Estilo />
       <h2>Glosario de Finanzas</h2>
       <p className="sub">Los términos de Finanzas explicados sin palabras técnicas.</p>
@@ -50,6 +61,7 @@ export function Que({ texto }) {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
+      <Estilo />
       <button type="button" className="gu-b" aria-expanded={abierto} aria-label="¿Qué es esto?" title="¿Qué es esto?" onClick={() => setAbierto(!abierto)}>?</button>
       {abierto && <p className="gu-t">{texto}</p>}
     </>
@@ -58,16 +70,19 @@ export function Que({ texto }) {
 
 export function ExplicaResumen() {
   return (
-    <section className="panel">
+    <section className="gu-sec">
       <Estilo />
       <h2>Cómo leer estas cifras</h2>
+      <p className="sub">Qué es cada bloque de esta pantalla.</p>
       <div className="gu-g">
-        <details><summary>Dinero ahora mismo</summary><p>Suma de lo que hay hoy en BBVA, La Caixa (con la fecha del último PDF subido), el efectivo de los sobres y la caja fuerte. Se actualiza solo con lo que se apunta en Día a día.</p></details>
-        <details><summary>Ventas, resultado y % sobre ventas</summary><p>El resultado es lo que queda de las ventas tras pagar compras, gastos fijos y personal. No incluye las inversiones ni lo que se reparta. Se explica paso a paso en Cómo vamos → Cuenta de resultados.</p></details>
-        <details><summary>Avisos</summary><p>Cosas que conviene revisar (cierres de caja que faltan, descuadres, proveedores duplicados…). Cada aviso lleva a la pantalla donde se resuelve.</p></details>
-        <details><summary>Informe del mes</summary><p>Resumen del mes anterior que se prepara el día 10, con las mismas cifras de la cuenta de resultados.</p></details>
+        <details><summary>Banco, Efectivo y Ganado este mes</summary><p>Banco: lo que hay hoy en BBVA y La Caixa (La Caixa con la fecha del último PDF subido). Efectivo: los sobres guardados y la caja fuerte. Ganado este mes: el resultado del mes en curso hasta hoy, comparado con el mes anterior.</p></details>
+        <details><summary>Avisos</summary><p>Cosas que conviene revisar: cierres de caja que faltan, descuadres, compras que no cuadran con lo vendido, proveedores duplicados… Cada aviso lleva a la pantalla donde se resuelve.</p></details>
+        <details><summary>Beneficio estimado del mes</summary><p>Lo que ganaríamos este mes si se sigue vendiendo como en las últimas semanas. Se calcula de dos formas: con lo que estamos comprando y con el margen real de Epos. La diferencia entre las dos suele ser stock que se acumula o costes de Epos desactualizados.</p></details>
+        <details><summary>Cifras del mes y últimos 12 meses</summary><p>Venta, margen, gastos fijos y compras del mes en curso, y la evolución de ingresos y resultado de cada mes cerrado. El detalle está en Cómo vamos → Cuenta de resultados.</p></details>
+        <details><summary>Impuestos y stock</summary><p>El próximo plazo de impuestos con lo estimado y lo ya pagado en el banco, y cuánto dinero hay metido en mercancía. El stock completo está en la pestaña Stock.</p></details>
+        <details><summary>A dónde va cada 100 € e informe del mes</summary><p>Cómo se reparte cada 100 € que entran entre compras, personal, local y demás gastos, y el resumen del mes anterior que se prepara el día 10.</p></details>
       </div>
-      <p className="sub">¿Una palabra rara? Mírala en el <a href="#/finanzas/glosario">Glosario</a>.</p>
+      <p className="gu-pie">¿Una palabra rara? Mírala en el <a href="#/finanzas/glosario">Glosario</a>.</p>
     </section>
   );
 }
@@ -90,7 +105,7 @@ export function Recorrido() {
   return (
     <>
       <Estilo />
-      <button type="button" className="gu-b" style={{ width: "auto", padding: "0 10px", margin: "0 0 12px" }} onClick={() => setPaso(0)}>Recorrido</button>
+      <div className="gu-rec"><button type="button" className="gu-b" onClick={() => setPaso(0)}>Ver el recorrido</button></div>
       {paso >= 0 && (
         <div className="gu-tour" role="dialog" aria-modal="true" aria-label="Recorrido de Finanzas">
           <div>

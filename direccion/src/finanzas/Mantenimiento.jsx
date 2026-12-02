@@ -108,8 +108,7 @@ export function Mantenimiento({ cat = "mantenimiento" }) {
           <button className="btn-p" onClick={() => setPanel({ editar: { fecha: hoy, forma_pago: "" } })}>{T.nuevo}</button>
         </div>
         <div style={{ display: "flex", gap: 28, flexWrap: "wrap", margin: "14px 0 6px", alignItems: "flex-end" }}>
-          <div><div className="sub">Este mes ({mesNombre})</div><div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.01em" }}>{eur(totalMes, 2)}</div></div>
-          <div><div className="sub">En {hoy.slice(0, 4)}</div><div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.01em" }}>{eur(totalAnio, 2)}</div></div>
+          {/* Este mes y el total del año ya salen arriba, en los 3 números de la pestaña */}
           <div className="filtros-t" style={{ marginBottom: 0 }}>
             <label><span className="sr">Año</span><select value={anio} onChange={(e) => setAnio(Number(e.target.value))}>{anios.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
             <label><span className="sr">Mes</span><select value={mes} onChange={(e) => setMes(e.target.value)}><option value="">Todos los meses</option>{MESES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m[0].toUpperCase() + m.slice(1)}</option>)}</select></label>

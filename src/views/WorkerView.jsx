@@ -20,8 +20,17 @@ const importeNum = (v) => { let t = String(v ?? "").trim().replace(/\s/g, "").re
 const claveNum = (t) => String(t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+/, "");
 const sumaImportes = (fs) => fs.reduce((s, f) => s + (Number(f.importe) || 0), 0);
 
+// La nota de las facturas de recepción empieza por «Nº <número> · …»: el número ya sale al lado, no se repite
+const notaSinNumero = (f) => {
+  const n = String(f.nota || "");
+  if (!f.doc_numero) return n;
+  const quitar = `Nº ${f.doc_numero}`;
+  return n.startsWith(quitar) ? n.slice(quitar.length).replace(/^\s*·\s*/, "") : n;
+};
+
 export function WorkerView({ facturas, proveedores, onReload, user, panel = false }) {
   const [modo, setModo] = useState("lista");
+  const [verN, setVerN] = useState(60);
   const [editId, setEditId] = useState(null);
   const [proveedor, setProveedor] = useState("");
   const [importe, setImporte] = useState("");
@@ -152,13 +161,16 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
     });
   }, [panel, facturas, fq, fMes, fProv, fPago, fEstado, idsPend]);
   const meses = useMemo(() => [...new Set(facturas.map((f) => f.fecha.substring(0, 7)))].sort().reverse(), [facturas]);
+  useEffect(() => { setVerN(60); }, [fq, fMes, fProv, fPago, fEstado]);
   const provsFiltro = useMemo(() => { const m = new Map(); facturas.forEach((f) => { const k = claveProv(f.proveedor); if (k && !m.has(k)) m.set(k, f.proveedor); }); return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "es", { sensitivity: "base" })); }, [facturas]);
-  const sorted = [...visibles].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  const sortedTodas = [...visibles].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  // En el panel se enseñan por tandas (con 600 facturas la lista medía 50.000 px); los filtros y el total siguen contando todas
+  const sorted = panel ? sortedTodas.slice(0, verN) : sortedTodas;
   const grouped = {};
   sorted.forEach(f => { const mk = f.fecha.substring(0, 7); if (!grouped[mk]) grouped[mk] = []; grouped[mk].push(f); });
 
   return (
-    <div style={{ padding: "16px", maxWidth: 540, margin: "0 auto" }}>
+    <div style={{ padding: "16px", maxWidth: panel ? 860 : 540, margin: "0 auto" }}>
       <Dialog />
       {modo === "lista" ? (
         <>
@@ -215,7 +227,7 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
                         {f.doc_numero && f.recepcion_id && /^[A-Z0-9]{3}\d{6}(-\d+)?$/.test(f.doc_numero) && <span style={{ fontSize: "11px", fontWeight: 600, padding: "1px 7px", borderRadius: "999px", background: "#F0ECE2", color: "#5E5444" }}>código interno</span>}
                         {f.importe_provisional && <span title="Importe calculado con el archivo .EUR: se ajusta con el total del PDF cuando llegue" style={{ fontSize: "11px", fontWeight: 600, padding: "1px 7px", borderRadius: "999px", background: "#F0ECE2", color: "#5E5444" }}>importe provisional</span>}
                         {f.revisar && <span title={f.revisar} style={{ fontSize: "11px", fontWeight: 700, padding: "1px 7px", borderRadius: "999px", background: "#FFF1D4", color: "#8A5A00" }}>⚠ {f.revisar}</span>}
-                        {f.nota && <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>· {f.nota}</span>}
+                        {f.nota && notaSinNumero(f) && <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>· {notaSinNumero(f)}</span>}
                         {!canEdit && <span style={{ fontStyle: "italic", color: C.mutL }}>· de otra persona</span>}
                       </div>
                     </div>
@@ -234,6 +246,9 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
                 })}
               </div>
             ))
+          )}
+          {panel && sortedTodas.length > sorted.length && (
+            <button onClick={() => setVerN(verN + 100)} style={{ display: "block", width: "100%", marginTop: "12px", padding: "12px", border: `1.5px solid ${C.brd}`, borderRadius: "12px", background: "transparent", fontFamily: F, fontSize: "14px", fontWeight: 600, color: C.char, cursor: "pointer" }}>Ver más facturas ({sortedTodas.length - sorted.length} más)</button>
           )}
         </>
       ) : (

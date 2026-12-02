@@ -31,7 +31,7 @@ export function Legado({ area, sub, datos, user, mesFoco, onEditMonth, extra }) 
     case "personas/seleccion": vista = <Seleccion user={user} extra={extra} />; break;
     case "finanzas/tesoreria": vista = <Tesoreria />; break;
     case "finanzas/historia": vista = <HistoriaDinero />; break;
-    case "finanzas/cierre": vista = <DatosMesView facturas={facturas} monthlyData={monthlyData} config={config} onReload={reload} initialMonth={mesFoco} />; break;
+    case "finanzas/cierre": vista = <DatosMesView facturas={facturas} monthlyData={monthlyData} config={config} onReload={reload} initialMonth={mesFoco} ancho={820} />; break;
     case "finanzas/facturas": vista = <><CabFacturas facturas={facturas} /><Plegable titulo="Facturas, filtros y paquete del trimestre" abierta><PaqueteTrimestre facturas={facturas} /><WorkerView facturas={facturas} proveedores={proveedores} onReload={reload} user={user} panel /></Plegable></>; break;
     case "producto/analitica": vista = <AnalyticaView />; break;
     case "ajustes/general": vista = <AjustesView currentUser={user} />; break;

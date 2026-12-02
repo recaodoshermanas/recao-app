@@ -33,7 +33,7 @@ function Bloque({ id, titulo, sub, pks, cierre, abiertos, setAbiertos, children 
   );
 }
 
-export function DatosMesView({ facturas, monthlyData, config, onReload, initialMonth }) {
+export function DatosMesView({ facturas, monthlyData, config, onReload, initialMonth, ancho }) {
   // #76: desde octubre de 2026 salen todos los meses hasta el actual, aunque aún no tengan nada guardado
   const desdeOct = [];
   for (let m = "2026-10"; m <= currentMK; ) { desdeOct.push(m); const [a, n] = m.split("-").map(Number); m = n === 12 ? `${a + 1}-01` : `${a}-${String(n + 1).padStart(2, "0")}`; }
@@ -240,7 +240,7 @@ export function DatosMesView({ facturas, monthlyData, config, onReload, initialM
   const totalFacturas = facturasMonth.reduce((s, f) => s + (Number(f.importe) || 0), 0);
 
   return (
-    <div style={{ padding: "20px", maxWidth: 540, margin: "0 auto", paddingBottom: "60px" }}>
+    <div style={{ padding: "20px", maxWidth: ancho || 540, margin: "0 auto", paddingBottom: "60px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
         <h2 style={{ fontFamily: SF, fontSize: "20px", color: C.char, margin: 0 }}>Datos del mes</h2>
         <select value={selMonth} onChange={e => cambiarMes(e.target.value)} style={{ ...inp, width: "auto", padding: "8px 12px", fontSize: "13px" }}>
