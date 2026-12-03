@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { F, SF, C, SHADOW } from "../../lib/styles.js";
 import { IcoCheck, IcoRight, IcoLeft, IcoCalendar, IcoSun, IcoReceipt, IcoSwap, IcoBars, IcoUsers } from "../../lib/icons.jsx";
 import { sb } from "../../lib/supabase.js"; // BOLSA
@@ -87,8 +87,12 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
   const [screen, setScreen] = useState(() => (irInicial ? DESTINOS[irInicial][0] : "home"));
   const [pestana, setPestana] = useState(() => (irInicial ? DESTINOS[irInicial][1] : null)); // pestaña de «Horarios y fichajes» o «Mi seguimiento»
   useEffect(() => { if (irInicial && screen !== DESTINOS[irInicial][0]) irInicial = null; }, [screen]);
-  const ir = (destino, ref) => { const d = DESTINOS[destino]; if (!d) return; setPestana(d[1] || null); setVideoAbrir(destino === "formacion" ? ref || null : null); setDiaHorario(destino === "horario" && ref ? { fecha: ref, t: Date.now() } : null); setScreen(d[0]); };
-  const abrir = (id) => { setPestana(null); setScreen(id); };
+  // #258: si la verificación del turno anterior está a medias y sin enviar, se pregunta antes de salir
+  const salidaRef = useRef(null);
+  const conAviso = (fn) => { if (salidaRef.current && salidaRef.current(fn)) return; fn(); };
+  const ir = (destino, ref) => conAviso(() => irSin(destino, ref));
+  const irSin = (destino, ref) => { const d = DESTINOS[destino]; if (!d) return; setPestana(d[1] || null); setVideoAbrir(destino === "formacion" ? ref || null : null); setDiaHorario(destino === "horario" && ref ? { fecha: ref, t: Date.now() } : null); setScreen(d[0]); };
+  const abrir = (id) => conAviso(() => { setPestana(null); setScreen(id); });
 
   const [porCubrir, setPorCubrir] = useState(0); // BOLSA
   const [porRecepcionar, setPorRecepcionar] = useState({ n: 0, listos: 0 }); // RECEPCION
@@ -229,7 +233,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 16px", borderBottom: `1px solid ${C.brdL}`, position: "sticky", top: 52, background: C.cream, zIndex: 8 }}>
-        <button onClick={() => setScreen("home")} aria-label="Volver al inicio" style={{ border: `1.5px solid ${C.brd}`, background: "#fff", borderRadius: 10, width: 36, height: 36, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><IcoLeft size={18} color={C.char} sw={2.4} /></button>
+        <button onClick={() => conAviso(() => setScreen("home"))} aria-label="Volver al inicio" style={{ border: `1.5px solid ${C.brd}`, background: "#fff", borderRadius: 10, width: 36, height: 36, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><IcoLeft size={18} color={C.char} sw={2.4} /></button>
         <div style={{ fontFamily: SF, fontSize: 18, color: C.char }}>{TITULOS[screen]}</div>
       </div>
       {screen === "caja" && <CajaView />}
@@ -245,7 +249,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
       {screen === "cerrar" && <CerrarTurnoView user={user} />}
       {screen === "apoyo" && <TareasApoyoView onTerminar={() => setScreen("home")} />}
       {screen === "cubrir" && <CubrirTurnosView user={user} />}
-      {screen === "revisar" && <RevisarTurnoView user={user} />}
+      {screen === "revisar" && <RevisarTurnoView user={user} salidaRef={salidaRef} />}
       {screen === "seguimiento" && <Seguimiento user={user} pestana={pestana} />}
       {screen === "cambio" && <CambioTurnoView user={user} />}
       {screen === "horasextra" && <HorasExtraView user={user} />}

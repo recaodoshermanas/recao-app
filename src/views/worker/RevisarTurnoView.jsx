@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { F, SF, C } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
 
@@ -21,7 +21,7 @@ function comprimir(file, maxSide = 1200, quality = 0.55) {
   });
 }
 
-export function RevisarTurnoView({ user }) {
+export function RevisarTurnoView({ user, salidaRef }) {
   const [cierre, setCierre] = useState(null);
   const [yaVerif, setYaVerif] = useState(false);
   const [completadas, setCompletadas] = useState([]);
@@ -32,6 +32,10 @@ export function RevisarTurnoView({ user }) {
   const [marcadas, setMarcadas] = useState({});
   const [bien, setBien] = useState({}); // #225: tareas marcadas «Bien» una a una
   const [obs, setObs] = useState({}); // #224: observaciones que dejó el turno anterior en cada tarea
+  const [partes, setPartes] = useState({}); // #258: { [itemId]: [ {ok:true} | {ok:false, comentario, fotos} ] } por comprobación de la ficha
+  const [excluidas, setExcluidas] = useState([]); // #258: caducidades, chacina y facturas (no se verifican aquí)
+  const [avisoSalir, setAvisoSalir] = useState(null); // #258: ventana «No has enviado la verificación»
+  const listo = useRef(false); // no guardar el borrador hasta haberlo recuperado
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -49,7 +53,16 @@ export function RevisarTurnoView({ user }) {
       setNoProcede(r.no_procede || []);
       setReportadas(r.reportadas || []);
       setInfo({ motivo: r.motivo, ventana: r.ventana || {}, prueba: !!r.prueba });
-      setMarcadas({}); setBien({});
+      setMarcadas({}); setBien({}); setPartes({}); setExcluidas(r.excluidas || []);
+      listo.current = false;
+      // #258: si la dejó a medias (app cerrada, móvil apagado…), se recupera lo marcado y las fotos
+      if (r.cierre && !r.ya_verificado) {
+        try {
+          const b = await sb.rpc("verif_borrador_leer", { p_cierre_id: r.cierre.id });
+          if (b && typeof b === "object") { setMarcadas(b.marcadas || {}); setBien(b.bien || {}); setPartes(b.partes || {}); }
+        } catch (e) { /* noop */ }
+      }
+      listo.current = true;
       const ids = [...(r.completadas || []), ...(r.no_completadas || []), ...(r.no_procede || [])].map(x => Number(x.id)).filter(Boolean);
       setObs({});
       if (ids.length) sb.select("cierre_observaciones", `select=cierre_item_id,texto&cierre_item_id=in.(${ids.join(",")})`).then(d => { const m = {}; (d || []).forEach(x => { m[x.cierre_item_id] = x.texto; }); setObs(m); }).catch(() => {});
@@ -70,18 +83,61 @@ export function RevisarTurnoView({ user }) {
   };
   const quitarFoto = (id, i) => setMarcadas(m => ({ ...m, [id]: { ...m[id], fotos: (m[id].fotos || []).filter((_, j) => j !== i) } }));
 
-  const nMarcadas = Object.keys(marcadas).length;
-  const faltan = completadas.filter(it => !bien[it.id] && !marcadas[it.id]).length; // #225
+  // #258: partes de la ficha
+  const setParte = (id, i, v) => setPartes(ps => { const l = [...(ps[id] || [])]; while (l.length <= i) l.push(null); l[i] = v; return { ...ps, [id]: l }; });
+  const parteCom = (id, i, v) => setPartes(ps => { const l = [...(ps[id] || [])]; l[i] = { ...l[i], comentario: v }; return { ...ps, [id]: l }; });
+  const onFotoParte = async (id, i, e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    for (const f of files) {
+      try { const d = await comprimir(f); setPartes(ps => { const l = [...(ps[id] || [])]; l[i] = { ...l[i], fotos: [...(l[i]?.fotos || []), d] }; return { ...ps, [id]: l }; }); } catch { flash("No se pudo procesar una foto"); }
+    }
+  };
+  const quitarFotoParte = (id, i, j) => setPartes(ps => { const l = [...(ps[id] || [])]; l[i] = { ...l[i], fotos: (l[i].fotos || []).filter((_, k) => k !== j) }; return { ...ps, [id]: l }; });
+  const conPartes = completadas.filter(it => it.partes && it.partes.length);
+  const sinPartes = completadas.filter(it => !(it.partes && it.partes.length));
+  const partesFaltan = conPartes.reduce((n, it) => n + it.partes.filter((_, i) => !(partes[it.id] || [])[i]).length, 0);
+  const tareasMalPartes = conPartes.filter(it => (partes[it.id] || []).some(x => x && x.ok === false)).length;
+  const marcasPartes = Object.values(partes).reduce((n, l) => n + (l || []).filter(Boolean).length, 0);
+
+  const nMarcadas = Object.keys(marcadas).length + tareasMalPartes;
+  const faltanTareas = sinPartes.filter(it => !bien[it.id] && !marcadas[it.id]).length; // #225
+  const faltan = faltanTareas + partesFaltan;
+  const faltaTxt = [faltanTareas ? `${faltanTareas} ${faltanTareas === 1 ? "tarea" : "tareas"}` : "", partesFaltan ? `${partesFaltan} ${partesFaltan === 1 ? "parte" : "partes"}` : ""].filter(Boolean).join(" y ");
+  const nMarcas = Object.keys(marcadas).length + Object.keys(bien).length + marcasPartes;
+  const pendiente = !!cierre && !yaVerif && nMarcas > 0; // empezada y sin enviar
+
+  // #258: guardar lo marcado (y las fotos) en el servidor mientras se verifica
+  useEffect(() => {
+    if (!cierre || yaVerif || !listo.current) return;
+    const t = setTimeout(() => { sb.rpc("verif_borrador_guardar", { p_cierre_id: cierre.id, p_datos: { marcadas, bien, partes }, p_n: nMarcas }).catch(() => {}); }, 700);
+    return () => clearTimeout(t);
+  }, [marcadas, bien, partes, cierre, yaVerif, nMarcas]);
+  // #258: al salir de la pantalla sin enviar, preguntar
+  useEffect(() => {
+    if (!salidaRef) return;
+    salidaRef.current = (continuar) => { if (!pendiente) return false; setAvisoSalir({ continuar }); return true; };
+    return () => { if (salidaRef) salidaRef.current = null; };
+  }, [salidaRef, pendiente]);
+  useEffect(() => {
+    if (!pendiente) return;
+    const f = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", f);
+    return () => window.removeEventListener("beforeunload", f);
+  }, [pendiente]);
+
   const pedirEnviar = () => {
-    if (faltan > 0) { flash(`Te ${faltan === 1 ? "queda 1 tarea" : `quedan ${faltan} tareas`} por marcar`); return; }
+    if (faltan > 0) { flash(`Te ${faltan === 1 ? "queda" : "quedan"} ${faltaTxt} por marcar`); return; }
     if (Object.values(marcadas).some(v => !v.fotos || v.fotos.length === 0)) { flash("Cada tarea marcada como no conforme necesita al menos una foto"); return; }
+    if (conPartes.some(it => (partes[it.id] || []).some(x => x && x.ok === false && !(x.fotos || []).length))) { flash("Cada parte marcada «No está bien» necesita su foto"); return; }
     setConfirmar(true);
   };
   const enviar = async () => {
     setBusy(true);
     try {
       const noconformes = Object.entries(marcadas).map(([id, v]) => ({ cierre_item_id: Number(id), comentario: (v.comentario || "").trim() || null, fotos: v.fotos }));
-      await sb.fn("incidencias", { action: "verificar", cierre_id: cierre.id, noconformes, bien: completadas.filter(it => bien[it.id]).map(it => it.id) });
+      const partesEnv = {}; conPartes.forEach(it => { partesEnv[it.id] = it.partes.map((_, i) => { const x = (partes[it.id] || [])[i]; return x ? (x.ok ? { ok: true } : { ok: false, comentario: (x.comentario || "").trim() || null, fotos: x.fotos || [] }) : null; }); });
+      await sb.fn("incidencias", { action: "verificar", cierre_id: cierre.id, noconformes, bien: sinPartes.filter(it => bien[it.id]).map(it => it.id), partes: partesEnv });
       setConfirmar(false);
       flash("Verificación enviada. Dirección lo revisará.");
       await load();
@@ -126,6 +182,49 @@ export function RevisarTurnoView({ user }) {
     </div>
   );
 
+  // #258: una tarea con ficha, desplegada en sus partes; cada una «Bien» o «No está bien» (foto obligatoria)
+  const tarjetaPartes = (it) => {
+    const l = partes[it.id] || [];
+    const mal = l.some(x => x && x.ok === false);
+    const todas = it.partes.every((_, i) => l[i]);
+    return (
+      <div key={it.id} style={{ background: "#fff", border: `1.5px solid ${mal ? C.red : todas ? "#BFE6CC" : C.brdL}`, borderRadius: 14, padding: 14, marginBottom: 10 }}>
+        <div style={{ fontFamily: F, fontSize: 14, color: C.char, lineHeight: 1.35, fontWeight: 600 }}>{it.texto}</div>
+        {obs[it.id] && <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 3 }}>Observación: “{obs[it.id]}”</div>}
+        {it.partes.map((txt, i) => {
+          const x = l[i];
+          return (
+            <div key={i} style={{ borderTop: `1px solid ${C.brdL}`, marginTop: 10, paddingTop: 10 }}>
+              <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.35 }}>{txt}</div>
+              <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+                <button onClick={() => setParte(it.id, i, x && x.ok === true ? null : { ok: true })} style={{ flex: 1, background: x && x.ok === true ? C.grn : "#E7F3EC", color: x && x.ok === true ? "#fff" : "#1E7A46", border: "none", borderRadius: 10, padding: "8px 10px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Bien{x && x.ok === true ? " ✓" : ""}</button>
+                <button onClick={() => setParte(it.id, i, x && x.ok === false ? null : { ok: false, comentario: "", fotos: [] })} style={{ flex: 1, background: x && x.ok === false ? C.red : "#FBEDE9", color: x && x.ok === false ? "#fff" : C.red, border: "none", borderRadius: 10, padding: "8px 10px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>No está bien</button>
+              </div>
+              {x && x.ok === false && (
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                    {(x.fotos || []).map((f, j) => (
+                      <div key={j} style={{ position: "relative" }}>
+                        <img src={f} alt="" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, display: "block" }} />
+                        <button onClick={() => quitarFotoParte(it.id, i, j)} style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 999, background: C.red, color: "#fff", border: "2px solid #fff", fontSize: 11, fontWeight: 700, cursor: "pointer", lineHeight: 1, padding: 0 }}>×</button>
+                      </div>
+                    ))}
+                    <label style={{ width: 64, height: 64, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, border: `1.5px dashed ${(x.fotos || []).length ? C.grn : C.red}`, borderRadius: 8, cursor: "pointer", color: (x.fotos || []).length ? C.grn : C.red, fontFamily: F, fontSize: 20 }}>
+                      +<span style={{ fontSize: 9.5, fontWeight: 700 }}>foto</span>
+                      <input type="file" accept="image/*" capture="environment" multiple onChange={e => onFotoParte(it.id, i, e)} style={{ display: "none" }} />
+                    </label>
+                  </div>
+                  {(x.fotos || []).length === 0 && <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 600, color: C.red, marginBottom: 8 }}>Foto de esta parte obligatoria</div>}
+                  <textarea value={x.comentario || ""} onChange={e => parteCom(it.id, i, e.target.value)} placeholder="Observación (opcional)" rows={2} style={{ width: "100%", boxSizing: "border-box", border: `1.5px solid ${C.brd}`, borderRadius: 12, padding: "9px 12px", fontFamily: F, fontSize: 14, color: C.char, outline: "none", resize: "vertical" }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div style={{ padding: "16px", maxWidth: 540, margin: "0 auto" }}>
       {msg && <div style={{ fontFamily: F, fontSize: 13, color: C.char, background: C.gold, padding: "8px 12px", borderRadius: 10, marginBottom: 12, textAlign: "center" }}>{msg}</div>}
@@ -144,7 +243,8 @@ export function RevisarTurnoView({ user }) {
                     return (
                       <div key={i} style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "11px 13px", marginBottom: 8 }}>
                         <div style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>{t ? t.texto : "Tarea"}</div>
-                        {x.comentario && <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 3 }}>{x.comentario}</div>}
+                        {x.partes && x.partes.length ? x.partes.map((pp, k) => <div key={k} style={{ fontFamily: F, fontSize: 12, color: C.red, marginTop: 3 }}>✗ {pp.comprobacion}{pp.comentario ? <span style={{ color: C.mut }}> · {pp.comentario}</span> : null}</div>)
+                          : x.comentario && <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 3 }}>{x.comentario}</div>}
                       </div>
                     );
                   })}
@@ -158,9 +258,10 @@ export function RevisarTurnoView({ user }) {
               {info.prueba && <div style={{ fontFamily: F, fontSize: 13, color: "#B23A2C", background: "#FBEAE7", borderRadius: 12, padding: "10px 12px", marginBottom: 12, lineHeight: 1.4 }}>Cuenta Prueba: puedes ver la pantalla, pero no enviar la verificación de un cierre real.</div>}
               {info.ventana?.vencida ? <div style={{ fontFamily: F, fontSize: 13, color: "#B23A2C", background: "#FBEAE7", borderRadius: 12, padding: "10px 12px", marginBottom: 12, lineHeight: 1.4 }}>La ventana para verificar este turno terminó a las {info.ventana.hasta}. Ya no se puede verificar.</div>
                 : info.ventana?.vigente && info.ventana?.hasta ? <div style={{ fontFamily: F, fontSize: 13, color: C.char, background: "#FFF6DB", borderRadius: 12, padding: "10px 12px", marginBottom: 12, lineHeight: 1.4 }}>Tienes hasta las <b>{info.ventana.hasta}</b> para verificar el turno anterior.</div> : null}
-              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginBottom: 14, lineHeight: 1.4 }}>Estas tareas se marcaron como <b>hechas</b>. Revísalas y marca <b>cada una</b>: «Bien» si está hecha, o «No estaba hecha» con una o varias fotos. Cuando las tengas todas marcadas, envía la verificación.</div>
+              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginBottom: 14, lineHeight: 1.4 }}>Estas tareas se marcaron como <b>hechas</b>. Revísalas y marca <b>cada parte</b> de su ficha: «Bien» o «No está bien» (con foto). Basta una parte mal para que la tarea cuente como no bien hecha. Lo que marques se guarda solo; cuando lo tengas todo, envía la verificación.</div>
               {completadas.length === 0 ? <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 16 }}>El turno anterior no marcó ninguna tarea como hecha.</div>
                 : completadas.map(it => {
+                  if (it.partes && it.partes.length) return tarjetaPartes(it);
                   const mk = marcadas[it.id]; const ok = !!bien[it.id];
                   return (
                     <div key={it.id} style={{ background: "#fff", border: `1.5px solid ${mk ? C.red : ok ? "#BFE6CC" : C.brdL}`, borderRadius: 14, padding: 14, marginBottom: 10 }}>
@@ -212,13 +313,26 @@ export function RevisarTurnoView({ user }) {
                 </div>
               )}
 
+              {excluidas.length > 0 && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mutL, marginTop: 12, lineHeight: 1.4 }}>No se verifican aquí: {excluidas.map(x => x.texto).join(", ")} (las comprueba dirección o la app).</div>}
               {seccionNoCompletadas}
 
               <button onClick={pedirEnviar} disabled={completadas.length + noProcede.length === 0 || faltan > 0 || info.prueba || info.ventana?.vencida} style={{ width: "100%", boxSizing: "border-box", marginTop: 18, background: C.char, color: C.gold, border: "none", borderRadius: 13, padding: 15, fontFamily: SF, fontSize: 16, cursor: faltan > 0 ? "default" : "pointer", opacity: (completadas.length + noProcede.length === 0 || faltan > 0 || info.prueba || info.ventana?.vencida) ? 0.5 : 1 }}>
-                {faltan > 0 ? `Te ${faltan === 1 ? "queda 1 tarea" : `quedan ${faltan} tareas`} por marcar` : nMarcadas > 0 ? `Enviar verificación · ${nMarcadas} no conforme${nMarcadas > 1 ? "s" : ""}` : "Enviar verificación · todo bien"}
+                {faltan > 0 ? `Te ${faltan === 1 ? "queda" : "quedan"} ${faltaTxt} por marcar` : nMarcadas > 0 ? `Enviar verificación · ${nMarcadas} no conforme${nMarcadas > 1 ? "s" : ""}` : "Enviar verificación · todo bien"}
               </button>
             </div>
           )}
+
+      {avisoSalir && (
+        <div onClick={() => setAvisoSalir(null)} style={{ position: "fixed", inset: 0, background: "rgba(30,26,20,0.5)", zIndex: 90, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: C.cream, width: "100%", maxWidth: 540, borderRadius: "20px 20px 0 0", padding: "18px 18px 24px" }}>
+            <div style={{ width: 40, height: 4, background: C.brd, borderRadius: 999, margin: "0 auto 16px" }} />
+            <div style={{ fontFamily: SF, fontSize: 20, color: C.char, marginBottom: 6 }}>No has enviado la verificación</div>
+            <div style={{ fontFamily: F, fontSize: 13.5, color: C.mut, marginBottom: 16, lineHeight: 1.45 }}>¿Seguro que quieres salir? Lo que has marcado queda guardado, pero hasta que no la envíes no cuenta como verificada{info.ventana?.hasta ? ` (tienes hasta las ${info.ventana.hasta})` : ""}.</div>
+            <button onClick={() => { setAvisoSalir(null); pedirEnviar(); }} style={{ width: "100%", boxSizing: "border-box", background: C.char, color: C.gold, border: "none", borderRadius: 13, padding: 15, fontFamily: SF, fontSize: 16, cursor: "pointer" }}>Enviar ahora</button>
+            <button onClick={() => { const c = avisoSalir.continuar; setAvisoSalir(null); if (cierre) sb.rpc("verif_borrador_guardar", { p_cierre_id: cierre.id, p_datos: { marcadas, bien, partes }, p_n: nMarcas }).catch(() => {}); c && c(); }} style={{ width: "100%", marginTop: 10, background: "none", border: "none", color: C.red, fontFamily: F, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Salir sin enviar</button>
+          </div>
+        </div>
+      )}
 
       {confirmar && (
         <div onClick={() => setConfirmar(false)} style={{ position: "fixed", inset: 0, background: "rgba(30,26,20,0.5)", zIndex: 80, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>

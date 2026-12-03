@@ -93,7 +93,7 @@ export function Decisiones({ onCuenta }) {
   };
   const verFotos = async (x) => {
     setFotos({ x, lista: null });
-    try { const r = await sb.fn("incidencias", { action: "detalle", id: x.id }); setFotos({ x, lista: (r.fotos && r.fotos.length ? r.fotos : (r.foto ? [r.foto] : [])) }); }
+    try { const r = await sb.fn("incidencias", { action: "detalle", id: x.id }); setFotos({ x, lista: (r.fotos && r.fotos.length ? r.fotos : (r.foto ? [r.foto] : [])), partes: Array.isArray(r.partes) && r.partes.length ? r.partes : null }); }
     catch (e) { setFotos({ x, lista: [] }); }
   };
 
@@ -125,7 +125,14 @@ export function Decisiones({ onCuenta }) {
       )}
       {fotos && (
         <Panel titulo={fotos.x.tarea} sub={`Fotos de ${fotos.x.reporta || "la compañera"} · ${fechaCorta(fotos.x.fecha)}`} onClose={() => setFotos(null)}>
-          {fotos.lista === null ? <Cargando texto="Cargando fotos…" /> : fotos.lista.length === 0 ? <p className="empty">Sin fotos.</p> : fotos.lista.map((u, i) => <img key={i} className="foto-inc" src={u} alt={`Foto ${i + 1} de ${fotos.x.tarea}`} style={{ marginBottom: 10 }} />)}
+          {/* #258: verificación por partes: cada parte que no estaba bien, con su observación y sus fotos */}
+          {fotos.lista !== null && fotos.partes ? fotos.partes.map((pp, k) => (
+            <div key={k} style={{ marginBottom: 16 }}>
+              <p style={{ margin: "0 0 4px", fontWeight: 700 }}>✗ {pp.comprobacion}</p>
+              {pp.comentario && <p className="pf" style={{ margin: "0 0 6px" }}>“{pp.comentario}”</p>}
+              {(pp.fotos || []).map((u, i) => <img key={i} className="foto-inc" src={u} alt={`Foto ${i + 1} de ${pp.comprobacion}`} style={{ marginBottom: 10 }} />)}
+            </div>
+          )) : fotos.lista === null ? <Cargando texto="Cargando fotos…" /> : fotos.lista.length === 0 ? <p className="empty">Sin fotos.</p> : fotos.lista.map((u, i) => <img key={i} className="foto-inc" src={u} alt={`Foto ${i + 1} de ${fotos.x.tarea}`} style={{ marginBottom: 10 }} />)}
         </Panel>
       )}
     </>
@@ -172,7 +179,7 @@ function Tarjeta({ x, busy, acciones, verFotos }) {
     <div className="card dec-card">
       {cab(x.tarea)}
       <p className="dec-linea">{turnoTxt} · lo dejó sin hacer <b>{x.quien || "—"}</b> · lo reportó <b>{x.reporta || "—"}</b>{x.fotos ? `, con ${x.fotos === 1 ? "1 foto" : `${x.fotos} fotos`}` : ""}</p>
-      {x.comentario && <p className="dec-cita">“{x.comentario}”</p>}
+      {x.comentario && <p className="dec-cita" style={{ whiteSpace: "pre-line" }}>“{x.comentario}”</p>}
       <Pruebas x={x} conFotos verFotos={verFotos} />
       <div className="dec-preg"><span>¿Cuenta?</span><button className="btn-p" disabled={ocupado} onClick={() => acciones.verif_si(x)}>Sí, cuenta</button><button className="btn-l" disabled={ocupado} onClick={() => acciones.verif_no(x)}>No cuenta</button></div>
     </div>
