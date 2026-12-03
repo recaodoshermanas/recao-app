@@ -6,6 +6,7 @@ import { sb } from "../../lib/supabase.js";
 import { ymd } from "../../lib/turnos.js";
 import { AcogidaParte, guardarPartes, faltaParte } from "../../components/AcogidaHoy.jsx"; // #242
 import { useFichasTareas, BotonComoSeHace, FichaComoSeHace } from "../../components/FichaComoSeHace.jsx"; // #257
+import { CaducadosTarea, esCaducidades } from "../../components/CaducadosTarea.jsx"; // #259
 
 function isoDow(d) { const g = d.getDay(); return g === 0 ? 7 : g; }
 const SUG = { "Mañana": "mañana", "Apoyo 1": "mañana", "Tarde": "tarde", "Apoyo 2": "tarde" };
@@ -59,6 +60,7 @@ export function CerrarTurnoView({ user }) {
   const fichas = useFichasTareas(); // #257
   const [fichaAbierta, setFichaAbierta] = useState(null);
   const [pasadasCerradas, setPasadasCerradas] = useState([]);
+  const [caducados, setCaducados] = useState([]); // #259: productos caducados de «Revisión de caducidades»
 
   const [caja, setCaja] = useState({ c1e: "", c1t: "", c2e: "", c2t: "" });
   const [provList, setProvList] = useState([]);
@@ -138,9 +140,9 @@ export function CerrarTurnoView({ user }) {
 
   const elegir = (tn, f) => {
     const ff = f || (tn === "tarde" ? fechaTarde : fechaHoy);
-    setFechaSel(ff); setTurno(tn); setModo("ver"); setExtras([]); load(tn, ff);
+    setFechaSel(ff); setTurno(tn); setModo("ver"); setExtras([]); setCaducados([]); load(tn, ff);
   };
-  const volver = () => { setFechaSel(null); setTurno(null); setModo("ver"); setTareas([]); setYaCerrado(null); setCajaCerrada(null); setExtras([]); setMsg(""); setApoyoDisp(null); };
+  const volver = () => { setFechaSel(null); setTurno(null); setModo("ver"); setTareas([]); setYaCerrado(null); setCajaCerrada(null); setExtras([]); setCaducados([]); setMsg(""); setApoyoDisp(null); };
 
   const abrirHojaExtra = async () => {
     setTxtExtra(""); setHojaExtra(true);
@@ -224,7 +226,10 @@ export function CerrarTurnoView({ user }) {
       // #224: cerrar_turno_v3 guarda además las observaciones de cada tarea (por dentro llama a cerrar_turno_v2)
       const p_obs_extras = extras.map(x => ({ texto: x, observacion: (obsExtra[claveExtra(x)] || "").replace(/\s+/g, " ").trim() })).filter(x => x.observacion);
       if (acoCierre.length) await guardarPartes(acoCierre, partes); // #242: el parte de la acogida, antes de cerrar
-      const r = await sb.rpc("cerrar_turno_v3", { p_fecha: fecha, p_turno: turno, p_items: items, p_notas: null, p_caja, p_facturas, p_extras: extras, p_traspasos, p_obs_extras });
+      // #259: cerrar_turno_v4 = cerrar_turno_v3 + los productos caducados (en la misma operación)
+      const p_caducados = tareas.some(esCaducidades) ? caducados : [];
+      const r = await sb.rpc("cerrar_turno_v4", { p_fecha: fecha, p_turno: turno, p_items: items, p_notas: null, p_caja, p_facturas, p_extras: extras, p_traspasos, p_obs_extras, p_caducados });
+      setCaducados([]);
       const fReal = (r && r.fecha) || fecha;
       if (fReal !== fecha) setFechaSel(fReal);
       try { const c = await sb.rpc("cierre_contexto", {}); if (c && c.hoy) setCtx(c); } catch (e) { /* noop */ }
@@ -248,6 +253,7 @@ export function CerrarTurnoView({ user }) {
   // #257: botón «Cómo se hace» con la ficha de la tarea (si dirección la ha escrito)
   const fichaDe = (t) => fichas[t.origen ? t.origen.tarea_id : t.id];
   const comoSeHace = (t) => fichaDe(t) ? <div><BotonComoSeHace onClick={() => setFichaAbierta({ titulo: t.texto, ficha: fichaDe(t) })} /></div> : null;
+  const caducadosDe = (t) => esCaducidades(t) ? <CaducadosTarea lista={caducados} onChange={setCaducados} /> : null; // #259
   const filaVer = (t) => (
     <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "#fff", border: `1px solid ${t.origen ? AMBAR : C.brdL}`, borderRadius: 13, padding: "13px 14px", marginBottom: 9 }}>
       <span style={{ width: 20, height: 20, borderRadius: "999px", border: `2px solid ${t.origen ? AMBAR : C.brd}`, flexShrink: 0 }} />
@@ -256,6 +262,7 @@ export function CerrarTurnoView({ user }) {
         {detalleDe(t)}
         {vieneDe(t)}
         {comoSeHace(t)}
+        {caducadosDe(t)}
       </div>
     </div>
   );
@@ -336,6 +343,7 @@ export function CerrarTurnoView({ user }) {
           </div>
         )}
         <div style={{ marginTop: 10 }}><input value={st.obs || ""} onChange={e => setObs(t.id, e.target.value)} maxLength={200} placeholder="Observaciones (opcional)" style={{ width: "100%", boxSizing: "border-box", padding: "8px 12px", background: "#FAF8F4", border: `1px solid ${C.brdL}`, borderRadius: 10, fontFamily: F, fontSize: 12.5, color: C.char, outline: "none" }} /></div>{/* #224 */}
+        {caducadosDe(t)}
       </div>
     );
   };
@@ -644,6 +652,18 @@ export function CerrarTurnoView({ user }) {
                 <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: C.mutL, marginBottom: 8 }}>Tareas extra</div>
                 {extras.map((x, i) => (
                   <div key={i} style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 10, padding: "9px 12px", marginBottom: 7, fontFamily: F, fontSize: 13, color: C.char }}>{x}</div>
+                ))}
+              </div>
+            )}
+
+            {caducados.length > 0 && tareas.some(esCaducidades) && (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: C.mutL, marginBottom: 8 }}>Productos caducados</div>
+                {caducados.map((x, i) => (
+                  <div key={i} style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 10, padding: "9px 12px", marginBottom: 7 }}>
+                    <div style={{ fontFamily: F, fontSize: 13, color: C.char }}>{x.observacion}</div>
+                    <div style={{ fontFamily: F, fontSize: 12, color: x.con_pegatina ? C.grn : "#B23A2C", marginTop: 2 }}>{x.con_pegatina ? "Llevaba pegatina" : "Sin pegatina"}</div>
+                  </div>
                 ))}
               </div>
             )}
