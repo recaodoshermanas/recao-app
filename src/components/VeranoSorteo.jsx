@@ -11,7 +11,18 @@ const sub = { fontFamily: F, fontSize: 12.5, color: C.mut, lineHeight: 1.45 };
 export function VeranoSorteo() {
   const [d, setD] = useState(null);
   const [ver, setVer] = useState(false);
-  useEffect(() => { sb.rpc("vac_verano_resultado").then((r) => setD(Array.isArray(r) ? r : [])).catch(() => setD([])); }, []);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const cargar = () => sb.rpc("vac_verano_resultado").then((r) => setD(Array.isArray(r) ? r : [])).catch(() => setD([]));
+  useEffect(() => { cargar(); }, []);
+  // #260: si dirección le ha reabierto la elección, elige uno de los bloques que siguen libres
+  const elegir = async (v, b) => {
+    if (!window.confirm(`¿Elegir el bloque ${b.n}, del ${dm(b.ini)} al ${dm(b.fin)}? Se pone en el calendario como vacaciones aprobadas (14 días) y no se puede cambiar desde la app.`)) return;
+    setBusy(true); setMsg("");
+    try { await sb.rpc("vac_verano_elegir", { p_ventana: v.ventana_id, p_bloque: b.n }); await cargar(); }
+    catch (e) { const t = String(e?.message || ""); const m = t.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); setMsg(m ? JSON.parse('"' + m[1] + '"') : "No se ha podido elegir"); }
+    setBusy(false);
+  };
   if (!d || !d.length) return null;
   return (
     <>
@@ -25,8 +36,17 @@ export function VeranoSorteo() {
           <div style={{ fontFamily: F, fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#0d6d6d" }}>Tu bloque de verano {x.anio}</div>
           {x.mio && x.mio.bloque
             ? <div style={{ fontFamily: SF, fontSize: 22, color: C.char, margin: "4px 0 2px" }}>Bloque {x.mio.bloque}: {dm(x.mio.ini)} – {dm(x.mio.fin)}</div>
-            : <div style={{ fontFamily: F, fontSize: 14, color: C.char, margin: "4px 0 2px" }}>No tienes bloque asignado. Habla con dirección.</div>}
-          <div style={sub}>Ya está en el calendario como vacaciones aprobadas (14 días). Sorteo con el número <b>{x.numero}</b>{x.fuente ? <> ({x.fuente})</> : null}.</div>
+            : x.libres && x.libres.length ? (
+              <div style={{ margin: "4px 0 8px" }}>
+                <div style={{ fontFamily: F, fontSize: 14, color: C.char, lineHeight: 1.4 }}>No presentaste tus bloques a tiempo. Dirección te ha abierto la elección hasta el <b>{dm(x.elegir_hasta)}</b>: elige uno de los bloques que siguen libres.</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
+                  {x.libres.map((b) => <button key={b.n} disabled={busy} onClick={() => elegir(x, b)} style={{ textAlign: "left", background: "#fff", border: `1.5px solid ${C.brd}`, borderRadius: 12, padding: "11px 13px", fontFamily: F, fontSize: 14, fontWeight: 600, color: C.char, cursor: "pointer", opacity: busy ? 0.5 : 1 }}>Bloque {b.n}: {dm(b.ini)} – {dm(b.fin)}</button>)}
+                </div>
+                {msg && <div style={{ fontFamily: F, fontSize: 12.5, color: C.red, marginTop: 8 }}>{msg}</div>}
+              </div>
+            )
+            : <div style={{ fontFamily: F, fontSize: 14, color: C.char, margin: "4px 0 2px" }}>No tienes bloque asignado: estás pendiente de que dirección te lo asigne. Habla con dirección.</div>}
+          <div style={sub}>{x.mio && x.mio.bloque ? "Ya está en el calendario como vacaciones aprobadas (14 días). " : ""}Sorteo con el número <b>{x.numero}</b>{x.fuente ? <> ({x.fuente})</> : null}.</div>
           <button onClick={() => setVer(!ver)} style={{ marginTop: 8, background: "none", border: "none", padding: 0, fontFamily: F, fontSize: 13, fontWeight: 600, color: C.char, textDecoration: "underline", cursor: "pointer" }}>{ver ? "Ocultar el reparto" : "Ver el reparto completo y cómo se ha hecho"}</button>
           {ver && (
             <div style={{ marginTop: 8 }}>
