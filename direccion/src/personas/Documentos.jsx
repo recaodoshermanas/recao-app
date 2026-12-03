@@ -9,6 +9,7 @@ import { Panel, Pestanas, Cargando, avisar, hace } from "../ui.jsx";
 import { cargarNominas, resumenNominas, mesesDeLote, aprobarLote, RevisarLote, AjustesNominas, Lote, Problema } from "./NominasGestoria.jsx"; // #215
 import { Normas } from "./Normas.jsx";
 import { DocInterna } from "./DocInterna.jsx"; // #206
+import { FichasTareas } from "./FichasTareas.jsx"; // #257
 
 const fn = (accion, datos = {}) => sb.fn("documentos", { accion, ...datos });
 const TIPOS = [
@@ -252,6 +253,11 @@ export function Documentos({ extra }) {
       {tab === "interna" && (
         <>
           <div className="card mt"><DocInterna /></div>
+          {/* #257: Protocolos → Fichas de tareas del cierre de turno */}
+          <div className="card mt" id="protocolos" style={{ scrollMarginTop: 72 }}>
+            <div className="pf" style={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: ".04em", fontSize: 11, marginBottom: 4 }}>Protocolos</div>
+            <FichasTareas />
+          </div>
           <div className="card mt" ref={firmaRef} id="firma-contratos" style={{ scrollMarginTop: 72 }}><Firma onCambio={cargarDocs} /></div>
         </>
       )}

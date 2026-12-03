@@ -5,6 +5,7 @@ import { fmt2, pn } from "../../lib/utils.js";
 import { sb } from "../../lib/supabase.js";
 import { ymd } from "../../lib/turnos.js";
 import { AcogidaParte, guardarPartes, faltaParte } from "../../components/AcogidaHoy.jsx"; // #242
+import { useFichasTareas, BotonComoSeHace, FichaComoSeHace } from "../../components/FichaComoSeHace.jsx"; // #257
 
 function isoDow(d) { const g = d.getDay(); return g === 0 ? 7 : g; }
 const SUG = { "Mañana": "mañana", "Apoyo 1": "mañana", "Tarde": "tarde", "Apoyo 2": "tarde" };
@@ -55,6 +56,8 @@ export function CerrarTurnoView({ user }) {
   const [sugerencias, setSugerencias] = useState(null);
   // #199: personas de apoyo que siguen en la tienda y tareas que se les pueden pasar
   const [apoyoDisp, setApoyoDisp] = useState(null);
+  const fichas = useFichasTareas(); // #257
+  const [fichaAbierta, setFichaAbierta] = useState(null);
   const [pasadasCerradas, setPasadasCerradas] = useState([]);
 
   const [caja, setCaja] = useState({ c1e: "", c1t: "", c2e: "", c2t: "" });
@@ -242,6 +245,9 @@ export function CerrarTurnoView({ user }) {
     const l = detalles[t.origen ? t.origen.tarea_id : t.id] || [];
     return l.length ? <div style={{ marginTop: 4, fontWeight: 400 }}>{l.map((x, i) => <div key={i} style={{ fontFamily: F, fontSize: 12.5, color: C.mut, lineHeight: 1.45 }}>{x}</div>)}</div> : null;
   };
+  // #257: botón «Cómo se hace» con la ficha de la tarea (si dirección la ha escrito)
+  const fichaDe = (t) => fichas[t.origen ? t.origen.tarea_id : t.id];
+  const comoSeHace = (t) => fichaDe(t) ? <div><BotonComoSeHace onClick={() => setFichaAbierta({ titulo: t.texto, ficha: fichaDe(t) })} /></div> : null;
   const filaVer = (t) => (
     <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "#fff", border: `1px solid ${t.origen ? AMBAR : C.brdL}`, borderRadius: 13, padding: "13px 14px", marginBottom: 9 }}>
       <span style={{ width: 20, height: 20, borderRadius: "999px", border: `2px solid ${t.origen ? AMBAR : C.brd}`, flexShrink: 0 }} />
@@ -249,6 +255,7 @@ export function CerrarTurnoView({ user }) {
         <span style={{ fontFamily: F, fontSize: 14, color: C.char, fontWeight: 500 }}>{t.texto}{t.hora ? <span style={{ color: C.mut, fontSize: 12 }}> · {t.hora}</span> : null}</span>
         {detalleDe(t)}
         {vieneDe(t)}
+        {comoSeHace(t)}
       </div>
     </div>
   );
@@ -265,7 +272,7 @@ export function CerrarTurnoView({ user }) {
     const puedePasar = pasable(t);
     return (
       <div key={t.id} style={{ background: "#fff", border: `1.5px solid ${no ? C.red : done ? "#BFE6CC" : alApoyo ? C.blu : medias ? AMBAR : noproc ? C.mutL : t.origen ? AMBAR : C.brdL}`, borderRadius: 13, padding: "13px 14px", marginBottom: 9 }}>
-        <div style={{ fontFamily: F, fontSize: 14, color: C.char, fontWeight: 500, marginBottom: 10 }}>{t.texto}{t.hora ? <span style={{ color: C.mut, fontSize: 12 }}> · {t.hora}</span> : null}{detalleDe(t)}{vieneDe(t)}</div>
+        <div style={{ fontFamily: F, fontSize: 14, color: C.char, fontWeight: 500, marginBottom: 10 }}>{t.texto}{t.hora ? <span style={{ color: C.mut, fontSize: 12 }}> · {t.hora}</span> : null}{detalleDe(t)}{vieneDe(t)}{comoSeHace(t)}</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button onClick={() => marcarHecha(t)} style={segBtn(done, "hecha")}>Hecha</button>
           {puedePasar
@@ -409,6 +416,7 @@ export function CerrarTurnoView({ user }) {
 
   return (
     <div style={{ padding: "16px", maxWidth: 540, margin: "0 auto" }}>
+      {fichaAbierta && <FichaComoSeHace titulo={fichaAbierta.titulo} ficha={fichaAbierta.ficha} onClose={() => setFichaAbierta(null)} />}
       <button onClick={backAction} style={{ background: "none", border: "none", color: C.blu, fontFamily: F, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 0, marginBottom: 10 }}>{backLabel}</button>
       <div style={{ fontFamily: SF, fontSize: 18, color: C.char, textTransform: "capitalize", marginBottom: 14 }}>Turno de {turno}</div>
 
