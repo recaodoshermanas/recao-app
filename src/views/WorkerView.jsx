@@ -238,7 +238,7 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
                         : <span style={{ fontFamily: F, fontSize: "15px", fontWeight: 700, color: Number(f.importe) < 0 ? C.grn : C.char }}>{fmt2(f.importe)}</span>}
                       {canEdit && <>
                         <button onClick={() => startEdit(f)} style={{ border: "none", background: "none", cursor: "pointer", fontSize: "14px", color: C.mut, padding: "4px" }}>✎</button>
-                        <button onClick={() => ask("¿Eliminar esta factura?", () => handleDelete(f.id))} style={{ border: "none", background: "none", cursor: "pointer", fontSize: "18px", color: "#ccc", padding: "4px" }}>×</button>
+                        <button onClick={() => (f.recepcion_id && !isAdmin) ? alert("Esta factura viene de un pedido recepcionado. Si hay un error, pregunta en el chat de dudas de Recepcionar pedido o a Javi.") : ask(f.recepcion_id ? "Esta factura viene de un pedido recepcionado. ¿Eliminarla igualmente?" : "¿Eliminar esta factura?", () => handleDelete(f.id))} style={{ border: "none", background: "none", cursor: "pointer", fontSize: "18px", color: "#ccc", padding: "4px" }}>×</button>
                       </>}
                     </div>
                   </div>
