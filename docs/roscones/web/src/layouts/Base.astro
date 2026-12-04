@@ -165,7 +165,7 @@ const horarioJS = { abre: negocio.horario.abre, cierra: negocio.horario.cierra, 
       document.querySelectorAll('.aparece').forEach((el) => io ? io.observe(el) : el.classList.add('visto'));
     })();
   </script>
-  <AvisoCookies preview={preview} />
+  {!landing && <AvisoCookies preview={preview} />}
 </body>
 </html>
 
