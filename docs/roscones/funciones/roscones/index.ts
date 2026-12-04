@@ -4,6 +4,8 @@
 //   pagar               → reserva el pedido y crea la sesión de Stripe Checkout; devuelve { url }
 //   pedido {session_id} → el pedido de esa sesión (para /roscones/listo); el session_id hace de llave
 //   cancelar {pedido_id} → el cliente volvió atrás en Stripe: se suelta la reserva
+//   sumar_puntos {session_id, token?} → suma los Puntos del Recao del encargo (socio por sesión de la web o por teléfono)
+//   sumar_puntos_interno {pedido_id} → (x-cron-key) lo mismo, lo llama el webhook al cobrar
 //   configurar_stripe   → (solo con x-cron-key) crea el webhook en Stripe y guarda su secreto
 // El precio lo pone siempre el servidor. Solo el webhook marca un pedido como pagado.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -41,7 +43,7 @@ async function esPrueba(b: any) {
 }
 
 async function catalogo(b: any) {
-  const { data, error } = await sb.rpc("roscon_catalogo");
+  const { data, error } = await sb.rpc("roscon_catalogo_web");
   if (error) throw new Fallo(errorSql(error), 500);
   if (await esPrueba(b)) return { ...data, abierta: true, prueba: true };
   return data;
@@ -88,7 +90,9 @@ async function pagar(b: any) {
     await sb.from("roscon_pedidos").update({ estado: "anulado", cerrado_at: new Date().toISOString(), notas: "No se pudo abrir Stripe" }).eq("id", r.id);
     throw e;
   }
-  await sb.from("roscon_pedidos").update({ stripe_session_id: ses.id }).eq("id", r.id);
+  // Socio con sesión abierta en la web: sus puntos van a su tarjeta aunque el teléfono del encargo sea otro
+  const socio = await socioDeSesion(b.token);
+  await sb.from("roscon_pedidos").update({ stripe_session_id: ses.id, ...(socio ? { puntos_cliente: socio } : {}) }).eq("id", r.id);
   return { url: ses.url };
 }
 
@@ -99,6 +103,8 @@ async function pedido(b: any) {
   if (!fila) throw new Fallo("No encontramos ese pedido", 404);
   if (!["pagado", "entregado", "no_recogido"].includes(fila.estado)) return { estado: fila.estado };
   const { data } = await sb.rpc("roscon_pedido_json", { p_pedido: fila.id });
+  const { data: pt } = await sb.from("roscon_pedidos").select("puntos,puntos_estado").eq("id", fila.id).maybeSingle();
+  if (data) { data.puntos = pt?.puntos ?? Math.round(data.total_cent / 100); data.puntos_estado = pt?.puntos_estado ?? null; }
   const { id: _i, aviso: _a, origen: _o, pago: _p, ticket_caja: _t, reserva_hasta: _r, recordado_at: _d, ...publico } = data || {};
   return publico;
 }
@@ -128,6 +134,65 @@ async function configurarStripe(req: Request) {
   return { ok: true, webhook: w.id, modo: w.livemode ? "real" : "pruebas", eventos: EVENTOS };
 }
 
+// ───────── Puntos del Recao (LoyaltyDog) ─────────
+// Los encargos de la web no pasan por el TPV: se suman aquí, 1 punto por euro (igual que en caja). Una sola vez por pedido.
+const LD = "https://api.loyalty.dog";
+let LDKEY = "", PROG = "";
+async function ld(path: string, body?: unknown) {
+  if (!LDKEY) { const { data } = await sb.from("app_config").select("valor").eq("clave", "loyaltydog_api_key").maybeSingle(); LDKEY = String(data?.valor || ""); }
+  const r = await fetch(LD + path, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${LDKEY}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`LoyaltyDog ${r.status} ${t.slice(0, 200)}`);
+  try { return JSON.parse(t); } catch { return null; }
+}
+async function prog() { if (!PROG) PROG = (await ld("/v2/loyalty/programs"))?.[0]?.id; return PROG; }
+async function sha(s: string) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+async function socioDeSesion(token?: string) {
+  if (!token || String(token).length < 20) return null;
+  const { data } = await sb.from("cliente_sesiones").select("cliente_id,expira").eq("token_hash", await sha(String(token))).maybeSingle();
+  return data && new Date(data.expira) > new Date() ? String(data.cliente_id) : null;
+}
+
+async function sumarPuntos(pedidoId: string, token?: string) {
+  const { data: p } = await sb.from("roscon_pedidos").select("id,telefono,total_cent,puntos,puntos_estado,puntos_cliente,origen,estado").eq("id", pedidoId).maybeSingle();
+  if (!p) throw new Fallo("Pedido no encontrado", 404);
+  if (p.puntos_estado === "sumados") return { estado: "sumados", puntos: p.puntos, ya: true };
+  const { data: tomado } = await sb.rpc("roscon_tomar_puntos", { p_pedido: pedidoId });
+  if (!tomado) return { estado: p.puntos_estado || "no_aplica", puntos: p.puntos ?? null };
+  const puntos = Math.round(p.total_cent / 100);
+  try {
+    let cliente = (await socioDeSesion(token)) || p.puntos_cliente || null;
+    if (!cliente) { const { data: s } = await sb.rpc("ld_socio_por_tel", { t: p.telefono }); cliente = s?.[0]?.id ?? null; }
+    if (!cliente) {
+      await sb.from("roscon_pedidos").update({ puntos_estado: "sin_socio", puntos }).eq("id", pedidoId);
+      return { estado: "sin_socio", puntos };
+    }
+    const P = await prog();
+    await ld(`/v2/loyalty/programs/${P}/customers/${cliente}/points/add`, { points: puntos });
+    let total: number | null = null;
+    try { total = Number((await ld(`/v2/loyalty/programs/${P}/customers/${cliente}`))?.points ?? NaN); if (!isNaN(total)) await sb.from("ld_clientes").update({ puntos: total }).eq("id", cliente); else total = null; } catch { /* */ }
+    await sb.from("roscon_pedidos").update({ puntos_estado: "sumados", puntos, puntos_cliente: cliente, puntos_at: new Date().toISOString(), puntos_error: null }).eq("id", pedidoId);
+    return { estado: "sumados", puntos, total };
+  } catch (e) {
+    await sb.from("roscon_pedidos").update({ puntos_estado: "error", puntos, puntos_error: String((e as Error).message || e).slice(0, 300) }).eq("id", pedidoId);
+    console.error("puntos", e);
+    return { estado: "error", puntos };
+  }
+}
+
+async function sumarPuntosWeb(b: any) {
+  const sid = String(b.session_id || "");
+  if (!/^cs_[A-Za-z0-9_]{10,}$/.test(sid)) throw new Fallo("Enlace no válido", 404);
+  const { data: fila } = await sb.from("roscon_pedidos").select("id").eq("stripe_session_id", sid).maybeSingle();
+  if (!fila) throw new Fallo("No encontramos ese pedido", 404);
+  return await sumarPuntos(fila.id, b.token);
+}
+
+async function cronKeyOk(req: Request) {
+  const { data: cfg } = await sb.from("app_config").select("valor").eq("clave", "cron_key").maybeSingle();
+  return !!cfg?.valor && req.headers.get("x-cron-key") === String(cfg.valor);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -137,6 +202,8 @@ Deno.serve(async (req) => {
       case "pagar": return json(await pagar(b));
       case "pedido": return json(await pedido(b));
       case "cancelar": return json(await cancelar(b));
+      case "sumar_puntos": return json(await sumarPuntosWeb(b));
+      case "sumar_puntos_interno": if (!(await cronKeyOk(req))) throw new Fallo("No autorizado", 401); return json(await sumarPuntos(String(b.pedido_id || "")));
       case "configurar_stripe": return json(await configurarStripe(req));
       default: throw new Fallo("Acción no válida");
     }

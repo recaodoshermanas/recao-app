@@ -28,6 +28,17 @@ async function firmaValida(cuerpo: string, cabecera: string | null, sec: string)
   return firmas.some((f) => igual(f, esperada));
 }
 
+// Puntos del Recao del encargo: los suma la función «roscones» (si el teléfono es de un socio). Si falla, no frena el cobro.
+async function sumarPuntos(pedidoId: string) {
+  try {
+    const { data: cfg } = await sb.from("app_config").select("valor").eq("clave", "cron_key").maybeSingle();
+    await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/roscones`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-cron-key": String(cfg?.valor ?? "") },
+      body: JSON.stringify({ accion: "sumar_puntos_interno", pedido_id: pedidoId }), signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) { console.error("puntos", e); }
+}
+
 async function procesar(ev: any): Promise<{ pedido?: string; resultado: string }> {
   const o = ev.data?.object || {};
   switch (ev.type) {
@@ -41,6 +52,7 @@ async function procesar(ev: any): Promise<{ pedido?: string; resultado: string }
         p_email: o.customer_details?.email ?? null,
       });
       if (error) throw new Error(error.message);
+      await sumarPuntos(pid);
       return { pedido: pid, resultado: `pagado ${data?.codigo ?? ""}${data?.aviso ? " · " + data.aviso : ""}` };
     }
     case "checkout.session.expired":

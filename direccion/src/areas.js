@@ -33,6 +33,7 @@ export const AREAS = [
     // #205: en el menú se agrupan en Control, Datos e Innovación (ver PROD_GRUPOS); la URL de cada una no cambia
     subs: [
       { id: "resumen", label: "Resumen" },
+      { id: "roscones", label: "Roscones de Reyes" }, // campaña Navidad 2026-27
       { id: "recepcion", label: "Recepción" },
       { id: "pedidos", label: "Pedidos" },
       { id: "revisar", label: "Productos a revisar" },

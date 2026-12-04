@@ -1,100 +1,202 @@
 ---
-// Encargo de roscones de Reyes: elige día, sabores, franja y paga con Stripe. Recogida sin colas con código.
-// Todo lo que se vende (días, precios, lo que queda) viene de la función «roscones»; aquí no hay precios fijos.
+// Roscones de Reyes por encargo: página de campaña + configurador + pago con Stripe.
+// Días, precios y lo que queda vienen en vivo de la función «roscones»; aquí no hay precios fijos.
+// Embudo: sabores → (día ya elegido: el más cercano) → hora → datos → pagar. Cada paso se mide en GoatCounter (rr-*).
+// Premios dentro de los roscones: lista del panel (roscon_premios). Los encargos de la web suman Puntos del Recao (1 € = 1 punto), discreto.
 import Base from '../../layouts/Base.astro';
 import Icono from '../../components/Icono.astro';
+import Resenas from '../../components/Resenas.astro';
 import negocio from '../../data/negocio.json';
+import { API_CLIENTES } from '../../lib/premios.js';
 const API = 'https://fbkqkcvfiwlnknbconwb.supabase.co/functions/v1/roscones';
 const WA = negocio.whatsapp;
+// Colores del baño de cada sabor para la ilustración (si se añade un sabor nuevo, sale con el color por defecto)
+const GLASEADOS = {
+  'Tradicional': ['#E7B96A', '#FFF6E3', 'azucar'], 'Lotus': ['#B8733A', '#E9C394', 'migas'], 'Pistacho': ['#93AE5A', '#CFE0A4', 'migas'],
+  'Kinder': ['#F6EBD6', '#6B3E26', 'hilos'], 'Happy Hippo': ['#F4B9C6', '#FFFFFF', 'hilos'], 'Choco negro': ['#3A2318', '#6B4430', 'brillo'],
+  'Choco blanco': ['#F5ECDB', '#E3CFA8', 'brillo'], 'Oreo': ['#2B2B2B', '#F2F2F2', 'migas'],
+};
+const faq = [
+  ['¿Cuándo y dónde lo recojo?', 'En Recao (Entrenúcleos), el día que elijas y a partir de las 14:00, en tu franja. Vas directo al punto de encargos, sin pasar por la caja.'],
+  ['¿Lo puede recoger otra persona?', 'Sí. Que traiga tu código de recogida y las 4 últimas cifras de tu teléfono. Desde la página de confirmación puedes mandárselo por WhatsApp.'],
+  ['¿Y si no puedo ir ese día?', 'Te lo guardamos hasta el cierre del día siguiente. Si quieres cambiar de día antes del cierre de encargos, escríbenos por WhatsApp y lo miramos.'],
+  ['¿Puedo cancelarlo?', 'Es un producto fresco que se hace por encargo para ti, así que no hay devolución. Si hay algún problema con tu roscón, lo arreglamos en tienda.'],
+  ['¿Cómo pago?', 'Aquí mismo, con tarjeta, Apple Pay, Google Pay o Bizum. El pago es seguro y lo gestiona Stripe. Si prefieres pagar en efectivo, encárgalo en la tienda.'],
+  ['¿Suma Puntos del Recao?', 'Sí, 1 punto por euro, como en caja. Si tu teléfono es el de tu tarjeta de socio, se suman solos.'],
+  ['¿Hasta cuándo puedo encargar?', 'Hasta el día anterior a la recogida a las 12:00, o hasta que se llene el día. El obrador tiene un límite, sobre todo con poca antelación: cuanto antes encargues, más fácil.'],
+];
 ---
-<Base titulo="Roscones de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o de Lotus, Pistacho, Kinder y más. Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo">
+<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo, Oreo y chocolate. Pagas online, sumas puntos y lo recoges sin colas." claseCuerpo="rr-cuerpo">
   <section class="rr-hero">
     <div class="contenedor rr-hero-in">
-      <span class="mono">Reyes 2027 · por encargo</span>
-      <h1>Tu roscón,<br /><span class="marca-sub">sin colas.</span></h1>
-      <p class="lead">Elige día, sabores y hora. Pagas ahora y el día de recogida entras, das tu código y te lo llevas. Recogida a partir de las 14:00.</p>
+      <div class="rr-hero-txt">
+        <span class="mono rr-kicker">Reyes 2027 · por encargo</span>
+        <h1>El roscón<br />del Recao,<br /><span class="rr-ac">sin colas.</span></h1>
+        <p class="lead">El tradicional de siempre y bañados en los sabores que nos conocéis: Lotus, Pistacho, Kinder… Lo encargas aquí, lo pagas y el día de recogida entras, das tu código y te lo llevas.</p>
+        <div class="rr-hero-ctas">
+          <a class="btn btn-tinta rr-cta" href="#encargar" data-rr-evento="hero"><Icono n="tarta" />Encargar mi roscón</a>
+          <p class="rr-cierre" id="rr-cierre" hidden></p>
+        </div>
+        <ul class="rr-pills" aria-label="Lo que incluye">
+          <li><Icono n="reloj" />Recogida desde las 14:00, sin cola</li>
+          <li id="rr-pill-premio" hidden><Icono n="regalo" />¡Hay premio dentro!</li>
+          <li><Icono n="estrella" />Suma Puntos del Recao</li>
+          <li><Icono n="tarjeta" />Tarjeta, Apple Pay o Bizum</li>
+        </ul>
+      </div>
+      <div class="rr-hero-arte" aria-hidden="true">
+        <svg class="rr-roscon-hero" viewBox="0 0 400 300"><defs><radialGradient id="rrMasa" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#F4C979" /><stop offset="1" stop-color="#C98A38" /></radialGradient></defs>
+          <ellipse cx="200" cy="200" rx="185" ry="78" fill="#1E272E" opacity=".18" />
+          <path d="M20 160a180 95 0 1 0 360 0a180 95 0 1 0 -360 0Zm110 0a70 32 0 1 1 140 0a70 32 0 1 1 -140 0Z" fill="url(#rrMasa)" fill-rule="evenodd" />
+          <path d="M28 148a172 84 0 1 0 344 0a172 84 0 1 0 -344 0Zm100 4a72 30 0 1 1 144 0a72 30 0 1 1 -144 0Z" fill="#B8733A" fill-rule="evenodd" />
+          <path d="M40 150c18 26 30 6 46 30s34-4 50 22 40-6 58 18 38-10 58 14 32-16 50 4 26-18 50-14" stroke="#B8733A" stroke-width="14" stroke-linecap="round" fill="none" />
+          <g fill="#E9C394">{[[70,120],[110,96],[160,84],[240,84],[290,98],[330,122],[90,190],[150,214],[250,214],[310,190],[200,226]].map(([x,y]) => <circle cx={x} cy={y} r="5" />)}</g>
+          <g><rect x="120" y="92" width="26" height="14" rx="5" fill="#C8462A" transform="rotate(-18 133 99)" /><rect x="262" y="96" width="26" height="14" rx="5" fill="#317039" transform="rotate(16 275 103)" /><rect x="182" y="210" width="28" height="14" rx="5" fill="#F1BE49" transform="rotate(-6 196 217)" /><rect x="60" y="164" width="24" height="12" rx="5" fill="#C8462A" transform="rotate(30 72 170)" /><rect x="318" y="160" width="24" height="12" rx="5" fill="#F1BE49" transform="rotate(-28 330 166)" /></g>
+        </svg>
+        <img class="rr-pegatina" src="/marca/pegatinas/recao-pegatina-recien-hecho.svg" alt="" width="150" height="150" />
+        <img class="rr-sello" src="/marca/sellos/recao-sello-recogida.svg" alt="" width="120" height="120" />
+      </div>
     </div>
+    <div class="toldo-feston" aria-hidden="true"></div>
   </section>
 
-  <section class="rr" id="contenido">
-    <div class="contenedor rr-in">
+  <section class="rr" id="encargar" aria-labelledby="rr-t">
+    <div class="contenedor">
+      <div class="seccion-cab"><span class="mono">Haz tu encargo</span><h2 id="rr-t">Elige, paga y olvídate</h2></div>
       <div class="rr-aviso" id="rr-aviso" role="status" hidden></div>
+      <p class="rr-cargando" id="rr-cargando">Cargando los días disponibles…</p>
 
       <div class="rr-cerrado tarjeta" id="rr-cerrado" hidden>
-        <h2>Los encargos abren muy pronto</h2>
-        <p>Estamos preparando los días de recogida. Si quieres reservar ya, pásate por la tienda o escríbenos.</p>
-        <a class="btn btn-wa" href={WA} target="_blank" rel="noopener"><Icono n="chat" />Escríbenos por WhatsApp</a>
+        <h3 id="rr-cerrado-t">Los encargos abren muy pronto</h3>
+        <p id="rr-cerrado-p">Estamos preparando los días de recogida. Si quieres reservar ya, pásate por la tienda o escríbenos y te avisamos en cuanto abramos.</p>
+        <a class="btn btn-wa" href={`${WA}?text=${encodeURIComponent('¡Hola! Quiero encargar un roscón de Reyes')}`} target="_blank" rel="noopener"><Icono n="chat" />Escríbenos por WhatsApp</a>
       </div>
-
-      <p class="rr-cargando" id="rr-cargando">Cargando los días disponibles…</p>
 
       <form id="rr-form" class="rr-form" novalidate hidden>
         <div class="rr-pasos">
-          <fieldset class="rr-paso">
-            <legend><span class="rr-num">1</span>¿Qué día lo recoges?</legend>
-            <div class="rr-dias" id="rr-dias"></div>
-          </fieldset>
+          <section class="rr-paso" id="rr-p-dia" aria-labelledby="rr-l-dia">
+            <h3 id="rr-l-dia"><span class="rr-num">1</span>¿Para qué día?</h3>
+            <div class="rr-dias" id="rr-dias" role="radiogroup" aria-labelledby="rr-l-dia"></div>
+          </section>
 
-          <fieldset class="rr-paso" id="rr-paso-sabores" disabled>
-            <legend><span class="rr-num">2</span>Elige tus roscones</legend>
+          <section class="rr-paso" id="rr-p-sabores" aria-labelledby="rr-l-sab">
+            <h3 id="rr-l-sab"><span class="rr-num">2</span>Elige tus roscones</h3>
             <div class="rr-sabores" id="rr-sabores"></div>
-          </fieldset>
+          </section>
 
-          <fieldset class="rr-paso" id="rr-paso-franja" disabled>
-            <legend><span class="rr-num">3</span>¿A qué hora pasas?</legend>
-            <p class="rr-ayuda">Así repartimos las recogidas y no se forma cola. Si llegas más tarde de tu hora, te lo damos igual.</p>
-            <div class="rr-franjas" id="rr-franjas"></div>
-          </fieldset>
+          <section class="rr-paso" id="rr-p-franja" aria-labelledby="rr-l-fr">
+            <h3 id="rr-l-fr"><span class="rr-num">3</span>¿A qué hora pasas?</h3>
+            <p class="rr-ayuda">Repartimos las recogidas por horas para que nadie haga cola. Si llegas más tarde de tu hora, te lo damos igual.</p>
+            <div class="rr-franjas" id="rr-franjas" role="radiogroup" aria-labelledby="rr-l-fr"></div>
+          </section>
 
-          <fieldset class="rr-paso" id="rr-paso-datos" disabled>
-            <legend><span class="rr-num">4</span>¿A nombre de quién?</legend>
+          <section class="rr-paso" id="rr-p-datos" aria-labelledby="rr-l-dat">
+            <h3 id="rr-l-dat"><span class="rr-num">4</span>¿A nombre de quién?</h3>
             <div class="rr-campos">
-              <label>Nombre<input id="rr-nombre" autocomplete="given-name" maxlength="60" required /></label>
-              <label>Teléfono<input id="rr-tel" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="12" placeholder="600 000 000" required /></label>
+              <label>Nombre<input id="rr-nombre" autocomplete="given-name" maxlength="60" required /><small class="rr-e" id="rr-e-nombre"></small></label>
+              <label>Teléfono<input id="rr-tel" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="13" placeholder="600 000 000" required /><small class="rr-e" id="rr-e-tel"></small></label>
             </div>
-            <p class="rr-ayuda">Al recoger te pediremos el código y las 4 últimas cifras de este teléfono.</p>
-            <label class="rr-check"><input type="checkbox" id="rr-acepto" required /><span>Lo recojo el día y a partir de la hora que he elegido. Si no puedo, me lo guardáis hasta el cierre del día siguiente. Es un producto fresco, así que no hay devolución.</span></label>
-          </fieldset>
+            <p class="rr-ayuda">Al recoger te pediremos el código y las 4 últimas cifras de este teléfono. Si es el de tu tarjeta de socio, los puntos se suman solos.</p>
+            <label class="rr-check"><input type="checkbox" id="rr-acepto" required /><span>Lo recojo el día y la hora elegidos (desde las 14:00). Si no puedo, me lo guardáis hasta el cierre del día siguiente. Es un producto fresco: no hay devolución.</span></label>
+          </section>
         </div>
 
-        <aside class="rr-resumen" aria-live="polite">
-          <p class="eye">Tu encargo</p>
-          <ul id="rr-lineas"><li class="rr-vacio">Aún no has elegido nada.</li></ul>
-          <p class="rr-cuando" id="rr-cuando"></p>
-          <p class="rr-total"><span>Total</span><b id="rr-total">0,00 €</b></p>
+        <aside class="rr-ticket" aria-labelledby="rr-l-tk">
+          <div class="rr-tk-cab"><img src="/marca/logo/recao-logo-tinta.svg" alt="" width="96" height="24" /><span class="mono" id="rr-l-tk">Tu encargo</span></div>
+          <p class="rr-tk-cuando" id="rr-cuando">Elige el día</p>
+          <ul id="rr-lineas"><li class="rr-vacio">Aún no has elegido roscones.</li></ul>
+          <div class="rr-tk-total"><span>Total</span><b id="rr-total">0,00 €</b></div>
+          <p class="rr-tk-pt" id="rr-puntos" hidden><Icono n="estrella" /><span id="rr-puntos-t"></span></p>
           <p class="rr-err" id="rr-err" role="alert"></p>
-          <button class="btn btn-tinta rr-pagar" type="submit" id="rr-pagar" disabled><Icono n="tarjeta" /><span>Pagar</span></button>
-          <p class="rr-seguro">Pago seguro con tarjeta, Apple Pay, Google Pay o Bizum.</p>
+          <button class="btn rr-pagar" type="submit" id="rr-pagar"><Icono n="tarjeta" /><span>Elige tus roscones</span></button>
+          <p class="rr-seguro"><Icono n="check" />Pago seguro con Stripe · Tarjeta, Apple Pay, Google Pay o Bizum</p>
         </aside>
       </form>
-
-      <div class="rr-faq">
-        <h2 class="tit">Cómo funciona</h2>
-        <ol>
-          <li><b>Encargas y pagas aquí.</b> Te damos un código de recogida al momento.</li>
-          <li><b>El día que elegiste, a partir de las 14:00,</b> vienes a Recao y vas directo al punto de encargos, sin pasar por la caja.</li>
-          <li><b>Das tu código y las 4 últimas cifras de tu teléfono</b> y te llevas tu roscón.</li>
-        </ol>
-        <p>¿Lo recoge otra persona? Que traiga tu código y las 4 cifras. ¿Dudas? <a href={WA} target="_blank" rel="noopener">Escríbenos por WhatsApp</a>.</p>
-      </div>
     </div>
   </section>
+
+  <section class="seccion rr-premios-sec" id="rr-premios-sec" aria-labelledby="rr-t-pr" hidden>
+    <div class="contenedor rr-pr-in">
+      <div class="rr-pr-txt">
+        <span class="mono">Hay premio dentro</span>
+        <h2 id="rr-t-pr">¿Te tocará a ti?</h2>
+        <p class="lead" id="rr-premios-texto">Algunos de nuestros roscones llevan premio escondido. Encárgalo y descúbrelo al partirlo.</p>
+      </div>
+      <ul class="rr-pr-lista" id="rr-premios"></ul>
+    </div>
+  </section>
+
+  <section class="seccion rr-como" aria-labelledby="rr-t-como">
+    <div class="contenedor">
+      <div class="seccion-cab"><span class="mono">Así de fácil</span><h2 id="rr-t-como">Del móvil a tu mesa</h2></div>
+      <ol class="rr-pasos3">
+        <li><span class="pi"><Icono n="tarjeta" /></span><h3>Encargas y pagas</h3><p>Aquí mismo, en dos minutos. Te damos tu código de recogida al momento.</p></li>
+        <li><span class="pi"><Icono n="calendario" /></span><h3>Lo hacemos para ti</h3><p>El obrador hornea y baña tu roscón para el día que elegiste.</p></li>
+        <li><span class="pi"><Icono n="recogida" /></span><h3>Lo recoges sin cola</h3><p>Desde las 14:00, directo al punto de encargos. Código, 4 cifras de tu teléfono y listo.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <Resenas max={3} />
+
+  <section class="seccion crema" aria-labelledby="rr-t-faq">
+    <div class="contenedor rr-faq">
+      <div class="seccion-cab"><span class="mono">Dudas</span><h2 id="rr-t-faq">Lo que nos preguntáis</h2></div>
+      {faq.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}
+      <p class="rr-faq-mas">¿Otra duda? <a href={WA} target="_blank" rel="noopener">Escríbenos por WhatsApp</a> y te contestamos enseguida.</p>
+    </div>
+  </section>
+
+  <section class="rr-final albero">
+    <div class="contenedor rr-final-in">
+      <h2>¿Ya sabes cuál vas a pedir?</h2>
+      <a class="btn btn-tinta" href="#encargar" data-rr-evento="final"><Icono n="tarta" />Encargar mi roscón</a>
+    </div>
+  </section>
+
+  <div class="rr-barra-movil" id="rr-movil" hidden>
+    <div><b id="rr-movil-total">0,00 €</b><small id="rr-movil-sub">Elige tus roscones</small></div>
+    <button type="button" class="btn rr-pagar" id="rr-movil-btn">Continuar</button>
+  </div>
 </Base>
 
-<script is:inline define:vars={{ API }}>
+<script is:inline define:vars={{ API, API_CLIENTES, GLASEADOS }}>
 (() => {
   const $ = (s) => document.querySelector(s);
   const euros = (c) => (c / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
   const dia = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', o || { weekday: 'long', day: 'numeric', month: 'long' });
-  const cierre = (iso) => { const d = new Date(iso); return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }) + ' a las ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }); };
+  const tz = { timeZone: 'Europe/Madrid' };
+  const cierreTxt = (iso) => {
+    const d = new Date(iso), ahora = new Date();
+    const hoy = ahora.toLocaleDateString('sv-SE', tz), dd = d.toLocaleDateString('sv-SE', tz);
+    const man = new Date(ahora.getTime() + 864e5).toLocaleDateString('sv-SE', tz);
+    const h = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', ...tz });
+    return dd === hoy ? `hoy a las ${h}` : dd === man ? `mañana a las ${h}` : `el ${d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', ...tz })} a las ${h}`;
+  };
   const franjaTxt = (f) => { const [a, b] = f.split('-'); return a + ':00 – ' + b + ':00'; };
+  const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs = {}, ...hijos) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v); } for (const h of hijos.flat()) if (h != null) e.append(h); return e; };
+  const evento = (n) => { try { window.goatcounter && window.goatcounter.count({ path: 'rr-' + n, title: 'Roscones: ' + n, event: true }); } catch {} };
   const q = new URLSearchParams(location.search);
-  const prueba = q.get('prueba') || (() => { try { return sessionStorage.getItem('rr_prueba'); } catch { return null; } })();
-  if (q.get('prueba')) try { sessionStorage.setItem('rr_prueba', q.get('prueba')); } catch {}
+  const S = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { return null; } };
+  if (q.get('prueba')) S('rr_prueba', q.get('prueba'));
+  const prueba = S('rr_prueba');
+  let token = null; try { token = localStorage.getItem('recao_puntos_sesion'); } catch {}
   const GUARDA = 'rr_encargo';
 
-  let cat = null, tanda = null, cant = {}, franja = null;
+  let cat = null, tanda = null, cant = {}, franja = null, socio = null, tocado = false;
+
+  // Roscón visto desde arriba con el baño de cada sabor (ilustración propia, sin fotos)
+  function roscon(nombre) {
+    const [bano, toque, tipo] = GLASEADOS[nombre] || ['#D9A35A', '#F5DDB0', 'migas'];
+    const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('aria-hidden', 'true'); s.classList.add('rr-mini');
+    let h = `<circle cx="50" cy="50" r="46" fill="#D39A4A"/><circle cx="50" cy="50" r="42" fill="${bano}"/><circle cx="50" cy="50" r="17" fill="#C98A38"/><circle cx="50" cy="50" r="13" fill="#FFFDF8"/>`;
+    if (tipo === 'hilos') for (let i = 0; i < 6; i++) h += `<path d="M${18 + i * 12} ${22 + (i % 2) * 6}q6 28 0 56" stroke="${toque}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>`;
+    if (tipo === 'migas' || tipo === 'azucar') for (let i = 0; i < 14; i++) { const a = i * 0.45 + 0.2, r = 29 + (i % 3) * 4; h += `<circle cx="${(50 + Math.cos(a) * r).toFixed(1)}" cy="${(50 + Math.sin(a) * r).toFixed(1)}" r="${tipo === 'azucar' ? 2.2 : 2.8}" fill="${toque}"/>`; }
+    if (tipo === 'brillo') h += `<path d="M22 38a30 30 0 0 1 22-20" stroke="${toque}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>`;
+    if (nombre === 'Tradicional') h += `<rect x="26" y="24" width="12" height="7" rx="2" fill="#C8462A" transform="rotate(-25 32 27)"/><rect x="62" y="70" width="12" height="7" rx="2" fill="#317039" transform="rotate(20 68 73)"/><rect x="70" y="30" width="11" height="6" rx="2" fill="#F1BE49"/>`;
+    s.innerHTML = h; return s;
+  }
 
   async function api(body) {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prueba ? { ...body, prueba } : body) });
@@ -104,14 +206,15 @@ const WA = negocio.whatsapp;
   }
   const aviso = (t) => { const a = $('#rr-aviso'); a.textContent = t || ''; a.hidden = !t; };
   const err = (t) => { $('#rr-err').textContent = t || ''; };
+  const ir = (id) => { const e = document.getElementById(id); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   function pintarDias() {
     const caja = $('#rr-dias'); caja.replaceChildren();
     for (const t of cat.tandas) {
       const libre = t.abierta && !t.agotada;
-      const sub = !t.abierta ? 'Encargos cerrados' : t.agotada ? 'Completo' : 'Encarga hasta el ' + cierre(t.cierre_at);
+      const sub = !t.abierta ? 'Encargos cerrados' : t.agotada ? 'Completo' : 'Encarga hasta ' + cierreTxt(t.cierre_at);
       caja.append(el('label', { class: 'rr-dia' + (libre ? '' : ' rr-no') },
-        el('input', { type: 'radio', name: 'dia', value: t.id, disabled: !libre, checked: tanda && tanda.id === t.id, onchange: () => elegirDia(t.id) }),
+        el('input', { type: 'radio', name: 'dia', value: t.id, disabled: !libre, checked: !!tanda && tanda.id === t.id, onchange: () => { elegirDia(t.id); evento('dia'); } }),
         el('span', { class: 'rr-dia-t' }, dia(t.fecha, { weekday: 'long' })),
         el('span', { class: 'rr-dia-n' }, dia(t.fecha, { day: 'numeric', month: 'long' })),
         el('span', { class: 'rr-dia-s' }, sub)));
@@ -121,10 +224,11 @@ const WA = negocio.whatsapp;
   function elegirDia(id) {
     tanda = cat.tandas.find((t) => t.id === Number(id));
     const validos = new Set(tanda.sabores.filter((s) => !s.agotado).map((s) => String(s.id)));
-    for (const k of Object.keys(cant)) if (!validos.has(k)) delete cant[k];
+    const quitados = Object.keys(cant).filter((k) => !validos.has(k));
+    for (const k of quitados) delete cant[k];
+    if (quitados.length) aviso('Algún sabor no está disponible ese día y lo hemos quitado de tu encargo.');
     if (franja && !tanda.franjas.some((f) => f.franja === franja && !f.llena)) franja = null;
-    $('#rr-paso-sabores').disabled = false; $('#rr-paso-franja').disabled = false; $('#rr-paso-datos').disabled = false;
-    pintarSabores(); pintarFranjas(); resumen();
+    pintarDias(); pintarSabores(); pintarFranjas(); resumen();
   }
 
   function pintarSabores() {
@@ -132,17 +236,19 @@ const WA = negocio.whatsapp;
     for (const s of tanda.sabores) {
       const n = cant[s.id] || 0;
       const max = s.quedan != null ? Math.min(s.quedan, 20) : 20;
-      const nota = s.agotado ? 'Agotado este día' : s.quedan != null ? (s.quedan === 1 ? 'Queda 1' : 'Quedan ' + s.quedan) : '';
-      const cambiar = (d) => { const v = Math.max(0, Math.min(max, (cant[s.id] || 0) + d)); if (v) cant[s.id] = v; else delete cant[s.id]; pintarSabores(); resumen(); };
+      const nota = s.agotado ? 'Agotado este día' : s.quedan != null ? (s.quedan === 1 ? '¡Queda 1!' : `¡Quedan ${s.quedan}!`) : '';
+      const cambiar = (d) => { const v = Math.max(0, Math.min(max, (cant[s.id] || 0) + d)); if (v) cant[s.id] = v; else delete cant[s.id]; if (d > 0) evento('sabor'); pintarSabores(); resumen(); };
       caja.append(el('div', { class: 'rr-sabor' + (s.agotado ? ' rr-no' : '') + (n ? ' rr-si' : '') },
+        roscon(s.nombre),
         el('div', { class: 'rr-sabor-txt' },
           el('span', { class: 'rr-sabor-n' }, s.nombre),
           s.descripcion ? el('span', { class: 'rr-sabor-d' }, s.descripcion) : null,
-          el('span', { class: 'rr-sabor-p' }, euros(s.precio_cent), nota ? el('em', {}, ' · ' + nota) : null)),
-        el('div', { class: 'rr-paso-n' },
-          el('button', { type: 'button', 'aria-label': 'Quitar un ' + s.nombre, disabled: s.agotado || !n, onclick: () => cambiar(-1) }, '−'),
-          el('output', { 'aria-label': s.nombre + ': ' + n }, String(n)),
-          el('button', { type: 'button', 'aria-label': 'Añadir un ' + s.nombre, disabled: s.agotado || n >= max, onclick: () => cambiar(1) }, '+'))));
+          el('span', { class: 'rr-sabor-p' }, euros(s.precio_cent), el('span', { class: 'rr-sabor-pt' }, ' · +' + Math.round(s.precio_cent / 100) + ' pts')),
+          nota ? el('em', {}, nota) : null),
+        el('div', { class: 'rr-stp' },
+          n ? el('button', { type: 'button', 'aria-label': 'Quitar un ' + s.nombre, onclick: () => cambiar(-1) }, '−') : null,
+          n ? el('output', { 'aria-live': 'polite', 'aria-label': s.nombre + ': ' + n }, String(n)) : null,
+          el('button', { type: 'button', class: n ? '' : 'rr-anadir', 'aria-label': 'Añadir un ' + s.nombre, disabled: s.agotado || n >= max, onclick: () => cambiar(1) }, n ? '+' : 'Añadir'))));
     }
   }
 
@@ -150,9 +256,21 @@ const WA = negocio.whatsapp;
     const caja = $('#rr-franjas'); caja.replaceChildren();
     for (const f of tanda.franjas) {
       caja.append(el('label', { class: 'rr-franja' + (f.llena ? ' rr-no' : '') },
-        el('input', { type: 'radio', name: 'franja', value: f.franja, disabled: f.llena, checked: franja === f.franja, onchange: () => { franja = f.franja; resumen(); } }),
+        el('input', { type: 'radio', name: 'franja', value: f.franja, disabled: f.llena, checked: franja === f.franja, onchange: () => { franja = f.franja; evento('franja'); resumen(); if (!$('#rr-nombre').value) setTimeout(() => ir('rr-p-datos'), 150); } }),
         el('span', {}, franjaTxt(f.franja)), f.llena ? el('em', {}, 'Completa') : null));
     }
+  }
+
+  // Qué falta para poder pagar (en orden): el botón lleva ahí en vez de estar apagado
+  function falta() {
+    const tel = $('#rr-tel').value.replace(/\D/g, '').slice(-9);
+    if (!tanda) return ['rr-p-dia', 'Elige el día'];
+    if (!Object.keys(cant).length) return ['rr-p-sabores', 'Elige tus roscones'];
+    if (!franja) return ['rr-p-franja', 'Elige la hora'];
+    if ($('#rr-nombre').value.trim().length < 2) return ['rr-p-datos', 'Pon tu nombre'];
+    if (!/^[6789]\d{8}$/.test(tel)) return ['rr-p-datos', 'Pon tu teléfono'];
+    if (!$('#rr-acepto').checked) return ['rr-p-datos', 'Acepta las condiciones'];
+    return null;
   }
 
   function resumen() {
@@ -163,136 +281,263 @@ const WA = negocio.whatsapp;
       total += c * s.precio_cent; n += c;
       ul.append(el('li', {}, el('span', {}, c + ' × ' + s.nombre), el('span', {}, euros(c * s.precio_cent))));
     }
-    if (!n) ul.append(el('li', { class: 'rr-vacio' }, 'Aún no has elegido nada.'));
-    $('#rr-cuando').textContent = tanda ? 'Recoges el ' + dia(tanda.fecha) + (franja ? ', de ' + franjaTxt(franja).replace(' – ', ' a ') : '') : '';
+    if (!n) ul.append(el('li', { class: 'rr-vacio' }, 'Aún no has elegido roscones.'));
+    $('#rr-cuando').textContent = tanda ? dia(tanda.fecha).replace(/^./, (c) => c.toUpperCase()) + (franja ? ' · ' + franjaTxt(franja) : '') : 'Elige el día';
     $('#rr-total').textContent = euros(total);
-    $('#rr-pagar span').textContent = n ? 'Pagar ' + euros(total) : 'Pagar';
-    $('#rr-pagar').disabled = !n;
-    try { sessionStorage.setItem(GUARDA, JSON.stringify({ tanda: tanda && tanda.id, cant, franja, nombre: $('#rr-nombre').value, tel: $('#rr-tel').value })); } catch {}
+    puntos(Math.round(total / 100));
+    const f = falta();
+    const txt = f ? f[1] : 'Pagar ' + euros(total);
+    $('#rr-pagar span').textContent = txt;
+    $('#rr-pagar').classList.toggle('rr-listo', !f);
+    $('#rr-movil-total').textContent = euros(total);
+    $('#rr-movil-sub').textContent = n ? `${n} ${n === 1 ? 'roscón' : 'roscones'} · +${Math.round(total / 100)} pts` : 'Elige tus roscones';
+    $('#rr-movil-btn').textContent = f ? (f[0] === 'rr-p-sabores' && !n ? 'Elegir' : 'Seguir') : 'Pagar';
+    $('#rr-movil-btn').classList.toggle('rr-listo', !f);
+    S(GUARDA, JSON.stringify({ tanda: tanda && tanda.id, cant, franja, nombre: $('#rr-nombre').value, tel: $('#rr-tel').value }));
+  }
+
+  function puntos(pts) {
+    $('#rr-puntos').hidden = !pts;
+    $('#rr-puntos-t').textContent = socio ? `+${pts} Puntos del Recao a tu tarjeta` : `Suma ${pts} Puntos del Recao`;
+  }
+
+  function pintarPremios() {
+    const ps = cat.premios || [];
+    $('#rr-premios-sec').hidden = !ps.length; $('#rr-pill-premio').hidden = !ps.length;
+    if (cat.premios_texto) $('#rr-premios-texto').textContent = cat.premios_texto;
+    const ul = $('#rr-premios'); ul.replaceChildren();
+    for (const p of ps) ul.append(el('li', { class: 'rr-pr' + (p.destacado ? ' rr-pr-top' : '') },
+      el('span', { class: 'rr-pr-ico', 'aria-hidden': 'true' }, el('svg', {}, )),
+      el('span', { class: 'rr-pr-t' }, el('b', {}, p.nombre), p.descripcion ? el('small', {}, p.descripcion) : null),
+      p.cantidad ? el('span', { class: 'rr-pr-n' }, '×' + p.cantidad) : null));
+    ul.querySelectorAll('.rr-pr-ico svg').forEach((s) => { s.outerHTML = '<svg class="ico"><use href="/marca/iconos.svg#i-regalo"/></svg>'; });
   }
 
   async function pagar(e) {
-    e.preventDefault(); err();
+    if (e) e.preventDefault();
+    err();
+    const f = falta();
+    if (f) {
+      tocado = true; validar();
+      ir(f[0]); if (f[0] === 'rr-p-datos') setTimeout(() => (($('#rr-nombre').value.trim().length < 2 ? $('#rr-nombre') : $('#rr-tel'))).focus({ preventScroll: true }), 400);
+      return;
+    }
     const nombre = $('#rr-nombre').value.trim(), tel = $('#rr-tel').value.replace(/\D/g, '').slice(-9);
-    if (!tanda) return err('Elige el día de recogida.');
-    if (!Object.keys(cant).length) return err('Elige al menos un roscón.');
-    if (!franja) return err('Elige la hora a la que pasas.');
-    if (nombre.length < 2) return err('Escribe el nombre de quien recoge.');
-    if (!/^[6789]\d{8}$/.test(tel)) return err('El teléfono tiene que tener 9 cifras.');
-    if (!$('#rr-acepto').checked) return err('Marca la casilla de las condiciones de recogida.');
-    const b = $('#rr-pagar'); b.disabled = true; $('#rr-pagar span').textContent = 'Abriendo el pago…';
+    const b = $('#rr-pagar'); b.disabled = true; $('#rr-pagar span').textContent = 'Abriendo el pago seguro…'; $('#rr-movil-btn').disabled = true;
+    evento('pagar');
     try {
-      const d = await api({ accion: 'pagar', tanda_id: tanda.id, franja, nombre, telefono: tel, lineas: Object.entries(cant).map(([sabor_id, cantidad]) => ({ sabor_id: Number(sabor_id), cantidad })) });
+      const d = await api({ accion: 'pagar', tanda_id: tanda.id, franja, nombre, telefono: tel, token, lineas: Object.entries(cant).map(([sabor_id, cantidad]) => ({ sabor_id: Number(sabor_id), cantidad })) });
       location.href = d.url;
     } catch (x) {
-      err(x.message); b.disabled = false; resumen();
+      err(x.message); b.disabled = false; $('#rr-movil-btn').disabled = false; resumen(); ir('rr-err');
       cargar(true); // por si se ha agotado algo, se refresca lo disponible
     }
   }
 
+  function validar() {
+    if (!tocado) return;
+    const tel = $('#rr-tel').value.replace(/\D/g, '');
+    $('#rr-e-nombre').textContent = $('#rr-nombre').value.trim().length < 2 ? 'Escribe el nombre de quien recoge' : '';
+    $('#rr-e-tel').textContent = tel && !/^[6789]\d{8}$/.test(tel.slice(-9)) ? 'Tiene que tener 9 cifras' : !tel ? 'Lo necesitamos para la recogida' : '';
+  }
+
   async function cargar(refresco) {
-    try {
-      cat = await api({ accion: 'catalogo' });
-    } catch (x) { $('#rr-cargando').textContent = x.message; return; }
+    try { cat = await api({ accion: 'catalogo' }); }
+    catch (x) { $('#rr-cargando').textContent = x.message; return; }
     $('#rr-cargando').hidden = true;
-    const hay = cat.abierta && cat.tandas.some((t) => t.abierta);
-    $('#rr-cerrado').hidden = hay; $('#rr-form').hidden = !hay;
+    pintarPremios();
+    const abiertas = cat.tandas.filter((t) => t.abierta && !t.agotada);
+    const hay = cat.abierta && abiertas.length > 0;
+    $('#rr-cerrado').hidden = hay; $('#rr-form').hidden = !hay; $('#rr-movil').hidden = !hay;
+    if (cat.abierta && !abiertas.length && cat.tandas.length) { $('#rr-cerrado-t').textContent = 'Todos los días están completos'; $('#rr-cerrado-p').textContent = 'Ya no quedan encargos para Reyes. Pásate por la tienda: siempre tenemos roscones pequeños y de venta en el día mientras duren.'; }
     if (!hay) return;
-    if (cat.prueba) aviso('Modo prueba: los pedidos quedan marcados como PRUEBA.');
-    if (tanda) tanda = cat.tandas.find((t) => t.id === tanda.id) || null;
-    pintarDias();
-    if (tanda) elegirDia(tanda.id);
+    if (cat.prueba) aviso('Modo prueba: los pedidos quedan marcados como PRUEBA y se pagan con tarjetas de prueba.');
+    const prox = abiertas[0];
+    const c = $('#rr-cierre'); c.hidden = false; c.textContent = `Para el ${dia(prox.fecha, { weekday: 'long', day: 'numeric' })}, encarga hasta ${cierreTxt(prox.cierre_at)}`;
+    if (tanda) tanda = cat.tandas.find((t) => t.id === tanda.id && t.abierta && !t.agotada) || null;
     if (!refresco) restaurar();
+    if (!tanda) tanda = prox; // el día más cercano ya viene elegido
+    elegirDia(tanda.id);
   }
 
   function restaurar() {
-    let g = null; try { g = JSON.parse(sessionStorage.getItem(GUARDA) || 'null'); } catch {}
+    let g = null; try { g = JSON.parse(S(GUARDA) || 'null'); } catch {}
     if (!g) return;
     $('#rr-nombre').value = g.nombre || ''; $('#rr-tel').value = g.tel || '';
     const t = cat.tandas.find((x) => x.id === g.tanda && x.abierta && !x.agotada);
     if (!t) return;
     cant = g.cant || {}; franja = g.franja || null; tanda = t;
-    pintarDias(); elegirDia(t.id);
+  }
+
+  // Socio con sesión abierta en la web: sus puntos y su nombre
+  async function cargarSocio() {
+    if (!token) return;
+    try {
+      const r = await fetch(API_CLIENTES, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'datos', token }) });
+      const d = await r.json();
+      if (!d.ok) return;
+      socio = { nombre: d.nombre, puntos: Number(d.puntos) || 0 };
+      if (!$('#rr-nombre').value && d.nombre) $('#rr-nombre').value = d.nombre;
+      resumen();
+    } catch {}
   }
 
   $('#rr-form').addEventListener('submit', pagar);
-  $('#rr-nombre').addEventListener('input', resumen);
-  $('#rr-tel').addEventListener('input', resumen);
+  $('#rr-movil-btn').addEventListener('click', () => pagar());
+  for (const id of ['#rr-nombre', '#rr-tel']) $(id).addEventListener('input', () => { validar(); resumen(); });
+  $('#rr-tel').addEventListener('blur', () => { const d = $('#rr-tel').value.replace(/\D/g, ''); if (d.length === 9) $('#rr-tel').value = d.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'); });
+  $('#rr-acepto').addEventListener('change', resumen);
+  document.querySelectorAll('[data-rr-evento]').forEach((a) => a.addEventListener('click', () => evento('cta-' + a.dataset.rrEvento)));
+  // La barra del móvil solo cuando el configurador está a la vista (no tapa el pie ni las preguntas)
+  const barra = $('#rr-movil');
+  new IntersectionObserver(([x]) => barra.classList.toggle('rr-visible', x.isIntersecting), { rootMargin: '0px 0px -30% 0px' }).observe($('#encargar'));
 
   const cancelado = q.get('cancelado');
   if (cancelado) {
-    aviso('No se ha cobrado nada. Tu encargo sigue aquí por si quieres pagarlo.');
+    aviso('No se ha cobrado nada. Tu encargo sigue aquí por si quieres terminarlo.');
     api({ accion: 'cancelar', pedido_id: cancelado }).catch(() => {}).finally(() => cargar());
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', location.pathname + '#encargar');
+    setTimeout(() => ir('encargar'), 300);
   } else cargar();
+  cargarSocio();
+  evento('vista');
 })();
 </script>
 
 <style is:global>
-  .rr-hero{background:var(--albero);padding:clamp(36px,6vw,72px) 0 clamp(28px,4vw,48px)}
-  .rr-hero h1{font-size:clamp(46px,7vw,92px);margin:12px 0 18px}
-  .rr-hero .marca-sub{background:linear-gradient(transparent 58%,var(--cal) 58%,var(--cal) 92%,transparent 92%)}
-  .rr{padding:clamp(28px,5vw,56px) 0 clamp(56px,8vw,104px)}
-  .rr [hidden]{display:none!important}
+  .rr-hero{background:var(--albero) url(/marca/patrones/recao-tesela-destellos.svg) 0 0/220px;position:relative;overflow-x:clip}
+  .rr-hero-in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,56px);align-items:center;padding-top:clamp(36px,6vw,80px);padding-bottom:clamp(30px,5vw,64px)}
+  .rr-kicker{display:inline-block;background:var(--tinta);color:var(--albero);padding:6px 12px;border-radius:999px}
+  .rr-hero h1{font-size:clamp(50px,7.6vw,104px);margin:18px 0 20px;line-height:.92}
+  .rr-ac{background:var(--tinta);color:var(--albero);padding:0 .14em;border-radius:.12em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .rr-hero .lead{max-width:540px}
+  .rr-hero-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:26px}
+  .rr-cta{min-height:60px;font-size:19px;padding:0 30px}
+  .rr-cierre{font-weight:700;font-size:15px;background:var(--cal);padding:9px 14px;border-radius:999px;box-shadow:0 0 0 1px var(--linea)}
+  .rr-pills{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+  .rr-pills li{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px;background:rgba(255,253,248,.7);padding:7px 13px;border-radius:999px}
+  .rr-pills .ico{width:18px;height:18px}
+  .rr-hero-arte{position:relative;min-height:320px;display:flex;align-items:center;justify-content:center}
+  .rr-roscon-hero{width:min(100%,460px);filter:drop-shadow(0 24px 30px rgba(30,39,46,.25));animation:rrFlota 6s ease-in-out infinite}
+  .rr-pegatina{position:absolute;top:0;right:4%;width:clamp(96px,13vw,150px);height:auto;transform:rotate(12deg)}
+  .rr-sello{position:absolute;bottom:2%;left:4%;width:clamp(80px,10vw,120px);height:auto;transform:rotate(-10deg)}
+  @keyframes rrFlota{50%{transform:translateY(-10px) rotate(-1.5deg)}}
+  .rr-hero .toldo-feston{position:absolute;bottom:calc(clamp(18px,2.5vw,30px) * -1);left:0;right:0;z-index:1}
+
+  .rr{padding:clamp(64px,8vw,104px) 0 clamp(48px,7vw,88px);scroll-margin-top:10px}
+  .rr [hidden],.rr-barra-movil[hidden]{display:none!important}
   .rr-aviso{background:var(--crema);border-radius:var(--r);padding:14px 18px;margin-bottom:20px;font-weight:600}
   .rr-cargando{color:var(--piedra);padding:40px 0}
   .rr-cerrado{max-width:640px;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
-  .rr-cerrado h2{font-size:clamp(28px,3.4vw,38px)}
-  .rr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:clamp(20px,4vw,48px);align-items:start}
-  .rr-pasos{display:flex;flex-direction:column;gap:clamp(28px,4vw,40px);min-width:0}
-  .rr-paso{border:0;min-width:0}
-  .rr-paso:disabled{opacity:.45}
-  .rr-paso legend{display:flex;align-items:center;gap:12px;font-family:var(--display);font-weight:800;font-size:clamp(22px,2.4vw,28px);letter-spacing:-.02em;margin-bottom:14px}
-  .rr-num{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--tinta);color:var(--albero);font-size:17px;flex:none}
+  .rr-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,370px);gap:clamp(20px,4vw,48px);align-items:start}
+  .rr-pasos{display:flex;flex-direction:column;gap:clamp(30px,4vw,44px);min-width:0}
+  .rr-paso{scroll-margin-top:20px}
+  .rr-paso h3{display:flex;align-items:center;gap:12px;font-size:clamp(22px,2.4vw,28px);margin-bottom:14px}
+  .rr-num{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--tinta);color:var(--albero);font-size:17px;flex:none}
   .rr-ayuda{font-size:15px;color:var(--noche);margin:-4px 0 12px}
-  .rr-dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .rr-dia,.rr-franja{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:var(--r);background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);cursor:pointer}
+  .rr-dias,.rr-franjas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .rr-dia,.rr-franja{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:var(--r);background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);cursor:pointer;transition:box-shadow .15s,background .15s}
+  .rr-dia:hover,.rr-franja:hover{box-shadow:inset 0 0 0 2px var(--tinta)}
   .rr-dia input,.rr-franja input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-  .rr-dia:has(input:checked),.rr-franja:has(input:checked){box-shadow:inset 0 0 0 3px var(--tinta);background:var(--crema)}
+  .rr-dia:has(input:checked),.rr-franja:has(input:checked){box-shadow:inset 0 0 0 3px var(--tinta);background:var(--albero)}
   .rr-dia:has(input:focus-visible),.rr-franja:has(input:focus-visible){outline:3px solid var(--azulejo);outline-offset:3px}
-  .rr-dia-t{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--piedra)}
+  .rr-dia-t{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--noche)}
   .rr-dia-n{font-weight:800;font-size:22px;letter-spacing:-.02em}
   .rr-dia-s{font-size:13px;color:var(--noche);line-height:1.3}
-  .rr-no{opacity:.5;cursor:not-allowed}
-  .rr-sabores{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-  .rr-sabor{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 14px 14px 18px;border-radius:var(--r);background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea)}
+  .rr-no{opacity:.45;cursor:not-allowed}
+  .rr-sabores{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+  .rr-sabor{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 12px 12px 12px;border-radius:var(--r);background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);transition:box-shadow .15s,background .15s,transform .15s}
   .rr-sabor.rr-si{box-shadow:inset 0 0 0 3px var(--tinta);background:var(--crema)}
+  .rr-mini{width:64px;height:64px;transition:transform .3s}
+  .rr-sabor.rr-si .rr-mini{transform:rotate(-14deg) scale(1.06)}
   .rr-sabor-txt{display:flex;flex-direction:column;min-width:0}
-  .rr-sabor-n{font-weight:800;font-size:19px;letter-spacing:-.01em}
+  .rr-sabor-n{font-weight:800;font-size:19px;letter-spacing:-.01em;line-height:1.15}
   .rr-sabor-d{font-size:14px;color:var(--noche)}
-  .rr-sabor-p{font-size:15px}
-  .rr-sabor-p em{font-style:normal;color:var(--almagra);font-weight:700}
-  .rr-paso-n{display:flex;align-items:center;gap:4px;flex:none}
-  .rr-paso-n button{width:44px;height:44px;border-radius:50%;border:0;background:var(--tinta);color:var(--cal);font-size:22px;font-weight:700;line-height:1}
-  .rr-paso-n button:disabled{background:var(--linea);color:var(--piedra);cursor:not-allowed}
-  .rr-paso-n output{min-width:28px;text-align:center;font-weight:800;font-size:19px}
-  .rr-franjas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .rr-sabor-p{font-size:15px;font-weight:600}
+  .rr-sabor-pt{font-weight:500;color:var(--patio)}
+  .rr-sabor em{font-style:normal;color:var(--almagra);font-weight:700;font-size:13.5px}
+  .rr-stp{display:flex;align-items:center;gap:4px;flex:none}
+  .rr-stp button{width:44px;height:44px;border-radius:50%;border:0;background:var(--tinta);color:var(--cal);font-size:22px;font-weight:700;line-height:1}
+  .rr-stp .rr-anadir{width:auto;padding:0 16px;border-radius:999px;font-size:15px;background:var(--albero);color:var(--tinta)}
+  .rr-stp button:disabled{background:var(--linea);color:var(--piedra);cursor:not-allowed}
+  .rr-stp output{min-width:26px;text-align:center;font-weight:800;font-size:19px}
   .rr-franja{flex-direction:row;justify-content:space-between;align-items:center;font-weight:700;font-size:17px}
   .rr-franja em{font-style:normal;font-size:13px;color:var(--almagra)}
   .rr-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
   .rr-campos label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:15px}
-  .rr-campos input{height:54px;border:0;border-radius:14px;padding:0 16px;font:inherit;font-weight:500;font-size:18px;background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);color:var(--tinta)}
+  .rr-campos input{height:56px;border:0;border-radius:14px;padding:0 16px;font:inherit;font-weight:500;font-size:18px;background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);color:var(--tinta)}
   .rr-campos input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--tinta)}
-  .rr-check{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45;cursor:pointer}
-  .rr-check input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--tinta)}
-  .rr-resumen{position:sticky;top:20px;background:var(--tinta);color:var(--cal);border-radius:var(--r-l);padding:24px;display:flex;flex-direction:column;gap:12px}
-  .rr-resumen .eye{color:var(--albero);margin:0}
-  .rr-resumen ul{list-style:none;display:flex;flex-direction:column;gap:6px}
-  .rr-resumen li{display:flex;justify-content:space-between;gap:10px;font-size:16px}
-  .rr-vacio{color:rgba(251,248,241,.6)}
-  .rr-cuando{font-size:14px;color:var(--albero);min-height:1em}
-  .rr-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(251,248,241,.2);padding-top:12px}
-  .rr-total b{font-size:28px;letter-spacing:-.02em}
-  .rr-err{color:#FFB4A3;font-weight:600;font-size:15px;min-height:0}
+  .rr-e{color:var(--almagra);font-weight:600;font-size:13px;min-height:0}
+  .rr-check{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45;cursor:pointer;background:var(--crema);padding:14px;border-radius:var(--r)}
+  .rr-check input{width:24px;height:24px;margin-top:1px;flex:none;accent-color:var(--tinta)}
+
+  .rr-ticket{position:sticky;top:20px;background:var(--papel);border-radius:var(--r-l);padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--sombra),0 0 0 2px var(--tinta);
+    -webkit-mask:radial-gradient(circle 9px at 0 112px,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 112px,#0000 98%,#000) right/51% 100% no-repeat;
+            mask:radial-gradient(circle 9px at 0 112px,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 112px,#0000 98%,#000) right/51% 100% no-repeat}
+  .rr-tk-cab{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2px dashed var(--linea)}
+  .rr-tk-cab .mono{font-size:11.5px;color:var(--piedra)}
+  .rr-tk-cuando{font-weight:700;font-size:15px;padding-top:6px}
+  .rr-ticket ul{list-style:none;display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:14.5px}
+  .rr-ticket li{display:flex;justify-content:space-between;gap:10px}
+  .rr-vacio{color:var(--piedra)}
+  .rr-tk-total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px dashed var(--linea);padding-top:12px}
+  .rr-tk-total b{font-size:30px;letter-spacing:-.02em}
+  .rr-tk-pt{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--noche)}
+  .rr-tk-pt .ico{width:18px;height:18px}
+  .rr-err{color:var(--almagra);font-weight:700;font-size:15px}
   .rr-err:empty{display:none}
-  .rr-pagar{width:100%;background:var(--albero);color:var(--tinta);min-height:58px;font-size:18px}
-  .rr-pagar:disabled{opacity:.5;transform:none;cursor:not-allowed}
-  .rr-seguro{font-size:13px;color:rgba(251,248,241,.7);text-align:center}
-  .rr-faq{margin-top:clamp(48px,7vw,88px);max-width:720px}
-  .rr-faq ol{margin:20px 0 16px 22px;display:flex;flex-direction:column;gap:10px}
-  @media (max-width:860px){
+  .rr-pagar{width:100%;background:var(--linea);color:var(--tinta);min-height:60px;font-size:18px}
+  .rr-pagar.rr-listo{background:var(--tinta);color:var(--albero)}
+  .rr-pagar:disabled{opacity:.6;transform:none}
+  .rr-seguro{display:flex;gap:6px;align-items:center;justify-content:center;font-size:12.5px;color:var(--piedra);text-align:center}
+  .rr-seguro .ico{width:16px;height:16px;color:var(--patio)}
+
+  .rr-premios-sec{background:var(--tinta) url(/marca/patrones/recao-tesela-destellos.svg) 0 0/260px;color:var(--cal)}
+  .rr-premios-sec[hidden]{display:none}
+  .rr-premios-sec .mono{color:var(--albero)}
+  .rr-pr-in{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,5vw,64px);align-items:center}
+  .rr-pr-txt h2{margin:12px 0 14px;font-size:clamp(40px,5.6vw,72px)}
+  .rr-pr-lista{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+  .rr-pr{display:flex;align-items:center;gap:14px;background:rgba(255,253,248,.08);border:1px solid rgba(251,248,241,.18);border-radius:var(--r);padding:16px}
+  .rr-pr-top{background:var(--albero);color:var(--tinta);border-color:var(--albero);grid-column:1/-1}
+  .rr-pr-top .rr-pr-t b{font-size:24px}
+  .rr-pr-ico{width:48px;height:48px;border-radius:50%;background:var(--albero);color:var(--tinta);display:flex;align-items:center;justify-content:center;flex:none}
+  .rr-pr-top .rr-pr-ico{background:var(--tinta);color:var(--albero)}
+  .rr-pr-t{display:flex;flex-direction:column;flex:1;min-width:0}
+  .rr-pr-t b{font-size:18px;line-height:1.2}
+  .rr-pr-t small{font-size:14px;opacity:.8}
+  .rr-pr-n{font-family:var(--display);font-weight:800;font-size:28px}
+  .rr-pasos3 .pi{width:46px;height:46px;border-radius:50%;background:var(--albero);display:flex;align-items:center;justify-content:center}
+  .rr-pasos3{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:p}
+  .rr-pasos3 li{background:var(--papel);border-radius:var(--r-l);padding:26px;box-shadow:0 0 0 1px var(--linea);display:flex;flex-direction:column;gap:10px}
+  .rr-pasos3 p{color:var(--noche);font-size:16px}
+  .rr-faq{max-width:820px}
+  .rr-faq details{background:var(--papel);border-radius:var(--r);box-shadow:0 0 0 1px var(--linea);margin-bottom:10px}
+  .rr-faq summary{cursor:pointer;font-weight:700;font-size:18px;padding:18px 20px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+  .rr-faq summary::after{content:"+";font-size:24px;line-height:1}
+  .rr-faq details[open] summary::after{content:"−"}
+  .rr-faq details p{padding:0 20px 18px;color:var(--noche)}
+  .rr-faq-mas{margin-top:16px}
+  .rr-final{padding:clamp(48px,7vw,88px) 0}
+  .rr-final-in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px}
+  .rr-final h2{font-size:clamp(32px,4.4vw,52px)}
+  .rr-barra-movil{display:none}
+
+  @media (max-width:900px){
+    .rr-hero-in{grid-template-columns:1fr}
+    .rr-hero-arte{order:-1;min-height:220px;margin-bottom:-10px}
+    .rr-roscon-hero{width:min(82%,360px)}
     .rr-form{grid-template-columns:1fr}
-    .rr-resumen{position:sticky;bottom:0;top:auto;border-radius:var(--r-l) var(--r-l) 0 0;margin:0 calc(var(--gut) * -1);padding:16px var(--gut) 18px;box-shadow:0 -10px 30px -12px rgba(30,39,46,.5)}
-    .rr-resumen ul,.rr-resumen .eye,.rr-seguro{display:none}
+    .rr-ticket{position:static;order:2}
+    .rr-pr-in{grid-template-columns:1fr}
+    .rr-pasos3{grid-template-columns:1fr}
+    .rr-barra-movil{display:flex;position:fixed;left:10px;right:10px;bottom:10px;z-index:40;align-items:center;justify-content:space-between;gap:12px;background:var(--tinta);color:var(--cal);border-radius:20px;padding:10px 10px 10px 18px;box-shadow:0 14px 34px -10px rgba(30,39,46,.6);transform:translateY(140%);transition:transform .25s}
+    .rr-barra-movil.rr-visible{transform:none}
+    .rr-barra-movil b{display:block;font-size:20px}
+    .rr-barra-movil small{font-size:12.5px;color:rgba(251,248,241,.75)}
+    .rr-barra-movil .rr-pagar{width:auto;min-height:50px;padding:0 22px;background:var(--albero);color:var(--tinta)}
+    .rr-barra-movil .rr-pagar.rr-listo{background:var(--albero)}
+    .rr-cuerpo .aviso-cookies,.rr-cuerpo [data-cookies]{bottom:84px}
   }
+  @media (prefers-reduced-motion:reduce){.rr-roscon-hero{animation:none}}
 </style>

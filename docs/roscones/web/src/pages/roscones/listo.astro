@@ -5,6 +5,7 @@ import Base from '../../layouts/Base.astro';
 import Icono from '../../components/Icono.astro';
 import negocio from '../../data/negocio.json';
 const API = 'https://fbkqkcvfiwlnknbconwb.supabase.co/functions/v1/roscones';
+const SITIO = negocio.direccion.calle + ', ' + negocio.direccion.ciudad;
 const WA = negocio.whatsapp;
 ---
 <Base titulo="Tu roscón está encargado" noindex claseCuerpo="rr-cuerpo">
@@ -28,8 +29,11 @@ const WA = negocio.whatsapp;
         </div>
         <div class="rl-acciones">
           <a class="btn btn-tinta" id="rl-bajar" href="#" download><Icono n="flecha" />Guardar como imagen</a>
+          <a class="btn btn-borde" id="rl-cal" href="#" download="roscon-recao.ics"><Icono n="calendario" />Añadir al calendario</a>
+          <a class="btn btn-borde" id="rl-wa" href="#" target="_blank" rel="noopener"><Icono n="chat" />Mandar a quien lo recoja</a>
           <a class="btn btn-borde" href="/donde-estamos"><Icono n="ubicacion" />Cómo llegar</a>
         </div>
+        <p class="rl-puntos" id="rl-puntos" hidden></p>
         <p class="rl-nota">Haz una captura o guarda la imagen: es lo único que necesitas. Vienes a partir de las 14:00 y vas directo al punto de encargos, sin pasar por caja.</p>
         <img id="rl-img" alt="Tu código de recogida" hidden />
       </div>
@@ -43,7 +47,7 @@ const WA = negocio.whatsapp;
   </section>
 </Base>
 
-<script is:inline define:vars={{ API }}>
+<script is:inline define:vars={{ API, SITIO }}>
 (() => {
   const $ = (s) => document.querySelector(s);
   const sid = new URLSearchParams(location.search).get('session_id') || '';
@@ -85,6 +89,44 @@ const WA = negocio.whatsapp;
     const ul = $('#rl-lineas'); ul.replaceChildren();
     for (const l of d.lineas || []) { const li = document.createElement('li'); li.textContent = l.cantidad + ' × Roscón ' + l.nombre; ul.append(li); }
     imagen(d);
+    calendario(d);
+    const txt = `Tu roscón de Reyes de Recao está encargado a nombre de ${d.nombre}.\nCódigo: ${d.codigo}\nTeléfono acabado en ${d.telefono4}\nRecogida: ${dia(d.fecha)}, ${franjaTxt(d.franja)} (desde las 14:00), en el punto de encargos de Recao, sin pasar por caja.`;
+    $('#rl-wa').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+    puntos(d);
+    try { window.goatcounter && window.goatcounter.count({ path: 'rr-pagado', title: 'Roscones: pagado', event: true }); } catch {}
+  }
+
+  // Evento de calendario a la hora de su franja (con aviso 2 horas antes)
+  function calendario(d) {
+    const [a, b] = d.franja.split('-').map(Number);
+    const f = d.fecha.replace(/-/g, '');
+    const hh = (h) => String(h === 24 ? 23 : h).padStart(2, '0') + (h === 24 ? '5900' : '0000');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Recao//Roscones//ES', 'BEGIN:VEVENT', `UID:${d.codigo}-${f}@elrecao.com`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;TZID=Europe/Madrid:${f}T${hh(a)}`, `DTEND;TZID=Europe/Madrid:${f}T${hh(b)}`,
+      `SUMMARY:Recoger roscón en Recao (${d.codigo})`, `LOCATION:${SITIO.replace(/,/g, '\\,')}`,
+      `DESCRIPTION:Código ${d.codigo} · teléfono acabado en ${d.telefono4}. Punto de encargos\\, sin pasar por caja.`,
+      'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:Recoger el roscón en Recao', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    $('#rl-cal').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  }
+
+  // Puntos del Recao: sumados solos si el teléfono es de un socio; si no, alta en un minuto y se suman
+  function puntos(d) {
+    const p = $('#rl-puntos');
+    const pts = d.puntos || Math.round(d.total_cent / 100);
+    const sumar = async () => {
+      let token = null; try { token = localStorage.getItem('recao_puntos_sesion'); } catch {}
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'sumar_puntos', session_id: sid, token }) }).then((x) => x.json()).catch(() => ({}));
+      pintar(r.estado);
+    };
+    const pintar = (estado) => {
+      p.hidden = false;
+      if (estado === 'sumados') p.textContent = `+${pts} Puntos del Recao sumados a tu tarjeta.`;
+      else if (estado === 'sin_socio') { p.replaceChildren(document.createTextNode(`Este encargo te da ${pts} Puntos del Recao. `)); const a = document.createElement('a'); a.href = '/unete'; a.dataset.alta = ''; a.dataset.altaTel = ''; a.textContent = 'Hazte socio gratis y súmalos'; p.append(a); }
+      else p.hidden = true;
+    };
+    pintar(d.puntos_estado);
+    if (d.puntos_estado !== 'sumados') { try { if (localStorage.getItem('recao_puntos_sesion')) sumar(); } catch {} }
+    window.addEventListener('recao:sesion', sumar);
   }
 
   // Imagen 1080×1350 con la marca (albero, tarjeta crema, logo tinta) para guardar en el móvil
@@ -138,6 +180,8 @@ const WA = negocio.whatsapp;
   .rl-tel{font-size:15px;color:var(--noche)}
   .rl-acciones{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
   .rl-nota{font-size:16px;max-width:560px}
+  .rl-puntos{margin-top:14px;font-size:15px;font-weight:600}
+  .rl-puntos a{color:inherit}
   #rl-img{margin-top:20px;width:100%;max-width:420px;border-radius:var(--r)}
   .rl-mal{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
   .rl-mal h1{font-size:clamp(30px,4vw,44px);margin:0}
