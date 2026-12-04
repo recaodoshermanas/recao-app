@@ -136,3 +136,10 @@ revoke all on public.roscon_config, public.roscon_tandas, public.roscon_sabores,
 
 -- Foto del fabricante de cada premio (PNG sin fondo en /img/roscones/premios/ de la web)
 alter table roscon_premios add column if not exists imagen text;
+
+-- WhatsApp al cliente (encargo confirmado y «hoy recoges»); los manda la función roscones (wa_enviar), cron 'roscones-whatsapp' cada minuto
+alter table roscon_pedidos
+  add column if not exists wa_conf_estado text, add column if not exists wa_conf_at timestamptz,
+  add column if not exists wa_rec_estado text, add column if not exists wa_rec_at timestamptz;
+-- Fotos de los sabores (/img/roscones/sabores/*.webp en la web)
+alter table roscon_sabores add column if not exists imagen text;
