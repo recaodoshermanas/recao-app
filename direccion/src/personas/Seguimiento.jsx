@@ -218,6 +218,10 @@ function Cierres({ foco, quitarFoco }) {
                 const it = c.items || []; const est = cuentaEstados(it); const hechas = est.hecha; const ex = c.extras || []; const tr = c.traspasos || [];
                 const caja = c.caja && c.caja[0];
                 const ventas = caja ? n0(caja.caja1_efectivo) + n0(caja.caja1_tarjeta) + n0(caja.caja2_efectivo) + n0(caja.caja2_tarjeta) : null;
+                // #264: «Ventas» = ventas del turno según el TPV (mismo cálculo que en Decisiones); el recuento de caja queda solo en el detalle
+                const inf = info[c.id];
+                const tpv = inf && inf.ventas_tpv != null ? Number(inf.ventas_tpv) : null;
+                const tpvTxt = !inf ? "—" : tpv != null ? eur(tpv) : "Sin datos de TPV";
                 const open = abierto === c.id;
                 return (
                   <li key={c.id} className={open ? "abierto" : ""}>
@@ -227,16 +231,21 @@ function Cierres({ foco, quitarFoco }) {
                       <span className={`t ${hechas < est.cuentan ? "mal" : "ok"}`}>{it.length ? `${hechas}/${est.cuentan} tareas` : "—"}{est.a_medias > 0 && <em className="extra-n" title={`${est.a_medias} a medias`}>½{est.a_medias}</em>}{est.no_procedia > 0 && <em className="extra-n" title={`${est.no_procedia} no procedía`}>–{est.no_procedia}</em>}{ex.length > 0 && <em className="extra-n" title={`${ex.length} tareas extra`}>+{ex.length}</em>}{tr.length > 0 && <em className="extra-n" title={`${tr.length} pasadas al apoyo`}>→{tr.length}</em>}</span>
                       <Verif i={info[c.id]} />
                       <Provs i={info[c.id]} k={c.id} abierto={bocadillo === c.id} setAbierto={setBocadillo} />
-                      <span className="v">{ventas != null ? eur(ventas) : "—"}</span>
+                      <span className="v">{tpvTxt}</span>
                       <span className="nota">{c.notas ? "📝" : ""}</span>
                     </button>
                     {open && (
                       <div className="cierre-det">
+                        {inf && (
+                          <dl className="kv">
+                            <dt>Ventas del turno (TPV)</dt><dd>{tpv != null ? eur(tpv, 2) : "Sin datos de TPV"}</dd>
+                          </dl>
+                        )}
                         {caja && (
                           <dl className="kv">
                             <dt>Caja 1 · efectivo / tarjeta</dt><dd>{eur(caja.caja1_efectivo, 2)} / {eur(caja.caja1_tarjeta, 2)}</dd>
                             <dt>Caja 2 · efectivo / tarjeta</dt><dd>{eur(caja.caja2_efectivo, 2)} / {eur(caja.caja2_tarjeta, 2)}</dd>
-                            <dt>Ventas del turno</dt><dd>{eur(ventas, 2)}</dd>
+                            <dt>Recuento de caja (total)</dt><dd>{eur(ventas, 2)}</dd>
                             {(caja.tickets || []).length > 0 && <><dt>Pagado a proveedores desde la caja</dt><dd>{eur((caja.tickets || []).reduce((s, t) => s + n0(t.importe), 0), 2)}<em>{caja.tickets.map((t) => t.proveedor).join(", ")}</em></dd></>}
                           </dl>
                         )}
