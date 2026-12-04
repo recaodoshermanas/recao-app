@@ -10,6 +10,7 @@ import { Novedades } from "./Novedades.jsx";
 import { PlusFestivo } from "./PlusFestivo.jsx";
 import { HorasPorConfirmar, usePorConfirmar } from "./HorasPorConfirmar.jsx"; // #39
 import { Formacion } from "./Formacion.jsx"; // #79
+import { Reuniones } from "./Reuniones.jsx"; // #262
 import { AREAS_ACCESO, areasDe, modoDireccion, entraEnApp, resumenAccesos, soloVe } from "../../../src/lib/accesos.js"; // ACCESOS
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -32,8 +33,8 @@ export function Equipo({ user, extra }) {
   return (
     <>
       <div className="barra-sec">
-        <Pestanas valor={vista} onChange={setVista} etiqueta="Equipo" opciones={[{ id: "personas", label: "Personas" }, { id: "plus", label: "Plus del mes" }, { id: "horas", label: "Horas extra", n: (porConfirmar || []).length }, { id: "festivos", label: "Plus festivos" }, { id: "formacion", label: "Formación" }, { id: "novedades", label: "Novedades" }]} />
-        {vista !== "novedades" && vista !== "formacion" && <div className="acciones"><button className="btn-p" onClick={() => setNueva(true)}>+ Nueva cuenta</button></div>}
+        <Pestanas valor={vista} onChange={setVista} etiqueta="Equipo" opciones={[{ id: "personas", label: "Personas" }, { id: "plus", label: "Plus del mes" }, { id: "horas", label: "Horas extra", n: (porConfirmar || []).length }, { id: "festivos", label: "Plus festivos" }, { id: "formacion", label: "Formación" }, { id: "novedades", label: "Novedades" }, { id: "reuniones", label: "Reuniones" }]} />
+        {vista !== "novedades" && vista !== "formacion" && vista !== "reuniones" && <div className="acciones"><button className="btn-p" onClick={() => setNueva(true)}>+ Nueva cuenta</button></div>}
       </div>
       {vista === "personas" && <Directorio equipo={equipo} onFicha={setFicha} />}
       {vista === "plus" && <Plus equipo={equipo} />}
@@ -41,6 +42,7 @@ export function Equipo({ user, extra }) {
       {vista === "festivos" && <PlusFestivo equipo={equipo} />}
       {vista === "formacion" && <Formacion inicial={personaFoco} />}
       {vista === "novedades" && <Novedades />}
+      {vista === "reuniones" && <Reuniones />}
       {ficha && <Ficha persona={equipo.find((u) => u.id === ficha) || null} yo={user} onClose={() => setFicha(null)} onCambio={recargarEquipo} />}
       {nueva && <NuevaCuenta onClose={() => setNueva(false)} onCreada={async () => { await recargarEquipo(); setNueva(false); }} />}
     </>
