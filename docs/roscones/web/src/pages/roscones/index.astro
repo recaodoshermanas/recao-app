@@ -28,12 +28,13 @@ const faq = [
   ['¿Hasta cuándo puedo encargar?', 'Hasta 3 días antes de la recogida, a las 12:00 (por ejemplo, para el 5 de enero, hasta el 2 de enero a mediodía), o hasta que se llene el día. El obrador hornea por encargo y necesita ese margen: cuanto antes encargues, más fácil.'],
 ];
 ---
-<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo, Oreo y chocolate. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo">
+<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo, Oreo y chocolate. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo" landing>
   <section class="rr-hero">
+    <header class="rr-cab"><img src="/marca/logo/recao-logo-cal.svg" alt="Recao" width="132" height="33" /></header>
     <div class="rr-hero-luz" aria-hidden="true"></div>
     <div class="contenedor rr-hero-in">
       <div class="rr-hero-txt">
-        <span class="mono rr-kicker">Reyes 2027 · Obrador La Canela × Recao</span>
+        <span class="mono rr-kicker">Roscones de Reyes 2027</span>
         <h1>Parte tu roscón.<br />Llévate <span class="rr-rota" aria-live="off">{PREMIOS_ROTA.map((w, i) => <span class={i === 0 ? 'on' : ''}>{w}</span>)}</span></h1>
         <p class="lead"><b id="rr-n-hero">59</b> premios escondidos dentro de los roscones. Encarga el tuyo —tradicional o bañado en Lotus, Pistacho, Kinder…—, págalo aquí y recógelo sin colas.</p>
         <div class="rr-hero-ctas">
@@ -410,8 +411,7 @@ const faq = [
   document.querySelectorAll('[data-rr-evento]').forEach((a) => a.addEventListener('click', () => evento('cta-' + a.dataset.rrEvento)));
   // La barra del móvil solo cuando el configurador está a la vista (no tapa el pie ni las preguntas)
   const barra = $('#rr-movil');
-  // y mientras se ve, se esconde la barra fija general de la web para que no se pisen
-  new IntersectionObserver(([x]) => { barra.classList.toggle('rr-visible', x.isIntersecting); document.body.classList.toggle('rr-barra-on', x.isIntersecting && !barra.hidden); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#encargar'));
+  new IntersectionObserver(([x]) => barra.classList.toggle('rr-visible', x.isIntersecting), { rootMargin: '0px 0px -30% 0px' }).observe($('#encargar'));
 
   // Premios: desplegar la lista completa sin salir de la página
   const btnP = $('#rr-desplegar');
@@ -444,12 +444,12 @@ const faq = [
   .rr-hero{background:radial-gradient(120% 90% at 75% 35%,#2C3A44 0%,var(--tinta) 60%);color:var(--cal);position:relative;overflow-x:clip}
   .rr-hero::before{content:"";position:absolute;inset:0;background:url(/marca/patrones/recao-tesela-destellos.svg) 0 0/240px;opacity:.12;pointer-events:none}
   .rr-hero-luz{position:absolute;width:60vw;height:60vw;max-width:780px;max-height:780px;right:-8vw;top:-10vw;border-radius:50%;background:radial-gradient(circle,rgba(241,190,73,.32),rgba(241,190,73,0) 65%);pointer-events:none}
-  .rr-hero-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;padding-top:clamp(32px,5vw,72px);padding-bottom:clamp(44px,6vw,84px)}
+  .rr-hero-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;padding-top:clamp(84px,9vw,124px);padding-bottom:clamp(44px,6vw,84px)}
   .rr-kicker{display:inline-block;background:var(--albero);color:var(--tinta);padding:6px 12px;border-radius:999px}
   .rr-hero h1{font-size:clamp(44px,6.4vw,92px);margin:18px 0 20px;line-height:.95;color:var(--cal)}
   .rr-rota{display:inline-grid;vertical-align:bottom;color:var(--albero)}
-  .rr-rota span{grid-area:1/1;opacity:0;transform:translateY(.35em);transition:opacity .35s,transform .35s;white-space:nowrap}
-  .rr-rota span.on{opacity:1;transform:none}
+  .rr-rota span{grid-area:1/1;opacity:0;transform:translateY(-.3em);transition:opacity .2s,transform .2s;white-space:nowrap}
+  .rr-rota span.on{opacity:1;transform:none;transition:opacity .3s .22s,transform .3s .22s}
   .rr-hero .lead{max-width:520px;color:rgba(251,248,241,.86)}
   .rr-hero .lead b{color:var(--albero)}
   .rr-hero-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:16px 22px;margin-top:26px}
@@ -485,9 +485,9 @@ const faq = [
   @keyframes rrFlota{50%{translate:0 -10px}}
   @keyframes rrLatido{50%{scale:1.08}}
   .rr-hero .toldo-feston{position:absolute;bottom:calc(clamp(18px,2.5vw,30px) * -1);left:0;right:0;z-index:1}
-  /* La barra fija general de la web se aparta mientras se ve la del encargo */
-  .rr-cuerpo .fija{transition:transform .25s ease,opacity .25s}
-  .rr-cuerpo.rr-barra-on .fija{transform:translateY(140%);opacity:0;pointer-events:none}
+  /* Cabecera propia de la campaña: solo el logo, centrado y sin fondo (sin menú ni enlaces de salida) */
+  .rr-cab{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;justify-content:center;padding:clamp(18px,2.6vw,30px) 20px 0}
+  .rr-cab img{width:clamp(104px,10vw,136px);height:auto}
 
   .rr{padding:clamp(64px,8vw,104px) 0 clamp(48px,7vw,88px);scroll-margin-top:10px}
   .rr [hidden],.rr-barra-movil[hidden]{display:none!important}
@@ -611,7 +611,7 @@ const faq = [
 
   @media (max-width:900px){
     .rr-hero-in{grid-template-columns:1fr}
-    .rr-hero-in{padding-top:14px;gap:6px}
+    .rr-hero-in{padding-top:66px;gap:6px}
     .rr-escena{order:-1;width:90%;max-width:440px;aspect-ratio:1/.8}
     .rr-roscon-hero{top:26%}
     .rr-foto figcaption{font-size:9px;padding:3px 7px}
