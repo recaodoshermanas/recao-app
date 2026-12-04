@@ -419,7 +419,7 @@ const faq = [
 </script>
 
 <style is:global>
-  .rr-hero{background:var(--albero) url(/marca/patrones/recao-tesela-destellos.svg) 0 0/220px;position:relative;overflow-x:clip}
+  .rr-hero{background:var(--albero);position:relative;overflow-x:clip}
   .rr-hero-in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,56px);align-items:center;padding-top:clamp(36px,6vw,80px);padding-bottom:clamp(30px,5vw,64px)}
   .rr-kicker{display:inline-block;background:var(--tinta);color:var(--albero);padding:6px 12px;border-radius:999px}
   .rr-hero h1{font-size:clamp(50px,7.6vw,104px);margin:18px 0 20px;line-height:.92}
@@ -506,7 +506,9 @@ const faq = [
   .rr-seguro{display:flex;gap:6px;align-items:center;justify-content:center;font-size:12.5px;color:var(--piedra);text-align:center}
   .rr-seguro .ico{width:16px;height:16px;color:var(--patio)}
 
-  .rr-premios-sec{background:var(--tinta) url(/marca/patrones/recao-tesela-destellos.svg) 0 0/260px;color:var(--cal)}
+  .rr-premios-sec{background:var(--tinta);color:var(--cal);position:relative;overflow:hidden}
+  .rr-premios-sec::before{content:"";position:absolute;inset:0;background:url(/marca/patrones/recao-tesela-destellos.svg) 0 0/260px;opacity:.18;pointer-events:none}
+  .rr-premios-sec .contenedor{position:relative}
   .rr-premios-sec[hidden]{display:none}
   .rr-premios-sec .mono{color:var(--albero)}
   .rr-pr-in{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,5vw,64px);align-items:center}
