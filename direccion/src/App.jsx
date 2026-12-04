@@ -38,6 +38,7 @@ import { AppTienda } from "./producto/AppTienda.jsx";
 import { Lab, AvisosLab } from "./producto/Lab.jsx";
 import { Radar, AvisosRadar } from "./producto/Radar.jsx";
 import { Inventario } from "./producto/Inventario.jsx";
+import { Roscones } from "./producto/Roscones.jsx"; // campaña de roscones de Reyes
 import { MarketingResumen, MarketingClientes, MarketingCaptacion, MarketingCampanas, MarketingReputacion } from "./marketing/Marketing.jsx";
 import { MarketingRedes } from "./marketing/Redes.jsx";
 import { TecSolicitudes } from "./tecnologia/Solicitudes.jsx";
@@ -279,6 +280,7 @@ export default function App() {
   else if (area.id === "producto" && sub.id === "consumo") contenido = <ConsumoSocios />;
   else if (area.id === "producto" && sub.id === "inventario") contenido = <Inventario />;
   else if (area.id === "producto" && sub.id === "app") contenido = <AppTienda />;
+  else if (area.id === "producto" && sub.id === "roscones") contenido = <Roscones />;
   else if (area.id === "producto" && sub.id === "familias") contenido = <Familias />;
   else if (area.id === "producto" && sub.id === "proveedores") contenido = <Proveedores />;
   else if (area.id === "producto" && sub.id === "lab") contenido = <Lab />;

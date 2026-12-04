@@ -1,0 +1,174 @@
+---
+// Vuelta de Stripe: /roscones/listo?session_id=cs_…  Enseña el código de recogida y deja bajarlo como imagen.
+// Esta página no marca nada como pagado: eso solo lo hace el webhook. Aquí se pregunta hasta que llega.
+import Base from '../../layouts/Base.astro';
+import Icono from '../../components/Icono.astro';
+import negocio from '../../data/negocio.json';
+const API = 'https://fbkqkcvfiwlnknbconwb.supabase.co/functions/v1/roscones';
+const SITIO = negocio.direccion.calle + ', ' + negocio.direccion.ciudad;
+const WA = negocio.whatsapp;
+---
+<Base titulo="Tu roscón está encargado" noindex claseCuerpo="rr-cuerpo">
+  <section class="rl">
+    <div class="contenedor rl-in">
+      <div class="rl-espera" id="rl-espera">
+        <span class="rl-giro" aria-hidden="true"></span>
+        <h1 id="rl-espera-t">Confirmando tu pago…</h1>
+        <p id="rl-espera-p">Tarda unos segundos. No cierres esta página.</p>
+      </div>
+
+      <div class="rl-ok" id="rl-ok" hidden>
+        <span class="mono">Encargo pagado</span>
+        <h1>¡Listo, <span id="rl-nombre"></span>!</h1>
+        <div class="rl-ticket">
+          <p class="eye">Tu código de recogida</p>
+          <p class="rl-codigo" id="rl-codigo"></p>
+          <p class="rl-cuando" id="rl-cuando"></p>
+          <ul class="rl-lineas" id="rl-lineas"></ul>
+          <p class="rl-tel">Al recoger te pediremos también las 4 últimas cifras de tu teléfono (<b id="rl-tel4"></b>).</p>
+        </div>
+        <div class="rl-acciones">
+          <a class="btn btn-tinta" id="rl-bajar" href="#" download><Icono n="flecha" />Guardar como imagen</a>
+          <a class="btn btn-borde" id="rl-cal" href="#" download="roscon-recao.ics"><Icono n="calendario" />Añadir al calendario</a>
+          <a class="btn btn-borde" id="rl-wa" href="#" target="_blank" rel="noopener"><Icono n="chat" />Mandar a quien lo recoja</a>
+          <a class="btn btn-borde" href="/donde-estamos"><Icono n="ubicacion" />Cómo llegar</a>
+        </div>
+        <p class="rl-premio"><Icono n="regalo" />Y al partirlo, mira bien: los roscones de La Canela vienen llenos de premios. ¡Suerte!</p>
+        <p class="rl-nota">Haz una captura o guarda la imagen: es lo único que necesitas. Vienes a partir de las 14:00 y vas directo al punto de encargos, sin pasar por caja.</p>
+        <img id="rl-img" alt="Tu código de recogida" hidden />
+      </div>
+
+      <div class="rl-mal tarjeta" id="rl-mal" hidden>
+        <h1>No encontramos ese encargo</h1>
+        <p id="rl-mal-p">Si has pagado, escríbenos y lo miramos al momento.</p>
+        <a class="btn btn-wa" href={WA} target="_blank" rel="noopener"><Icono n="chat" />Escríbenos por WhatsApp</a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script is:inline define:vars={{ API, SITIO }}>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const sid = new URLSearchParams(location.search).get('session_id') || '';
+  const dia = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const franjaTxt = (f) => { const [a, b] = f.split('-'); return 'de ' + a + ':00 a ' + b + ':00'; };
+  const mal = (t) => { $('#rl-espera').hidden = true; $('#rl-mal').hidden = false; if (t) $('#rl-mal-p').textContent = t; };
+
+  async function pedir() {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'pedido', session_id: sid }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 404) throw Object.assign(new Error(d.error), { fin: true });
+    if (!r.ok) throw new Error(d.error || 'Sin conexión');
+    return d;
+  }
+
+  async function esperar() {
+    if (!sid) return mal();
+    try { sessionStorage.removeItem('rr_encargo'); } catch {}
+    const fin = Date.now() + 30000;
+    while (Date.now() < fin) {
+      try {
+        const d = await pedir();
+        if (d.codigo) return pintar(d);
+        if (d.estado === 'caducado' || d.estado === 'anulado') return mal('Este pago no se completó y no se ha cobrado nada. Puedes volver a hacer el encargo.');
+      } catch (e) { if (e.fin) return mal(); }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    $('#rl-espera-t').textContent = 'Tu pago se está procesando';
+    $('#rl-espera-p').textContent = 'En cuanto se confirme te mandamos el código. Si en unos minutos no tienes noticias, escríbenos por WhatsApp. Puedes recargar esta página para comprobarlo.';
+    document.querySelector('.rl-giro').hidden = true;
+  }
+
+  function pintar(d) {
+    $('#rl-espera').hidden = true; $('#rl-ok').hidden = false;
+    $('#rl-nombre').textContent = d.nombre;
+    $('#rl-codigo').textContent = d.codigo;
+    $('#rl-cuando').textContent = dia(d.fecha) + ', ' + franjaTxt(d.franja);
+    $('#rl-tel4').textContent = '···' + d.telefono4;
+    const ul = $('#rl-lineas'); ul.replaceChildren();
+    for (const l of d.lineas || []) { const li = document.createElement('li'); li.textContent = l.cantidad + ' × Roscón ' + l.nombre; ul.append(li); }
+    imagen(d);
+    calendario(d);
+    const txt = `Tu roscón de Reyes de Recao está encargado a nombre de ${d.nombre}.\nCódigo: ${d.codigo}\nTeléfono acabado en ${d.telefono4}\nRecogida: ${dia(d.fecha)}, ${franjaTxt(d.franja)} (desde las 14:00), en el punto de encargos de Recao, sin pasar por caja.`;
+    $('#rl-wa').href = 'https://wa.me/?text=' + encodeURIComponent(txt);
+    puntos(d);
+    try { window.goatcounter && window.goatcounter.count({ path: 'rr-pagado', title: 'Roscones: pagado', event: true }); } catch {}
+  }
+
+  // Evento de calendario a la hora de su franja (con aviso 2 horas antes)
+  function calendario(d) {
+    const [a, b] = d.franja.split('-').map(Number);
+    const f = d.fecha.replace(/-/g, '');
+    const hh = (h) => String(h === 24 ? 23 : h).padStart(2, '0') + (h === 24 ? '5900' : '0000');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Recao//Roscones//ES', 'BEGIN:VEVENT', `UID:${d.codigo}-${f}@elrecao.com`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;TZID=Europe/Madrid:${f}T${hh(a)}`, `DTEND;TZID=Europe/Madrid:${f}T${hh(b)}`,
+      `SUMMARY:Recoger roscón en Recao (${d.codigo})`, `LOCATION:${SITIO.replace(/,/g, '\\,')}`,
+      `DESCRIPTION:Código ${d.codigo} · teléfono acabado en ${d.telefono4}. Punto de encargos\\, sin pasar por caja.`,
+      'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:Recoger el roscón en Recao', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    $('#rl-cal').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  }
+
+  // Puntos del Recao: se suman por detrás si es socio con sesión abierta; no se anuncian en la página
+  function puntos(d) {
+    const sumar = () => { let token = null; try { token = localStorage.getItem('recao_puntos_sesion'); } catch {}
+      if (token) fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'sumar_puntos', session_id: sid, token }) }).catch(() => {}); };
+    if (d.puntos_estado !== 'sumados') sumar();
+  }
+
+  // Imagen 1080×1350 con la marca (albero, tarjeta crema, logo tinta) para guardar en el móvil
+  async function imagen(d) {
+    try {
+      await document.fonts.ready;
+      const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+      const x = c.getContext('2d');
+      const F = (w, s) => `${w} ${s}px "Bricolage Grotesque", system-ui, sans-serif`;
+      x.fillStyle = '#F1BE49'; x.fillRect(0, 0, 1080, 1350);
+      const logo = new Image(); logo.src = '/marca/logo/recao-logo-tinta.svg';
+      await new Promise((r) => { logo.onload = r; logo.onerror = r; });
+      if (logo.naturalWidth) x.drawImage(logo, 80, 80, 320, 80);
+      x.fillStyle = '#1E272E'; x.font = F(800, 64); x.fillText('Roscón de Reyes', 80, 270);
+      x.fillStyle = '#FFFDF8'; x.beginPath(); x.roundRect(60, 330, 960, 900, 48); x.fill();
+      x.fillStyle = '#8A857A'; x.font = '500 30px "DM Mono", monospace'; x.fillText('CÓDIGO DE RECOGIDA', 120, 430);
+      x.fillStyle = '#1E272E'; x.font = F(800, 170); x.fillText(d.codigo, 112, 600);
+      x.font = F(700, 46); x.fillText(d.nombre, 120, 710);
+      x.font = F(500, 40); const cuando = dia(d.fecha); x.fillText(cuando.charAt(0).toUpperCase() + cuando.slice(1), 120, 780);
+      x.fillText(franjaTxt(d.franja).replace(/^de/, 'De'), 120, 834);
+      x.fillStyle = '#36414A'; x.font = F(500, 36);
+      let y = 920; for (const l of (d.lineas || []).slice(0, 5)) { x.fillText(l.cantidad + ' × ' + l.nombre, 120, y); y += 50; }
+      if ((d.lineas || []).length > 5) x.fillText('…', 120, y);
+      x.fillStyle = '#8A857A'; x.font = F(500, 30); x.fillText('Teléfono ···' + d.telefono4 + ' · Punto de encargos, sin pasar por caja', 120, 1190);
+      x.fillStyle = '#1E272E'; x.font = F(600, 30); x.fillText('Recao · Entrenúcleos, Dos Hermanas', 80, 1290);
+      const url = c.toDataURL('image/png');
+      const a = $('#rl-bajar'); a.href = url; a.download = 'roscon-' + d.codigo + '.png';
+      // En iPhone el «download» a veces no hace nada: se enseña la imagen para mantenerla pulsada
+      if (/iPhone|iPad/.test(navigator.userAgent)) { const im = $('#rl-img'); im.src = url; im.hidden = false; a.addEventListener('click', (e) => { e.preventDefault(); im.scrollIntoView({ behavior: 'smooth' }); }); $('.rl-nota').textContent = 'Mantén pulsada la imagen de abajo y elige «Guardar en Fotos». Vienes a partir de las 14:00 y vas directo al punto de encargos, sin pasar por caja.'; }
+    } catch { $('#rl-bajar').hidden = true; }
+  }
+
+  esperar();
+})();
+</script>
+
+<style is:global>
+  .rl{background:var(--albero);min-height:70vh;padding:clamp(36px,6vw,80px) 0}
+  .rl [hidden]{display:none!important}
+  .rl-in{max-width:720px}
+  .rl h1{font-size:clamp(40px,6vw,72px);margin:10px 0 22px}
+  .rl-espera{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  .rl-giro{width:44px;height:44px;border-radius:50%;border:5px solid rgba(30,39,46,.15);border-top-color:var(--tinta);animation:rlgiro 1s linear infinite}
+  @keyframes rlgiro{to{transform:rotate(360deg)}}
+  .rl-ticket{background:var(--papel);border-radius:var(--r-l);padding:clamp(22px,4vw,40px);box-shadow:var(--sombra)}
+  .rl-ticket .eye{margin:0}
+  .rl-codigo{font-family:var(--display);font-weight:800;font-size:clamp(64px,12vw,120px);letter-spacing:-.02em;line-height:1;margin:6px 0 14px}
+  .rl-cuando{font-weight:700;font-size:20px}
+  .rl-cuando::first-letter{text-transform:uppercase}
+  .rl-lineas{list-style:none;margin:10px 0 16px;color:var(--noche)}
+  .rl-tel{font-size:15px;color:var(--noche)}
+  .rl-acciones{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
+  .rl-nota{font-size:16px;max-width:560px}
+  .rl-premio{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:700;background:var(--tinta);color:var(--albero);padding:12px 16px;border-radius:var(--r)}
+  #rl-img{margin-top:20px;width:100%;max-width:420px;border-radius:var(--r)}
+  .rl-mal{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+  .rl-mal h1{font-size:clamp(30px,4vw,44px);margin:0}
+</style>

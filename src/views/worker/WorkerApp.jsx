@@ -27,6 +27,7 @@ import { NovedadesEquipo } from "../../components/Novedades.jsx"; // NOVEDADES
 import { TarjetaFormacion, FormacionView } from "../eventual/Formacion.jsx"; // #101 formación en vídeo
 import { resumenFormacion } from "../../lib/formacion.js"; // #101
 import { AcogidaHoy } from "../../components/AcogidaHoy.jsx"; // #242
+import { RosconesTienda, ROSCONES_HASTA } from "../roscones/RosconesTienda.jsx"; // ROSCONES
 
 // Inicio de la plantilla (solicitud #10): «Mi turno», «Pendiente», novedades, «En la tienda» (diario) y «Lo tuyo» (de vez en cuando).
 // Iconos en un solo tono tostado; el rojo solo para los números de «Pendiente» y la etiqueta «Nuevo».
@@ -53,7 +54,9 @@ const PRODUCTO = [
   { id: "sincodigo", label: "Productos sin código", Ico: IcoSinCodigo },
   { id: "marcado", label: "Comprobar precio marcado", Ico: IcoEtiqueta }, // #72
 ];
+const IcoRoscon = (p) => <Ico {...p}><ellipse cx="12" cy="12" rx="9" ry="6" /><ellipse cx="12" cy="12" rx="3.2" ry="1.8" /><path d="M7 9.5l1 .8M11 7.4l.4 1M16 8.6l-.8.9M17.6 13l-1-.3M8 14.8l.9-.6" /></Ico>; // ROSCONES
 const EN_TIENDA = [
+  ...(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) <= ROSCONES_HASTA ? [{ id: "roscones", label: "Roscones de Reyes", Ico: IcoRoscon }] : []), // ROSCONES: solo en la campaña
   { id: "facturas", label: "Facturas", Ico: IcoFactura },
   { id: "revisar", label: "Turno anterior", Ico: IcoLista },
 ];
@@ -69,12 +72,12 @@ const LO_TUYO = [
   { id: "caja", label: "Caja", sub: "Cobrar mientras Epos no funciona", Ico: IcoCarrito, gris: true }, // #220: al final y en gris (solo se usa si cae Epos o internet)
 ];
 const GRIS_CAJA = "#757575"; // #220: fondo gris medio con texto blanco
-const TITULOS = { pedido: "Hacer pedido", caja: "Caja", anadir: "Añadir producto", escanear: "Escanear producto", sincodigo: "Productos sin código", marcado: "Comprobar precio marcado", corregir: "Corregir productos marcados", documentos: "Mis documentos", horarios: "Horarios y fichajes", recepcion: "Recepcionar pedido", cerrar: "Mi turno", cubrir: "Turnos para cubrir", revisar: "Turno anterior", seguimiento: "Mi seguimiento", formacion: "Formación", cambio: "Cambiar turno", horasextra: "Horas extra", apoyo: "Tareas que te han dejado", vacaciones: "Mis vacaciones", facturas: "Facturas", cuenta: "Mi cuenta" };
+const TITULOS = { roscones: "Roscones de Reyes", pedido: "Hacer pedido", caja: "Caja", anadir: "Añadir producto", escanear: "Escanear producto", sincodigo: "Productos sin código", marcado: "Comprobar precio marcado", corregir: "Corregir productos marcados", documentos: "Mis documentos", horarios: "Horarios y fichajes", recepcion: "Recepcionar pedido", cerrar: "Mi turno", cubrir: "Turnos para cubrir", revisar: "Turno anterior", seguimiento: "Mi seguimiento", formacion: "Formación", cambio: "Cambiar turno", horasextra: "Horas extra", apoyo: "Tareas que te han dejado", vacaciones: "Mis vacaciones", facturas: "Facturas", cuenta: "Mi cuenta" };
 
 // A dónde lleva cada destino de la campana o del correo (?ir=…) en la organización nueva: [pantalla, pestaña]
 const DESTINOS = {
   avisos: ["seguimiento", "avisos"], seguimiento: ["seguimiento", null], fichajes: ["horarios", "fichajes"], horario: ["horarios", "horarios"],
-  vacaciones: ["vacaciones"], cambio: ["cambio"], horasextra: ["horasextra"], recepcion: ["recepcion"], tareas_apoyo: ["apoyo"], documentos: ["documentos"], cuenta: ["cuenta"], formacion: ["formacion"],
+  roscones: ["roscones"], vacaciones: ["vacaciones"], cambio: ["cambio"], horasextra: ["horasextra"], recepcion: ["recepcion"], tareas_apoyo: ["apoyo"], documentos: ["documentos"], cuenta: ["cuenta"], formacion: ["formacion"],
   ...(BOLSA_ACTIVA ? { cubrir: ["cubrir"] } : {}),
 };
 // Enlace de un correo de aviso (?ir=vacaciones): abre esa pantalla. Se guarda hasta que la trabajadora sale de ella,
@@ -236,6 +239,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
         <button onClick={() => conAviso(() => setScreen("home"))} aria-label="Volver al inicio" style={{ border: `1.5px solid ${C.brd}`, background: "#fff", borderRadius: 10, width: 36, height: 36, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><IcoLeft size={18} color={C.char} sw={2.4} /></button>
         <div style={{ fontFamily: SF, fontSize: 18, color: C.char }}>{TITULOS[screen]}</div>
       </div>
+      {screen === "roscones" && <RosconesTienda />}
       {screen === "caja" && <CajaView />}
       {screen === "pedido" && <HacerPedidoView />}
       {screen === "recepcion" && <RecepcionView />}
