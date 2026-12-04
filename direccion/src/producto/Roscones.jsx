@@ -203,12 +203,12 @@ function Ajustes() {
   const [d, setD] = useState(null);
   const cargar = useCallback(async () => {
     try {
-      const [cfg, tandas, sabores, franjas, cupos] = await Promise.all([
+      const [cfg, tandas, sabores, franjas, cupos, premios] = await Promise.all([
         sb.select("roscon_config", "select=*"), sb.select("roscon_tandas", "select=*&order=fecha_recogida"),
         sb.select("roscon_sabores", "select=*&order=orden,id"), sb.select("roscon_franjas", "select=*&order=tanda_id,orden"),
-        sb.select("roscon_cupos", "select=*"),
+        sb.select("roscon_cupos", "select=*"), sb.select("roscon_premios", "select=*&order=orden,id"),
       ]);
-      setD({ cfg: cfg[0], tandas, sabores, franjas, cupos });
+      setD({ cfg: cfg[0], tandas, sabores, franjas, cupos, premios });
     } catch (e) { avisar(msg(e), "mal"); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
@@ -217,6 +217,8 @@ function Ajustes() {
 
   return (
     <>
+      <Premios premios={d.premios} texto={d.cfg.premios_texto} onCambio={cargar} />
+
       <div className="card mt">
         <div className="head"><div><h2>Límites de La Canela</h2><p className="sub">Lo que se puede encargar depende de la antelación. Cada día tiene su tope total, y además lo que se encarga en los últimos días tiene un tope propio, porque La Canela no puede aceptar mucho con poco margen.</p></div></div>
         <Tramos cfg={d.cfg} onGuardar={(tramos) => guardar("roscon_config", "id=eq.1", { tramos, actualizado_en: new Date().toISOString() }, "Límites guardados")} />
@@ -301,5 +303,41 @@ function Campo({ etiqueta, valor, onGuardar, num }) {
     <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>{etiqueta}
       <input defaultValue={valor} inputMode={num ? "numeric" : "tel"} style={{ width: 200 }} onBlur={(e) => e.target.value !== valor && onGuardar(e.target.value)} />
     </label>
+  );
+}
+
+// Premios que van dentro de los roscones (los pone La Canela). Salen en elrecao.com/roscones; los «destacados» van arriba y en la portada.
+function Premios({ premios, texto, onCambio }) {
+  const [nuevo, setNuevo] = useState({ nombre: "", cantidad: "1" });
+  const total = premios.filter((p) => p.activo).reduce((t, p) => t + (p.cantidad || 1), 0);
+  const cambiar = async (id, cambio) => { try { await sb.update("roscon_premios", `id=eq.${id}`, cambio); onCambio(); } catch (e) { avisar(msg(e), "mal"); } };
+  const anadir = async () => {
+    if (nuevo.nombre.trim().length < 2) return;
+    try { await sb.insert("roscon_premios", { nombre: nuevo.nombre.trim(), cantidad: Math.max(1, Number(nuevo.cantidad) || 1), orden: (premios.at(-1)?.orden || 0) + 1 }); setNuevo({ nombre: "", cantidad: "1" }); avisar("Premio añadido"); onCambio(); } catch (e) { avisar(msg(e), "mal"); }
+  };
+  return (
+    <div className="card mt">
+      <div className="head"><div><h2>Premios dentro de los roscones ({total})</h2><p className="sub">Los que salen en la web. Los destacados van arriba y en la portada de la página. Si un premio ya ha tocado, puedes bajar la cantidad o quitarlo.</p></div></div>
+      <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, marginBottom: 10 }}>Texto que sale encima de la lista
+        <textarea defaultValue={texto || ""} rows={2} onBlur={(e) => e.target.value !== (texto || "") && sb.update("roscon_config", "id=eq.1", { premios_texto: e.target.value.trim() || null }).then(() => { avisar("Texto guardado"); onCambio(); }).catch((x) => avisar(msg(x), "mal"))} />
+      </label>
+      <div className="tabla-scroll"><table className="ranking">
+        <thead><tr><th>Premio</th><th>Detalle</th><th className="r">Cuántos</th><th>Destacado</th><th>En la web</th></tr></thead>
+        <tbody>{premios.map((p) => (
+          <tr key={p.id} style={{ opacity: p.activo ? 1 : 0.5 }}>
+            <td><input defaultValue={p.nombre} style={{ width: "100%", minWidth: 180 }} aria-label="Premio" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.nombre && cambiar(p.id, { nombre: e.target.value.trim() })} /></td>
+            <td><input defaultValue={p.descripcion || ""} placeholder="Opcional" style={{ width: "100%", minWidth: 140 }} aria-label="Detalle" onBlur={(e) => (e.target.value.trim() || null) !== p.descripcion && cambiar(p.id, { descripcion: e.target.value.trim() || null })} /></td>
+            <td className="r"><input defaultValue={p.cantidad ?? ""} inputMode="numeric" style={{ width: 56, textAlign: "right" }} aria-label="Cuántos" onBlur={(e) => { const n = e.target.value.trim() === "" ? null : Math.max(0, Number(e.target.value) || 0); if (n !== p.cantidad) cambiar(p.id, { cantidad: n }); }} /></td>
+            <td><input type="checkbox" checked={p.destacado} onChange={(e) => cambiar(p.id, { destacado: e.target.checked })} aria-label="Destacado" /></td>
+            <td><input type="checkbox" checked={p.activo} onChange={(e) => cambiar(p.id, { activo: e.target.checked })} aria-label="En la web" /></td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+        <input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Nuevo premio" aria-label="Nuevo premio" />
+        <input value={nuevo.cantidad} onChange={(e) => setNuevo({ ...nuevo, cantidad: e.target.value.replace(/\D/g, "") })} inputMode="numeric" style={{ width: 60 }} aria-label="Cuántos" />
+        <button className="btn-l" onClick={anadir}>Añadir</button>
+      </div>
+    </div>
   );
 }
