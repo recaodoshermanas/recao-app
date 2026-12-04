@@ -28,7 +28,7 @@ const faq = [
 ---
 <Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo o Ferrero Rocher. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo" landing>
   <section class="rr-hero">
-    <header class="rr-cab"><img src="/marca/logo/recao-logo-cal.svg" alt="Recao" width="132" height="33" /></header>
+    <header class="rr-cab"><span class="rr-logo"><img src="/marca/logo/recao-logo-cal.svg" alt="Recao" width="132" height="33" /><svg class="rr-gorro" viewBox="0 0 64 56" aria-hidden="true"><path d="M7 45C11 26 24 11 45 8c11-2 16 5 13 19-4-7-11-8-16-3-5 6 2 14 8 21z" fill="#C8462A"/><path d="M45 8c11-2 16 5 13 19-4-7-11-8-16-3" fill="none" stroke="#9E3420" stroke-width="2.5" stroke-linecap="round" opacity=".7"/><path d="M14 40c6-14 16-24 28-28" fill="none" stroke="#E36A4E" stroke-width="3" stroke-linecap="round" opacity=".55"/><rect x="2" y="40" width="54" height="13" rx="6.5" fill="#FBF8F1"/><g fill="#E8E1D2"><circle cx="12" cy="46" r="1.6"/><circle cx="24" cy="48" r="1.4"/><circle cx="37" cy="45.5" r="1.6"/><circle cx="48" cy="48" r="1.4"/></g><circle class="rr-pompon" cx="57" cy="29" r="7" fill="#FBF8F1"/></svg></span></header>
     <div class="rr-hero-luz" aria-hidden="true"></div>
     <div class="contenedor rr-hero-in">
       <div class="rr-hero-txt">
@@ -476,7 +476,10 @@ const faq = [
   .rr-hero .toldo-feston{position:absolute;bottom:calc(clamp(18px,2.5vw,30px) * -1);left:0;right:0;z-index:1}
   /* Cabecera propia de la campaña: solo el logo, centrado y sin fondo (sin menú ni enlaces de salida) */
   .rr-cab{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;justify-content:center;padding:clamp(18px,2.6vw,30px) 20px 0}
-  .rr-cab img{width:clamp(104px,10vw,136px);height:auto}
+  .rr-logo{position:relative;display:inline-block}
+  .rr-cab img{width:clamp(104px,10vw,136px);height:auto;display:block}
+  .rr-gorro{position:absolute;width:31%;left:-9%;top:-62%;transform:rotate(-14deg);transform-origin:30% 90%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));animation:rrGorro 3.2s ease-in-out infinite}
+  @keyframes rrGorro{50%{transform:rotate(-8deg)}}
 
   .rr{padding:clamp(64px,8vw,104px) 0 clamp(48px,7vw,88px);scroll-margin-top:10px}
   .rr [hidden],.rr-barra-movil[hidden]{display:none!important}
@@ -633,5 +636,5 @@ const faq = [
     .rr-barra-movil .rr-pagar.rr-listo{background:var(--albero)}
     .rr-cuerpo .aviso-cookies,.rr-cuerpo [data-cookies]{bottom:84px}
   }
-  @media (prefers-reduced-motion:reduce){.rr-roscon-hero,.rr-foto,.rr-billete,.rr-sello-pan,.rr-interroga{animation:none}}
+  @media (prefers-reduced-motion:reduce){.rr-gorro,.rr-roscon-hero,.rr-foto,.rr-billete,.rr-sello-pan,.rr-interroga{animation:none}}
 </style>
