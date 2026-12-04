@@ -5,7 +5,6 @@
 // Premios dentro de los roscones: lista del panel (roscon_premios, con foto del fabricante si la hay). Los puntos se suman por detrás, sin anunciarlo.
 import Base from '../../layouts/Base.astro';
 import Icono from '../../components/Icono.astro';
-import Resenas from '../../components/Resenas.astro';
 import negocio from '../../data/negocio.json';
 const API = 'https://fbkqkcvfiwlnknbconwb.supabase.co/functions/v1/roscones';
 const WA = negocio.whatsapp;
@@ -152,8 +151,6 @@ const faq = [
       </ol>
     </div>
   </section>
-
-  <Resenas max={3} />
 
   <section class="seccion crema" aria-labelledby="rr-t-faq">
     <div class="contenedor rr-faq">
