@@ -16,7 +16,7 @@ const GLASEADOS = {
   'Choco blanco': ['#F5ECDB', '#E3CFA8', 'brillo'], 'Oreo': ['#2B2B2B', '#F2F2F2', 'migas'],
 };
 // Hero: fotos reales (PNG sin fondo) y palabras que van rotando en el titular
-const FOTOS_HERO = [['switch', 'Nintendo Switch Lite'], ['instax', 'Instax Mini 12'], ['freidora', 'Freidora de aire'], ['movil-poco', 'Xiaomi POCO'], ['smartbox', 'Escapada para dos'], ['hidrolimpiadora', 'Hidrolimpiadora']];
+const FOTOS_HERO = [['tele', 'Una tele'], ['instax', 'Instax Mini 12'], ['freidora', 'Freidora de aire'], ['switch', 'Nintendo Switch Lite'], ['smartbox', 'Escapada para dos'], ['bici', 'Una bici']];
 const PREMIOS_ROTA = ['una tele.', 'una bici.', '100 €.', 'una Switch.', 'un año de pan.', 'una escapada.'];
 const faq = [
   ['¿Cómo funcionan los premios?', 'Los mete Obrador La Canela dentro de algunos de sus roscones de Reyes. Si te toca, lo descubres al partirlo. Pregúntanos en tienda cualquier duda sobre cómo recogerlo.'],
@@ -59,7 +59,7 @@ const faq = [
         </svg>
         <span class="rr-interroga">?</span>
         {FOTOS_HERO.map(([f, t], i) => <figure class={'rr-foto rr-f' + i}><img src={`/img/roscones/premios/${f}.png`} alt="" loading={i < 3 ? 'eager' : 'lazy'} /><figcaption>{t}</figcaption></figure>)}
-        <div class="rr-billete"><b>100 €</b><span>en efectivo ×3</span></div>
+        <div class="rr-billete"><img src="/img/roscones/premios/billete-100.png" alt="" /><img src="/img/roscones/premios/billete-100.png" alt="" /><span>100 € en efectivo ×3</span></div>
         <div class="rr-sello-pan"><b>1 año</b><span>de pan gratis</span></div>
         <div class="rr-contador"><b id="rr-n-hero2">59</b><span>premios<br />dentro</span></div>
       </div>
@@ -78,6 +78,7 @@ const faq = [
       </div>
       <ul class="rr-gordos" id="rr-gordos"></ul>
       <ul class="rr-fotos" id="rr-fotos"></ul>
+      <p class="rr-orientativa">Fotos orientativas: el modelo exacto de cada premio lo pone Obrador La Canela.</p>
       <div class="rr-todos" id="rr-todos"><div><ul class="rr-lista" id="rr-lista"></ul></div></div>
       <div class="rr-pr-pie">
         <button type="button" class="rr-desplegar" id="rr-desplegar" aria-expanded="false" aria-controls="rr-todos"><span>Ver los 59 premios</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
@@ -331,7 +332,8 @@ const faq = [
     const g = $('#rr-gordos'); g.replaceChildren();
     for (const p of ps.filter((x) => x.destacado)) {
       const arte = el('span', { class: 'rr-gordo-arte' });
-      if (p.imagen) arte.append(el('img', { src: p.imagen, alt: '', loading: 'lazy' })); else arte.innerHTML = ilus(p.nombre) || ico('regalo');
+      if (p.imagen) { const n3 = /efectivo|€/i.test(p.nombre) ? Math.min(p.cantidad || 1, 3) : 1; arte.classList.toggle('rr-monton', n3 > 1); for (let i = 0; i < n3; i++) arte.append(el('img', { src: p.imagen, alt: '', loading: 'lazy' })); }
+      else arte.innerHTML = ilus(p.nombre) || ico('regalo');
       g.append(el('li', { class: 'rr-gordo' }, arte, el('b', {}, p.nombre), el('span', { class: 'rr-x' }, (p.cantidad || 1) > 1 ? `${p.cantidad} premios` : '1 premio')));
     }
     // Con foto del fabricante
@@ -464,19 +466,20 @@ const faq = [
   .rr-foto{position:absolute;margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;animation:rrFlota 6s ease-in-out infinite}
   .rr-foto img{width:100%;height:auto;filter:drop-shadow(0 16px 18px rgba(0,0,0,.45))}
   .rr-foto figcaption{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:var(--cal);color:var(--tinta);padding:4px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 14px -6px rgba(0,0,0,.5)}
-  .rr-f0{width:36%;left:-2%;top:2%;transform:rotate(-9deg)}
+  .rr-f0{width:40%;left:-3%;top:0;transform:rotate(-7deg)}
   .rr-f1{width:19%;right:16%;top:-4%;transform:rotate(8deg);animation-delay:-1.2s}
-  .rr-f2{width:17%;right:-1%;top:44%;transform:rotate(-5deg);animation-delay:-2.4s}
-  .rr-f3{width:27%;left:4%;bottom:0;transform:rotate(6deg);animation-delay:-3.6s}
-  .rr-f4{width:19%;right:20%;bottom:-2%;transform:rotate(-7deg);animation-delay:-.6s}
-  .rr-f5{width:13%;left:-1%;top:40%;transform:rotate(4deg);animation-delay:-4.2s}
-  .rr-billete{position:absolute;left:36%;bottom:6%;transform:rotate(-6deg);background:linear-gradient(135deg,#4C9A5A,#317039);color:#DDF0D8;border-radius:10px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;box-shadow:0 14px 26px -10px rgba(0,0,0,.6);border:2px dashed rgba(221,240,216,.5);animation:rrFlota 5s ease-in-out infinite;animation-delay:-2s}
-  .rr-billete b{font-family:var(--display);font-size:clamp(20px,2.4vw,30px);line-height:1;color:#fff}
-  .rr-billete span{font-size:11px;font-weight:700}
-  .rr-sello-pan{position:absolute;left:30%;top:6%;width:clamp(78px,9vw,108px);aspect-ratio:1;border-radius:50%;background:var(--almagra);color:var(--cal);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transform:rotate(-12deg);box-shadow:0 0 0 5px rgba(200,70,42,.35),0 14px 26px -10px rgba(0,0,0,.6);animation:rrFlota 5.5s ease-in-out infinite;animation-delay:-1s}
+  .rr-f2{width:15%;right:2%;top:36%;transform:rotate(-5deg);animation-delay:-2.4s}
+  .rr-f3{width:28%;left:2%;bottom:2%;transform:rotate(6deg);animation-delay:-3.6s}
+  .rr-f4{width:16%;right:30%;bottom:-3%;transform:rotate(-7deg);animation-delay:-.6s}
+  .rr-f5{width:30%;right:-4%;bottom:14%;transform:rotate(4deg);animation-delay:-4.2s;z-index:1}
+  .rr-billete{position:absolute;left:34%;bottom:3%;width:26%;transform:rotate(-7deg);animation:rrFlota 5s ease-in-out infinite;animation-delay:-2s}
+  .rr-billete img{display:block;width:100%;height:auto;border-radius:4px;box-shadow:0 12px 22px -8px rgba(0,0,0,.6)}
+  .rr-billete img+img{position:absolute;top:-14%;left:10%;transform:rotate(9deg);z-index:-1}
+  .rr-billete span{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:var(--cal);color:var(--tinta);padding:4px 9px;border-radius:999px;white-space:nowrap}
+  .rr-sello-pan{position:absolute;left:-2%;top:46%;width:clamp(78px,9vw,108px);aspect-ratio:1;border-radius:50%;background:var(--almagra);color:var(--cal);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transform:rotate(-12deg);box-shadow:0 0 0 5px rgba(200,70,42,.35),0 14px 26px -10px rgba(0,0,0,.6);animation:rrFlota 5.5s ease-in-out infinite;animation-delay:-1s}
   .rr-sello-pan b{font-family:var(--display);font-size:clamp(18px,2vw,24px);line-height:1}
   .rr-sello-pan span{font-size:11px;font-weight:700;line-height:1.1}
-  .rr-contador{position:absolute;right:-2%;top:27%;display:flex;align-items:center;gap:8px;background:var(--cal);color:var(--tinta);border-radius:16px;padding:8px 14px 8px 10px;transform:rotate(4deg);box-shadow:0 14px 26px -10px rgba(0,0,0,.6)}
+  .rr-contador{position:absolute;left:30%;top:-4%;display:flex;align-items:center;gap:8px;background:var(--cal);color:var(--tinta);border-radius:16px;padding:8px 14px 8px 10px;transform:rotate(4deg);box-shadow:0 14px 26px -10px rgba(0,0,0,.6)}
   .rr-contador b{font-family:var(--display);font-size:clamp(28px,3vw,40px);line-height:1;color:var(--almagra)}
   .rr-contador span{font-size:12px;font-weight:800;line-height:1.1;text-transform:uppercase}
   @keyframes rrFlota{50%{translate:0 -10px}}
@@ -561,8 +564,14 @@ const faq = [
   .rr-gordo:nth-child(2){background:var(--almagra)}
   .rr-gordo:nth-child(3){background:var(--patio)}
   .rr-gordo:nth-child(4){background:var(--albero);color:var(--tinta)}
-  .rr-gordo-arte{display:flex;align-items:center;justify-content:center;height:clamp(84px,9vw,118px);background:rgba(251,248,241,.92);border-radius:14px;margin-bottom:8px;padding:8px}
-  .rr-gordo-arte svg,.rr-gordo-arte img{height:100%;width:auto;max-width:100%}
+  .rr-gordo-arte{display:flex;align-items:center;justify-content:center;height:clamp(110px,11vw,150px);overflow:hidden;background:rgba(251,248,241,.92);border-radius:14px;margin-bottom:8px;padding:8px}
+  .rr-gordo-arte svg,.rr-gordo-arte img{height:100%;width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(30,39,46,.22))}
+  .rr-gordo-arte.rr-monton{position:relative}
+  .rr-gordo-arte.rr-monton img{position:absolute;height:auto;width:62%;max-width:none;border-radius:4px}
+  .rr-gordo-arte.rr-monton img:nth-child(1){transform:rotate(-10deg) translate(-12%,-6%)}
+  .rr-gordo-arte.rr-monton img:nth-child(2){transform:rotate(4deg) translate(8%,4%)}
+  .rr-gordo-arte.rr-monton img:nth-child(3){transform:rotate(-2deg) translate(-2%,14%)}
+  .rr-orientativa{margin-top:10px;font-size:13px;color:var(--noche)}
   .rr-gordo b{font-family:var(--display);font-size:clamp(19px,1.9vw,24px);line-height:1.1}
   .rr-x{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
   .rr-fotos{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:12px}
