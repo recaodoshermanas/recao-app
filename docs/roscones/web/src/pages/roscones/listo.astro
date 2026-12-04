@@ -33,7 +33,6 @@ const WA = negocio.whatsapp;
           <a class="btn btn-borde" id="rl-wa" href="#" target="_blank" rel="noopener"><Icono n="chat" />Mandar a quien lo recoja</a>
           <a class="btn btn-borde" href="/donde-estamos"><Icono n="ubicacion" />Cómo llegar</a>
         </div>
-        <p class="rl-puntos" id="rl-puntos" hidden></p>
         <p class="rl-premio"><Icono n="regalo" />Y al partirlo, mira bien: los roscones de La Canela vienen llenos de premios. ¡Suerte!</p>
         <p class="rl-nota">Haz una captura o guarda la imagen: es lo único que necesitas. Vienes a partir de las 14:00 y vas directo al punto de encargos, sin pasar por caja.</p>
         <img id="rl-img" alt="Tu código de recogida" hidden />
@@ -110,24 +109,11 @@ const WA = negocio.whatsapp;
     $('#rl-cal').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
   }
 
-  // Puntos del Recao: sumados solos si el teléfono es de un socio; si no, alta en un minuto y se suman
+  // Puntos del Recao: se suman por detrás si es socio con sesión abierta; no se anuncian en la página
   function puntos(d) {
-    const p = $('#rl-puntos');
-    const pts = d.puntos || Math.round(d.total_cent / 100);
-    const sumar = async () => {
-      let token = null; try { token = localStorage.getItem('recao_puntos_sesion'); } catch {}
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'sumar_puntos', session_id: sid, token }) }).then((x) => x.json()).catch(() => ({}));
-      pintar(r.estado);
-    };
-    const pintar = (estado) => {
-      p.hidden = false;
-      if (estado === 'sumados') p.textContent = `+${pts} Puntos del Recao sumados a tu tarjeta.`;
-      else if (estado === 'sin_socio') { p.replaceChildren(document.createTextNode(`Este encargo te da ${pts} Puntos del Recao. `)); const a = document.createElement('a'); a.href = '/unete'; a.dataset.alta = ''; a.dataset.altaTel = ''; a.textContent = 'Hazte socio gratis y súmalos'; p.append(a); }
-      else p.hidden = true;
-    };
-    pintar(d.puntos_estado);
-    if (d.puntos_estado !== 'sumados') { try { if (localStorage.getItem('recao_puntos_sesion')) sumar(); } catch {} }
-    window.addEventListener('recao:sesion', sumar);
+    const sumar = () => { let token = null; try { token = localStorage.getItem('recao_puntos_sesion'); } catch {}
+      if (token) fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'sumar_puntos', session_id: sid, token }) }).catch(() => {}); };
+    if (d.puntos_estado !== 'sumados') sumar();
   }
 
   // Imagen 1080×1350 con la marca (albero, tarjeta crema, logo tinta) para guardar en el móvil
@@ -182,8 +168,6 @@ const WA = negocio.whatsapp;
   .rl-acciones{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 12px}
   .rl-nota{font-size:16px;max-width:560px}
   .rl-premio{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:700;background:var(--tinta);color:var(--albero);padding:12px 16px;border-radius:var(--r)}
-  .rl-puntos{margin-top:14px;font-size:15px;font-weight:600}
-  .rl-puntos a{color:inherit}
   #rl-img{margin-top:20px;width:100%;max-width:420px;border-radius:var(--r)}
   .rl-mal{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
   .rl-mal h1{font-size:clamp(30px,4vw,44px);margin:0}

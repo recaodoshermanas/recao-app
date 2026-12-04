@@ -133,3 +133,6 @@ end $$;
 
 revoke all on public.roscon_config, public.roscon_tandas, public.roscon_sabores, public.roscon_cupos, public.roscon_franjas,
   public.roscon_pedidos, public.roscon_pedido_lineas, public.roscon_stripe_eventos from anon;
+
+-- Foto del fabricante de cada premio (PNG sin fondo en /img/roscones/premios/ de la web)
+alter table roscon_premios add column if not exists imagen text;
