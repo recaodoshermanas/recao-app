@@ -1,0 +1,234 @@
+---
+import Base from '../layouts/Base.astro';
+import Montador from '../components/Montador.astro';
+import Dulces from '../components/Dulces.astro';
+import Resenas from '../components/Resenas.astro';
+import negocio from '../data/negocio.json';
+import carta from '../data/carta.json';
+import Icono from '../components/Icono.astro';
+import { premios, iconoPremio } from '../lib/premios.js';
+const listaPremios = await premios();
+const bocata = listaPremios.find((p) => /bocata/i.test(p.nombre));
+const desde = carta.niveles[0].base.toFixed(2).replace('.', ',');
+const empresas = ['Vinted Go', 'InPost', 'Celeritas', 'Correos Express', 'UPS', 'Nacex', 'Amazon'];
+---
+<Base>
+  <!-- ROSCONES DE REYES (campaña: se oculta sola después de Reyes) -->
+  {Date.now() < Date.parse('2027-01-07T00:00:00+01:00') && (
+  <a class="rr-banda" href="/roscones" data-goatcounter-click="portada-roscones" data-hasta="2027-01-07">
+    <span class="contenedor rr-banda-in">
+      <img src="/img/roscones/sabores/roscon-lotus.webp" alt="" width="760" height="623" />
+      <span class="rr-banda-txt">
+        <span class="rr-banda-eye">Roscones de Reyes · por encargo</span>
+        <b>Llenos de premios: una tele, una bici, 100 € en efectivo…</b>
+        <span class="rr-banda-sub">Encárgalo online, págalo y recógelo sin colas.</span>
+      </span>
+      <span class="rr-banda-cta">Encargar mi roscón →</span>
+    </span>
+  </a>)}
+  <script is:inline>(()=>{const b=document.querySelector('.rr-banda');if(b&&Date.now()>=Date.parse(b.dataset.hasta+'T00:00:00+01:00'))b.remove();})();</script>
+  <!-- PORTADA -->
+  <section class="contenedor hero">
+    <div class="hero-txt">
+      <p class="eye">Tienda de barrio · Entrenúcleos, Dos Hermanas</p>
+      <h1>Lo que te falta, <span class="marca-sub">a la vuelta</span> de la esquina.</h1>
+      <p class="hero-lead">Bocatas hechos al momento, bebidas frías, pan, dulces artesanos y punto de recogida de paquetes. Todos los días de 7:00 a 23:00.</p>
+      <div class="ctas">
+        <a class="btn-r oscuro" href="#bocatas" data-goatcounter-click="portada-bocata">Montar mi bocata</a>
+        <a class="btn-r borde" href="#dulces">Ver los dulces</a>
+      </div>
+    </div>
+    <div class="hero-foto">
+      <picture>
+        <source srcset="/img/tienda-01-800.webp 800w, /img/tienda-01-1600.webp 1600w" sizes="(max-width:860px) 92vw, 540px" type="image/webp" />
+        <img src="/img/tienda-01.jpg" alt="Fachada del Recao, con los paneles amarillos de la tienda" width="1200" height="677" fetchpriority="high" />
+      </picture>
+      <a class="pegatina" href="#bocatas"><span>Bocatas<br />desde</span><b>{desde} €</b></a>
+    </div>
+  </section>
+
+  <!-- DATOS -->
+  <section class="contenedor" aria-label="Información práctica">
+    <div class="datos">
+      <div><p class="eye">Horario</p><p>Todos los días, 7:00 – 23:00</p></div>
+      <div><p class="eye">Dirección</p><p>Av. José Rodríguez de la Borbolla, 10</p></div>
+      <div><p class="eye">Teléfono y WhatsApp</p><p><a href={`tel:${negocio.telefonoIntl}`}>{negocio.telefono}</a></p></div>
+      <div><p class="eye">Paquetería</p><p>Recogida y envío, 7 días</p></div>
+    </div>
+  </section>
+
+  <!-- BOCATAS -->
+  <section class="contenedor bloque" id="bocatas">
+    <div class="sec-cab">
+      <div>
+        <p class="eye">El pedidor de bocatas</p>
+        <h2 class="tit">Móntalo a tu gusto y te lo tenemos listo.</h2>
+      </div>
+      <p class="sec-txt">Elige lo de dentro y la salsa, mira el precio al momento y mándanos el pedido por WhatsApp. Puedes pedir varios.</p>
+    </div>
+    <Montador />
+  </section>
+
+  <div class="sep"></div>
+  <Dulces />
+
+  <!-- PUNTOS DEL RECAO -->
+  <section class="pr" id="puntos">
+    <div class="contenedor pr-in">
+      <div class="pr-txt">
+        <p class="eye">Puntos del Recao</p>
+        <h2 class="pr-tit">Cada compra suma.<br /><span>Y se nota.</span></h2>
+        <p class="pr-lead">Hazte socio gratis en un minuto y canjea tus puntos por bocatas, tartas, descuentos o la camiseta del Recao.</p>
+        <ol class="pr-pasos">
+          <li><b>1</b><span>Te das de alta, gratis</span></li>
+          <li><b>2</b><span>Cada euro, un punto</span></li>
+          <li><b>3</b><span>Canjeas en caja</span></li>
+        </ol>
+        <div class="ctas">
+          <a class="btn-r albero pr-cta" href="/unete" data-alta data-goatcounter-click="home-alta"><Icono n="estrella" />Hazte socio gratis</a>
+          <a class="enlace claro" href="/clientes">Ya soy socio →</a>
+        </div>
+      </div>
+      <div class="pr-visual" aria-hidden="true">
+        <div class="pr-tarjeta">
+          <div class="pr-t-top"><img src="/marca/logo/recao-logo-tinta.svg" alt="" width="92" height="23" /><span>Tarjeta de socio</span></div>
+          <p class="pr-t-num">{bocata ? bocata.puntos : 50}<small>puntos</small></p>
+          <p class="pr-t-premio"><Icono n="bocata" />¡{bocata ? bocata.nombre : 'Bocata'} gratis!</p>
+        </div>
+        <ul class="pr-premios">
+          {listaPremios.map((p) => <li><span class="pr-p-ico"><Icono n={iconoPremio(p.nombre)} /></span><span class="pr-p-n">{p.nombre}</span><b>{p.puntos}</b></li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAQUETERÍA (secundario) -->
+  <section class="contenedor paq" id="paqueteria">
+    <span class="paq-ico"><Icono n="paquete" /></span>
+    <p><b>También somos punto de paquetería.</b> Recogida y envío todos los días hasta las 23:00 · <span class="paq-emp">{empresas.join(' · ')}</span></p>
+    <a class="enlace" href="/paqueteria">Cómo funciona →</a>
+  </section>
+
+  <Resenas max={3} />
+
+  <!-- DÓNDE -->
+  <section class="contenedor bloque donde" id="donde">
+    <div>
+      <p class="eye">Dónde estamos</p>
+      <h2 class="tit">En plena avenida, junto a ti.</h2>
+      <p class="dir"><b>{negocio.direccion.calle}</b><br />{negocio.direccion.cp} {negocio.direccion.barrio}, {negocio.direccion.ciudad} ({negocio.direccion.provincia})</p>
+      <div class="ctas">
+        <a class="btn-r oscuro" data-goatcounter-click="donde-como-llegar" href={negocio.comoLlegar} target="_blank" rel="noopener">Cómo llegar</a>
+        <a class="btn-r borde" href={`tel:${negocio.telefonoIntl}`}>Llamar</a>
+      </div>
+    </div>
+    <picture>
+      <source srcset="/img/tienda-08-800.webp" type="image/webp" />
+      <img src="/img/tienda-08.jpg" alt="Mostrador y vitrina del Recao" width="1200" height="1200" loading="lazy" />
+    </picture>
+  </section>
+</Base>
+
+<style>
+  .rr-banda{display:block;background:var(--tinta);color:var(--cal);text-decoration:none;overflow:hidden;position:relative}
+  .rr-banda::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 140% at 12% 50%,rgba(241,190,73,.35),transparent 70%);pointer-events:none}
+  .rr-banda-in{position:relative;display:flex;align-items:center;gap:clamp(12px,2.5vw,28px);padding-top:10px;padding-bottom:10px}
+  .rr-banda img{width:clamp(84px,10vw,128px);height:auto;flex:none;filter:drop-shadow(0 10px 14px rgba(0,0,0,.45));margin:-6px 0}
+  .rr-banda-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .rr-banda-eye{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--albero)}
+  .rr-banda-txt b{font-family:var(--display);font-size:clamp(17px,2vw,24px);line-height:1.15}
+  .rr-banda-sub{font-size:14px;color:rgba(251,248,241,.78)}
+  .rr-banda-cta{flex:none;background:var(--albero);color:var(--tinta);font-weight:800;padding:12px 20px;border-radius:999px;white-space:nowrap;transition:transform .15s}
+  .rr-banda:hover .rr-banda-cta{transform:translateX(3px)}
+  @media (max-width:640px){.rr-banda-sub{display:none}.rr-banda-cta{padding:0;width:38px;height:38px;border-radius:50%;font-size:0;display:flex;align-items:center;justify-content:center}.rr-banda-cta::after{content:'→';font-size:18px}.rr-banda-txt b{font-size:15px}.rr-banda-eye{font-size:10px}.rr-banda img{width:72px}}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding-top:clamp(40px,6vw,72px);padding-bottom:clamp(48px,6vw,64px)}
+  .hero h1{margin:0 0 22px}
+  .hero-lead{font-size:clamp(17px,1.5vw,19px);color:var(--noche);max-width:500px;margin-bottom:30px}
+  .ctas{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .btn-r{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:14px;font-weight:700;text-decoration:none;transition:transform .15s}
+  .btn-r:hover{transform:translateY(-2px)}
+  .btn-r.oscuro{background:var(--tinta);color:var(--cal)}
+  .btn-r.borde{box-shadow:inset 0 0 0 1.5px #DCD5C7}
+  .btn-r.albero{background:var(--albero);color:var(--tinta)}
+  .hero-foto{position:relative}
+  .hero-foto img{width:100%;height:clamp(280px,34vw,440px);object-fit:cover;border-radius:22px}
+  .pegatina{position:absolute;left:-18px;bottom:-22px;width:128px;height:128px;border-radius:50%;background:var(--almagra);color:var(--cal);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transform:rotate(-9deg);box-shadow:0 6px 0 rgba(30,39,46,.12);text-decoration:none;transition:transform .2s}
+  .pegatina:hover{transform:rotate(-3deg) scale(1.04)}
+  .pegatina span{font-size:13px;font-weight:600;line-height:1.1}
+  .pegatina b{font-weight:800;font-size:32px;letter-spacing:-.03em;line-height:1}
+
+  .datos{display:grid;grid-template-columns:repeat(4,1fr);gap:0 24px;border-top:1px solid #EFE9DD;border-bottom:1px solid #EFE9DD}
+  .datos > div{padding:20px 0}
+  .datos .eye{margin-bottom:4px}
+  .datos p:not(.eye){font-weight:700}
+  .datos a{text-decoration:none}
+
+  .bloque{padding-top:clamp(64px,9vw,88px);padding-bottom:clamp(24px,4vw,40px)}
+  .sep{height:clamp(48px,7vw,80px)}
+
+  .tit.peq{font-size:clamp(26px,3vw,32px)}
+  .enlace{font-weight:700;text-decoration:none}
+  .enlace:hover{text-decoration:underline}
+  .enlace.claro{color:var(--cal)}
+
+  .donde{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding-bottom:clamp(64px,9vw,96px)}
+  .donde .tit{margin-bottom:16px}
+  .dir{margin-bottom:22px;color:var(--noche)}
+  .dir b{color:var(--tinta)}
+  .donde img{width:100%;height:320px;object-fit:cover;border-radius:20px}
+
+  @media (max-width:900px){
+    .hero,.donde{grid-template-columns:1fr}
+    .hero-foto{margin-bottom:12px}
+    .datos{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:520px){
+    .pegatina{width:104px;height:104px;left:auto;right:12px;bottom:-26px}
+    .pegatina b{font-size:26px}
+    .datos{grid-template-columns:1fr}
+    .datos > div{padding:14px 0}
+  }
+  /* Puntos del Recao */
+  .pr{background:var(--tinta);color:var(--cal);padding:clamp(56px,8vw,104px) 0;margin:clamp(24px,4vw,48px) 0 0;overflow:hidden}
+  .pr-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,80px);align-items:center}
+  .pr .eye{color:var(--albero)}
+  .pr-tit{font-family:var(--display);font-weight:800;letter-spacing:-.035em;line-height:.95;font-size:clamp(44px,6.4vw,84px);margin:6px 0 22px}
+  .pr-tit span{color:var(--albero)}
+  .pr-lead{font-size:clamp(17px,1.5vw,20px);line-height:1.5;color:#D6D2C8;max-width:520px}
+  .pr-pasos{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 30px}
+  .pr-pasos li{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(251,248,241,.08);font-weight:600;font-size:16px}
+  .pr-pasos b{width:30px;height:30px;border-radius:50%;background:var(--albero);color:var(--tinta);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:15px}
+  .pr-cta{gap:10px;min-height:56px;padding:0 28px;font-size:17px}
+  .pr-cta .ico{width:22px;height:22px}
+  .pr-visual{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;justify-items:center}
+  .pr-tarjeta{width:min(360px,100%);background:var(--albero);color:var(--tinta);border-radius:24px;padding:22px 24px;transform:rotate(-4deg);box-shadow:0 30px 50px -24px rgba(0,0,0,.7);display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
+  .pr-t-top{display:flex;justify-content:space-between;align-items:center}
+  .pr-t-top img{height:22px;width:auto}
+  .pr-t-top span{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+  .pr-t-num{font-family:var(--display);font-weight:800;letter-spacing:-.05em;line-height:.85;font-size:96px;display:flex;align-items:baseline;gap:10px}
+  .pr-t-num small{font-family:var(--mono);font-weight:500;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+  .pr-t-premio{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;background:var(--tinta);color:var(--albero);border-radius:999px;padding:6px 14px 6px 10px;font-weight:700;font-size:15px}
+  .pr-t-premio .ico{width:20px;height:20px}
+  .pr-premios{list-style:none;width:min(440px,100%);display:flex;flex-direction:column;background:rgba(251,248,241,.06);border-radius:22px;padding:8px;margin-top:-34px;padding-top:44px}
+  .pr-premios li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:14px}
+  .pr-premios li + li{border-top:1px solid rgba(251,248,241,.08)}
+  .pr-p-ico{width:34px;height:34px;border-radius:50%;background:rgba(241,190,73,.16);color:var(--albero);display:flex;align-items:center;justify-content:center;flex:none}
+  .pr-p-ico .ico{width:18px;height:18px}
+  .pr-p-n{flex:1;min-width:0;font-weight:600;font-size:16px}
+  .pr-premios b{font-family:var(--mono);font-weight:500;font-size:14px;color:var(--albero);white-space:nowrap}
+  .pr-premios b::after{content:" pts";color:rgba(251,248,241,.5)}
+
+  /* Paquetería, en segundo plano */
+  .paq{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:22px;padding-bottom:22px;margin-top:clamp(32px,5vw,56px);border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
+  .paq-ico{width:44px;height:44px;border-radius:50%;background:var(--crema);display:flex;align-items:center;justify-content:center;flex:none}
+  .paq-ico .ico{width:22px;height:22px}
+  .paq p{flex:1 1 420px;color:var(--noche);font-size:16px}
+  .paq b{color:var(--tinta)}
+  .paq-emp{font-family:var(--mono);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+  @media (max-width:860px){
+    .pr-in{grid-template-columns:minmax(0,1fr)}
+    .pr-tarjeta{transform:rotate(-2.5deg)}
+    .pr-t-num{font-size:80px}
+    .pr-pasos li{font-size:15px}
+  }
+</style>

@@ -1,0 +1,82 @@
+---
+// Enlaces para las bios de Instagram y TikTok (tipo Linktree). Sin menú ni pie: solo los enlaces.
+// Cada clic se mide en GoatCounter (enlaces-*). La campaña de roscones sale arriba hasta Reyes.
+import Base from '../layouts/Base.astro';
+import Icono from '../components/Icono.astro';
+import negocio from '../data/negocio.json';
+const enRoscones = Date.now() < Date.parse('2027-01-07T00:00:00+01:00');
+const enlaces = [
+  { href: '/bocatas', txt: 'Monta tu bocata', sub: 'Hecho al momento, como tú quieras', ico: 'bocata', id: 'bocatas' },
+  { href: `${negocio.whatsapp}?text=${encodeURIComponent('¡Hola! ')}`, txt: 'Escríbenos por WhatsApp', sub: negocio.telefono, ico: 'chat', id: 'whatsapp', fuera: true },
+  { href: negocio.comoLlegar, txt: 'Cómo llegar', sub: 'Entrenúcleos · Abierto de 7:00 a 23:00', ico: 'mapa', id: 'como-llegar', fuera: true },
+  { href: '/dulces', txt: 'Dulces artesanos', sub: 'Lo que hay esta semana', ico: 'tarta', id: 'dulces' },
+  { href: '/paqueteria', txt: 'Paquetería', sub: 'Recoge y envía tus paquetes, 7 días', ico: 'paquete', id: 'paqueteria' },
+  { href: '/puntos', txt: 'Puntos del Recao', sub: 'Gana puntos con cada compra', ico: 'estrella', id: 'puntos' },
+];
+---
+<Base titulo="Recao · Enlaces" descripcion="Todo Recao en un sitio: roscones de Reyes, bocatas, WhatsApp, cómo llegar y más." claseCuerpo="en-cuerpo" landing pie={false} noindex>
+  <section class="en">
+    <div class="en-in">
+      <img class="en-logo" src="/marca/logo/recao-logo-cal.svg" alt="Recao" width="160" height="40" />
+      <p class="en-bio">Tienda de barrio en Entrenúcleos · Todos los días de 7:00 a 23:00</p>
+
+      {enRoscones && (
+        <a class="en-roscon" href="/roscones" data-goatcounter-click="enlaces-roscones">
+          <img src="/img/roscones/sabores/roscon-lotus.webp" alt="" width="760" height="623" />
+          <span class="en-roscon-txt">
+            <span class="en-eye">Nuevo · Reyes 2027</span>
+            <b>Encarga tu roscón de Reyes</b>
+            <span>Llenos de premios: una tele, una bici, 100 €…</span>
+          </span>
+          <span class="en-flecha" aria-hidden="true">→</span>
+        </a>
+      )}
+
+      <ul class="en-lista">
+        {enlaces.map((e) => (
+          <li><a href={e.href} data-goatcounter-click={`enlaces-${e.id}`} target={e.fuera ? '_blank' : undefined} rel={e.fuera ? 'noopener' : undefined}>
+            <span class="en-ico"><Icono n={e.ico} /></span>
+            <span class="en-t"><b>{e.txt}</b><small>{e.sub}</small></span>
+            <span class="en-flecha" aria-hidden="true">→</span>
+          </a></li>
+        ))}
+      </ul>
+
+      <div class="en-redes">
+        <a href={negocio.instagram} target="_blank" rel="noopener" aria-label="Instagram" data-goatcounter-click="enlaces-instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg></a>
+        <a href={negocio.tiktok} target="_blank" rel="noopener" aria-label="TikTok" data-goatcounter-click="enlaces-tiktok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
+        <a href="/" aria-label="Web de Recao" data-goatcounter-click="enlaces-web"><Icono n="casa" /></a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style is:global>
+  .en-cuerpo{background:var(--tinta)}
+  .en{min-height:100vh;background:radial-gradient(90% 60% at 50% 0%,#2C3A44 0%,var(--tinta) 70%);color:var(--cal);position:relative;overflow:hidden}
+  .en::before{content:"";position:absolute;inset:0;background:url(/marca/patrones/recao-tesela-destellos.svg) 0 0/220px;opacity:.1;pointer-events:none}
+  .en-in{position:relative;max-width:520px;margin:0 auto;padding:44px 18px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .en-logo{width:150px;height:auto}
+  .en-bio{font-size:14.5px;color:rgba(251,248,241,.75);text-align:center;margin-bottom:8px}
+  .en-roscon{width:100%;display:flex;align-items:center;gap:12px;background:var(--albero);color:var(--tinta);text-decoration:none;border-radius:22px;padding:12px 16px 12px 10px;box-shadow:0 18px 40px -14px rgba(241,190,73,.6);transition:transform .15s;animation:enLatido 2.6s ease-in-out infinite}
+  .en-roscon:hover{transform:translateY(-2px)}
+  .en-roscon img{width:96px;height:auto;flex:none;margin:-14px 0 -10px -4px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3))}
+  .en-roscon-txt{display:flex;flex-direction:column;flex:1;min-width:0}
+  .en-roscon-txt b{font-family:var(--display);font-size:20px;line-height:1.1}
+  .en-roscon-txt span:last-child{font-size:13.5px;opacity:.8}
+  .en-eye{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--almagra);font-weight:700}
+  @keyframes enLatido{50%{transform:scale(1.015)}}
+  .en-lista{list-style:none;width:100%;display:flex;flex-direction:column;gap:10px;margin:0;padding:0}
+  .en-lista a{display:flex;align-items:center;gap:14px;background:rgba(251,248,241,.07);border:1px solid rgba(251,248,241,.16);color:var(--cal);text-decoration:none;border-radius:18px;padding:13px 16px;transition:background .15s,transform .15s}
+  .en-lista a:hover{background:rgba(251,248,241,.13);transform:translateY(-1px)}
+  .en-ico{width:42px;height:42px;border-radius:12px;background:var(--albero);color:var(--tinta);display:flex;align-items:center;justify-content:center;flex:none}
+  .en-ico .ico{width:22px;height:22px}
+  .en-t{display:flex;flex-direction:column;flex:1;min-width:0}
+  .en-t b{font-size:16.5px}
+  .en-t small{font-size:13px;color:rgba(251,248,241,.65)}
+  .en-flecha{font-size:20px;opacity:.6}
+  .en-redes{display:flex;gap:14px;margin-top:14px}
+  .en-redes a{width:46px;height:46px;border-radius:50%;border:1px solid rgba(251,248,241,.25);color:var(--cal);display:flex;align-items:center;justify-content:center}
+  .en-redes svg{width:22px;height:22px}
+  @media (prefers-reduced-motion:reduce){.en-roscon{animation:none}}
+</style>

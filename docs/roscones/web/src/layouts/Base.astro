@@ -1,0 +1,239 @@
+---
+import '../styles/global.css';
+import Icono from '../components/Icono.astro';
+import AvisoCookies from '../components/AvisoCookies.astro';
+import Alta from '../components/Alta.astro';
+import negocio from '../data/negocio.json';
+import avisos from '../data/avisos.json';
+
+const { titulo, descripcion = 'Recao, tu tienda de barrio en Entrenúcleos (Dos Hermanas). Bocatas al momento, bebidas bien frías, pan, dulces y paquetería. Abierto todos los días de 7 a 23.', imagen = '/og.jpg', claseCuerpo = '', noindex = false, landing = false, pie = true } = Astro.props;
+// landing: páginas de campaña sin navegación (sin franja, cabecera, alta de socio ni barra fija); la página pone su propia cabecera
+const preview = import.meta.env.PUBLIC_PREVIEW === '1';
+const tituloCompleto = titulo ? `${titulo} · Recao Entrenúcleos` : 'Recao · Tu tienda de barrio en Entrenúcleos, Dos Hermanas';
+const url = new URL(Astro.url.pathname, Astro.site);
+const ruta = Astro.url.pathname.replace(/\/$/, '') || '/';
+// Campaña de roscones: sale en el menú hasta Reyes (se decide al compilar)
+const enRoscones = Date.now() < Date.parse('2027-01-07T00:00:00+01:00');
+const nav = [
+  ...(enRoscones ? [{ href: '/roscones', txt: 'Roscones' }] : []),
+  { href: '/bocatas', txt: 'Bocatas' },
+  { href: '/dulces', txt: 'Dulces' },
+  { href: '/paqueteria', txt: 'Paquetería' },
+  { href: '/puntos', txt: 'Puntos' },
+  { href: '/donde-estamos', txt: 'Dónde estamos' },
+];
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'ConvenienceStore',
+  name: 'Recao',
+  description: 'Tienda de barrio en Entrenúcleos: bocatas al momento, bebidas frías, pan, dulces, fruta y punto de recogida de paquetería.',
+  url: 'https://elrecao.com',
+  telephone: negocio.telefonoIntl,
+  image: 'https://elrecao.com/og.jpg',
+  logo: 'https://elrecao.com/icon-512.png',
+  address: { '@type': 'PostalAddress', streetAddress: negocio.direccion.calle, postalCode: negocio.direccion.cp, addressLocality: negocio.direccion.ciudad, addressRegion: negocio.direccion.provincia, addressCountry: 'ES' },
+  geo: { '@type': 'GeoCoordinates', latitude: negocio.geo.lat, longitude: negocio.geo.lng },
+  openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], opens: negocio.horario.abre, closes: negocio.horario.cierra }],
+  hasMap: negocio.mapa,
+  sameAs: [negocio.instagram, negocio.tiktok],
+};
+const horarioJS = { abre: negocio.horario.abre, cierra: negocio.horario.cierra, especial: avisos.horarioEspecial };
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{tituloCompleto}</title>
+  <meta name="description" content={descripcion} />
+  {preview || noindex ? <meta name="robots" content="noindex,nofollow" /> : <link rel="canonical" href={url.href} />}
+  <meta name="theme-color" content="#F1BE49" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preload" href="/fuentes/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:site_name" content="Recao" />
+  <meta property="og:title" content={tituloCompleto} />
+  <meta property="og:description" content={descripcion} />
+  <meta property="og:image" content={new URL(imagen, Astro.site).href} />
+  <meta property="og:url" content={url.href} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json" set:html={JSON.stringify(ld)} />
+  {!preview && <script is:inline data-goatcounter="https://stats.elrecao.com/count" async src="https://stats.elrecao.com/count.js"></script>}
+</head>
+<body class={claseCuerpo}>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  {avisos.avisos.length > 0 && (
+    <div class="aviso-barra" role="status">{avisos.avisos.map((a) => <p>{a.texto}</p>)}</div>
+  )}
+  {!landing && <>
+  <div class="franja">
+    <div class="contenedor franja-in">
+      <span class="franja-estado" data-estado><i></i><span>Todos los días · 7:00 – 23:00</span></span>
+      <a href={negocio.whatsapp} target="_blank" rel="noopener">WhatsApp {negocio.telefono}</a>
+    </div>
+  </div>
+  <header class="cab">
+    <div class="contenedor cab-in">
+      <a class="cab-logo" href="/" aria-label="Recao, inicio"><img src="/marca/logo/recao-logo-tinta.svg" alt="Recao" width="132" height="33" /></a>
+      <nav class="cab-nav" aria-label="Principal">
+        {nav.map((n) => <a href={n.href} aria-current={ruta === n.href ? 'page' : undefined}>{n.txt}</a>)}
+      </nav>
+      <a class="cab-cuenta" href="/clientes" aria-label="Área de clientes" title="Área de clientes" aria-current={ruta === '/clientes' ? 'page' : undefined} data-cuenta><Icono n="usuario" /><span class="cab-cuenta-txt">Mi área</span></a>
+      <a class="btn btn-tinta cab-wa" href={`${negocio.whatsapp}?text=${encodeURIComponent('¡Hola! ')}`} target="_blank" rel="noopener"><Icono n="chat" />Escríbenos</a>
+      <button class="cab-menu" aria-expanded="false" aria-controls="menu-movil" aria-label="Abrir menú"><span></span><span></span><span></span></button>
+    </div>
+    <div class="menu-movil" id="menu-movil" hidden>
+      {nav.map((n) => <a href={n.href}>{n.txt}</a>)}
+      <a class="menu-cuenta" href="/clientes"><Icono n="usuario" />Área de clientes</a>
+      <a class="btn btn-tinta" href={negocio.whatsapp} target="_blank" rel="noopener"><Icono n="chat" />Escríbenos por WhatsApp</a>
+    </div>
+  </header>
+  </>}
+
+  <main id="contenido"><slot /></main>
+
+  {ruta !== '/unete' && !landing && <Alta />}
+
+  {pie && (
+  <footer class="pie">
+    <div class="contenedor pie-in">
+      <div class="pie-marca">
+        <img src="/marca/logo/recao-logo-albero.svg" alt="Recao" width="200" height="50" loading="lazy" />
+        <p class="cita pie-lema">{negocio.lema}</p>
+      </div>
+      <div class="pie-col">
+        <span class="mono">Visítanos</span>
+        <p>{negocio.direccion.calle}<br />{negocio.direccion.cp} {negocio.direccion.ciudad} ({negocio.direccion.provincia})</p>
+        <p><b>{negocio.horario.texto}</b><br />{negocio.horario.nota}</p>
+      </div>
+      <div class="pie-col">
+        <span class="mono">Habla con nosotros</span>
+        <p><a href={`tel:${negocio.telefonoIntl}`}>{negocio.telefono}</a></p>
+        <p><a href={negocio.whatsapp} target="_blank" rel="noopener">WhatsApp</a> · <a href={negocio.instagram} target="_blank" rel="noopener">Instagram</a> · <a href={negocio.tiktok} target="_blank" rel="noopener">TikTok</a></p>
+      </div>
+      <div class="pie-col">
+        <span class="mono">La tienda</span>
+        <p class="pie-links">{nav.map((n) => <a href={n.href}>{n.txt}</a>)}</p>
+      </div>
+    </div>
+    <div class="contenedor pie-legal">
+      <span>© {new Date().getFullYear()} Recao · Tienda. Barrio. Atemporal.</span>
+      <span><a href="/aviso-legal">Aviso legal</a><a href="/privacidad">Privacidad</a><a href="/cookies">Cookies</a><a href="/cookies" data-cookies-config>Configurar cookies</a></span>
+    </div>
+  </footer>
+  )}
+
+  {!landing && (
+  <nav class="fija" aria-label="Accesos rápidos">
+    <a href={negocio.comoLlegar} target="_blank" rel="noopener" data-goatcounter-click="fija-como-llegar"><Icono n="mapa" /><span>Cómo llegar</span></a>
+    <a href={`${negocio.whatsapp}?text=${encodeURIComponent('¡Hola! ')}`} target="_blank" rel="noopener" data-goatcounter-click="fija-whatsapp"><Icono n="chat" /><span>WhatsApp</span></a>
+    {ruta !== '/bocatas' && <a class="fija-pri" href="/#bocatas" data-goatcounter-click="fija-bocata"><Icono n="bocata" /><span>Pedir bocata</span></a>}
+  </nav>
+  )}
+
+  <script is:inline define:vars={{ horarioJS }}>
+    (() => {
+      // Estado «abierto ahora» con la hora de Madrid, incluido el horario especial
+      const ahora = new Date();
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora).map((x) => [x.type, x.value]));
+      const hoy = `${p.year}-${p.month}-${p.day}`;
+      const min = (+p.hour) * 60 + (+p.minute);
+      const aMin = (h) => { const [a, b] = h.split(':'); return (+a) * 60 + (+b); };
+      const esp = (horarioJS.especial || []).find((e) => e.fecha === hoy);
+      let abre = aMin(horarioJS.abre), cierra = aMin(horarioJS.cierra), cerradoHoy = false, motivo = '';
+      if (esp) { motivo = esp.motivo || ''; if (esp.cerrado) cerradoHoy = true; else { abre = aMin(esp.abre); cierra = aMin(esp.cierra); } }
+      const fmt = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+      const abierto = !cerradoHoy && min >= abre && min < cierra;
+      let txt;
+      if (abierto) txt = (cierra - min <= 60) ? `Abierto · cerramos a las ${fmt(cierra)}` : `Abierto ahora · hasta las ${fmt(cierra)}`;
+      else if (cerradoHoy) txt = `Hoy cerrado${motivo ? ' · ' + motivo : ''}`;
+      else txt = min < abre ? `Cerrado · abrimos a las ${fmt(abre)}` : `Cerrado · mañana desde las ${horarioJS.abre.replace(/^0/, '')}`;
+      document.querySelectorAll('[data-estado]').forEach((el) => {
+        el.dataset.abierto = abierto ? 'si' : 'no';
+        const s = el.querySelector('span'); if (s) s.textContent = txt;
+      });
+      // Área de clientes: si ya hay sesión en este navegador, se marca el icono
+      try { if (localStorage.getItem('recao_puntos_sesion')) document.querySelectorAll('[data-cuenta]').forEach((el) => { el.dataset.dentro = 'si'; el.setAttribute('aria-label', 'Mi área de clientes (has entrado)'); }); } catch {}
+      // menú móvil
+      const b = document.querySelector('.cab-menu'), m = document.getElementById('menu-movil');
+      b && b.addEventListener('click', () => { const ab = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', String(!ab)); m.hidden = ab; document.body.classList.toggle('menu-abierto', !ab); });
+      // aparición suave al hacer scroll
+      const io = 'IntersectionObserver' in window && new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visto'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+      document.querySelectorAll('.aparece').forEach((el) => io ? io.observe(el) : el.classList.add('visto'));
+    })();
+  </script>
+  <AvisoCookies preview={preview} />
+</body>
+</html>
+
+<style is:global>
+  .franja{background:var(--albero);font-family:var(--mono);font-weight:500;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}
+  .franja-in{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:9px;padding-bottom:9px}
+  .franja a{text-decoration:none}.franja a:hover{text-decoration:underline}
+  .franja-estado{display:inline-flex;align-items:center;gap:8px}
+  .franja-estado i{width:8px;height:8px;border-radius:50%;background:var(--noche)}
+  .franja-estado[data-abierto="si"] i{background:#1E5A2C}
+  .franja-estado[data-abierto="no"] i{background:var(--almagra)}
+  @media (max-width:520px){.franja a{display:none}}
+  .saltar{position:absolute;left:12px;top:-60px;background:var(--tinta);color:var(--cal);padding:10px 16px;border-radius:10px;z-index:100}
+  .saltar:focus{top:12px}
+  .aviso-barra{background:var(--almagra);color:var(--cal);text-align:center;font-weight:600;padding:10px var(--gut);font-size:16px}
+  .cab{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--papel) 92%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--linea)}
+  .cab-in{display:flex;align-items:center;gap:28px;height:68px}
+  .cab-logo img{height:30px;width:auto}
+  .cab-nav{display:flex;gap:4px;margin-right:auto}
+  .cab-nav a{white-space:nowrap;text-decoration:none;font-weight:600;font-size:16px;padding:8px 14px;border-radius:999px;transition:background .15s}
+  .cab-nav a:hover{background:var(--crema)}
+  .cab-nav a[aria-current="page"]{background:var(--crema)}
+  .cab-wa{min-height:44px;padding:0 18px;font-size:15px}
+  .cab-cuenta{position:relative;flex:none;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 12px;margin-right:-16px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap;box-shadow:inset 0 0 0 1.5px var(--linea);transition:background .15s,box-shadow .15s}
+  .cab-cuenta:hover,.cab-cuenta[aria-current="page"]{background:var(--crema);box-shadow:inset 0 0 0 1.5px transparent}
+  .cab-cuenta .ico{width:22px;height:22px}
+  .cab-cuenta[data-dentro="si"]::after{content:"";position:absolute;top:8px;left:28px;width:9px;height:9px;border-radius:50%;background:#2E9B4A;box-shadow:0 0 0 2px var(--papel)}
+  @media (max-width:1100px){.cab-cuenta{width:44px;padding:0;justify-content:center}.cab-cuenta-txt{display:none}.cab-cuenta[data-dentro="si"]::after{left:24px}}
+  .menu-cuenta{display:flex!important;align-items:center;gap:12px}
+  .menu-cuenta .ico{width:28px;height:28px}
+  .cab-menu{display:none;background:none;border:0;width:44px;height:44px;position:relative}
+  .cab-menu span{position:absolute;left:11px;right:11px;height:2.5px;background:var(--tinta);border-radius:2px;transition:transform .2s,opacity .2s}
+  .cab-menu span:nth-child(1){top:15px}.cab-menu span:nth-child(2){top:21px}.cab-menu span:nth-child(3){top:27px}
+  .cab-menu[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+  .cab-menu[aria-expanded="true"] span:nth-child(2){opacity:0}
+  .cab-menu[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+  .menu-movil{display:flex;flex-direction:column;gap:4px;padding:12px var(--gut) 24px;border-top:1px solid var(--linea)}
+  .menu-movil[hidden]{display:none}
+  .menu-movil a:not(.btn){font-family:var(--display);font-weight:800;letter-spacing:-.03em;font-size:30px;text-decoration:none;padding:8px 0}
+  .menu-movil .btn{margin-top:14px}
+  @media (max-width:1240px){.cab-estado{display:none}}
+  .cab-estado{white-space:nowrap}
+  @media (max-width:860px){.cab-nav,.cab-wa{display:none}.cab-cuenta{margin:0 0 0 auto;width:44px;padding:0;justify-content:center;box-shadow:none}.cab-cuenta-txt{display:none}.cab-cuenta[data-dentro="si"]::after{left:24px}.cab-menu{display:block;margin-left:0}.cab-in{height:64px}.cab-logo img{height:30px}}
+  @media (min-width:861px){.menu-movil{display:none!important}}
+  .fija{display:none}
+  @media (max-width:860px){
+    .fija{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;gap:6px;padding:6px;background:var(--tinta);border-radius:18px;box-shadow:0 14px 30px -10px rgba(30,39,46,.6);transition:transform .25s ease,opacity .25s}
+    .fija a{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border-radius:13px;color:var(--cal);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap;padding:0 6px}
+    .fija a .ico{width:20px;height:20px}
+    .fija .fija-pri{background:var(--albero);color:var(--tinta)}
+    .fija .fija-pri{flex:1.15}
+    body{padding-bottom:84px}
+    @media (max-width:389px){.fija a .ico{display:none}}
+    body.con-pedido .fija,body.menu-abierto .fija{transform:translateY(140%);opacity:0;pointer-events:none}
+  }
+
+  .pie{background:var(--tinta);color:var(--cal);margin-top:0}
+  .pie-toldo{opacity:1}
+  .pie-in{display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr;gap:40px;padding-top:64px;padding-bottom:48px}
+  .pie-marca img{width:200px;height:auto}
+  .pie-lema{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:18px;line-height:1.15;color:var(--crema)}
+  .pie-col{display:flex;flex-direction:column;gap:10px;font-size:16px;color:rgba(251,248,241,.82)}
+  .pie-col .mono{color:var(--albero)}
+  .pie-col b{color:var(--cal)}
+  .pie-col a{text-decoration:none}.pie-col a:hover{text-decoration:underline}
+  .pie-links a{display:block;margin-bottom:6px}
+  .pie-legal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid rgba(251,248,241,.14);padding-top:22px;padding-bottom:28px;font-size:14px;color:rgba(251,248,241,.6)}
+  .pie-legal a{margin-left:18px;text-decoration:none}.pie-legal a:hover{color:var(--cal)}
+  @media (max-width:860px){.pie-in{grid-template-columns:1fr 1fr}.pie-marca{grid-column:1/-1}}
+  @media (max-width:520px){.pie-in{grid-template-columns:1fr}.pie-legal a{margin:0 18px 0 0}}
+</style>
