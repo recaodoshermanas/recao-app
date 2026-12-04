@@ -17,6 +17,7 @@ const GLASEADOS = {
   'Choco blanco': ['#F5ECDB', '#E3CFA8', 'brillo'], 'Oreo': ['#2B2B2B', '#F2F2F2', 'migas'],
 };
 const faq = [
+  ['¿Cómo funcionan los premios?', 'Los mete Obrador La Canela dentro de algunos de sus roscones de Reyes. Si te toca, lo descubres al partirlo. Pregúntanos en tienda cualquier duda sobre cómo recogerlo.'],
   ['¿Cuándo y dónde lo recojo?', 'En Recao (Entrenúcleos), el día que elijas y a partir de las 14:00, en tu franja. Vas directo al punto de encargos, sin pasar por la caja.'],
   ['¿Lo puede recoger otra persona?', 'Sí. Que traiga tu código de recogida y las 4 últimas cifras de tu teléfono. Desde la página de confirmación puedes mandárselo por WhatsApp.'],
   ['¿Y si no puedo ir ese día?', 'Te lo guardamos hasta el cierre del día siguiente. Si quieres cambiar de día antes del cierre de encargos, escríbenos por WhatsApp y lo miramos.'],
@@ -31,15 +32,16 @@ const faq = [
     <div class="contenedor rr-hero-in">
       <div class="rr-hero-txt">
         <span class="mono rr-kicker">Reyes 2027 · por encargo</span>
-        <h1>El roscón<br />del Recao,<br /><span class="rr-ac">sin colas.</span></h1>
-        <p class="lead">El tradicional de siempre y bañados en los sabores que nos conocéis: Lotus, Pistacho, Kinder… Lo encargas aquí, lo pagas y el día de recogida entras, das tu código y te lo llevas.</p>
+        <h1>Roscones<br />llenos de<br /><span class="rr-ac">premios.</span></h1>
+        <p class="lead" id="rr-lead">Una tele, una bici, 100 € en efectivo, un año de pan gratis… escondidos en los roscones de Obrador La Canela. El tradicional o bañado en Lotus, Pistacho, Kinder y más: lo encargas aquí, lo pagas y lo recoges sin colas.</p>
         <div class="rr-hero-ctas">
           <a class="btn btn-tinta rr-cta" href="#encargar" data-rr-evento="hero"><Icono n="tarta" />Encargar mi roscón</a>
+          <a class="rr-ver-premios" href="#rr-premios-sec" id="rr-ver-premios" hidden>Ver los premios</a>
           <p class="rr-cierre" id="rr-cierre" hidden></p>
         </div>
         <ul class="rr-pills" aria-label="Lo que incluye">
           <li><Icono n="reloj" />Recogida desde las 14:00, sin cola</li>
-          <li id="rr-pill-premio" hidden><Icono n="regalo" />¡Hay premio dentro!</li>
+          <li id="rr-pill-premio" hidden><Icono n="regalo" /><span id="rr-pill-premio-t">Premios dentro</span></li>
           <li><Icono n="estrella" />Suma Puntos del Recao</li>
           <li><Icono n="tarjeta" />Tarjeta, Apple Pay o Bizum</li>
         </ul>
@@ -54,10 +56,23 @@ const faq = [
           <g><rect x="120" y="92" width="26" height="14" rx="5" fill="#C8462A" transform="rotate(-18 133 99)" /><rect x="262" y="96" width="26" height="14" rx="5" fill="#317039" transform="rotate(16 275 103)" /><rect x="182" y="210" width="28" height="14" rx="5" fill="#F1BE49" transform="rotate(-6 196 217)" /><rect x="60" y="164" width="24" height="12" rx="5" fill="#C8462A" transform="rotate(30 72 170)" /><rect x="318" y="160" width="24" height="12" rx="5" fill="#F1BE49" transform="rotate(-28 330 166)" /></g>
         </svg>
         <img class="rr-pegatina" src="/marca/pegatinas/recao-pegatina-recien-hecho.svg" alt="" width="150" height="150" />
+        <ul class="rr-chips-premio" id="rr-chips-premio"></ul>
         <img class="rr-sello" src="/marca/sellos/recao-sello-recogida.svg" alt="" width="120" height="120" />
       </div>
     </div>
     <div class="toldo-feston" aria-hidden="true"></div>
+  </section>
+
+  <section class="seccion rr-premios-sec" id="rr-premios-sec" aria-labelledby="rr-t-pr" hidden>
+    <div class="contenedor rr-pr-in">
+      <div class="rr-pr-txt">
+        <span class="mono">Hay premio dentro</span>
+        <h2 id="rr-t-pr"><span id="rr-n-premios"></span> premios.<br />¿Y si te toca?</h2>
+        <p class="lead" id="rr-premios-texto">Algunos de nuestros roscones llevan premio escondido. Encárgalo y descúbrelo al partirlo.</p>
+      </div>
+      <div><ul class="rr-pr-lista" id="rr-premios"></ul>
+        <a class="btn btn-albero rr-pr-cta" href="#encargar" data-rr-evento="premios"><Icono n="tarta" />Encargar el mío</a></div>
+    </div>
   </section>
 
   <section class="rr" id="encargar" aria-labelledby="rr-t">
@@ -115,17 +130,6 @@ const faq = [
     </div>
   </section>
 
-  <section class="seccion rr-premios-sec" id="rr-premios-sec" aria-labelledby="rr-t-pr" hidden>
-    <div class="contenedor rr-pr-in">
-      <div class="rr-pr-txt">
-        <span class="mono">Hay premio dentro</span>
-        <h2 id="rr-t-pr">¿Te tocará a ti?</h2>
-        <p class="lead" id="rr-premios-texto">Algunos de nuestros roscones llevan premio escondido. Encárgalo y descúbrelo al partirlo.</p>
-      </div>
-      <ul class="rr-pr-lista" id="rr-premios"></ul>
-    </div>
-  </section>
-
   <section class="seccion rr-como" aria-labelledby="rr-t-como">
     <div class="contenedor">
       <div class="seccion-cab"><span class="mono">Así de fácil</span><h2 id="rr-t-como">Del móvil a tu mesa</h2></div>
@@ -149,7 +153,7 @@ const faq = [
 
   <section class="rr-final albero">
     <div class="contenedor rr-final-in">
-      <h2>¿Ya sabes cuál vas a pedir?</h2>
+      <h2>¿Y si el premio está en el tuyo?</h2>
       <a class="btn btn-tinta" href="#encargar" data-rr-evento="final"><Icono n="tarta" />Encargar mi roscón</a>
     </div>
   </section>
@@ -303,14 +307,24 @@ const faq = [
 
   function pintarPremios() {
     const ps = cat.premios || [];
-    $('#rr-premios-sec').hidden = !ps.length; $('#rr-pill-premio').hidden = !ps.length;
+    const n = ps.reduce((t, p) => t + (p.cantidad || 1), 0);
+    $('#rr-premios-sec').hidden = !ps.length; $('#rr-pill-premio').hidden = !ps.length; $('#rr-ver-premios').hidden = !ps.length;
+    if (!ps.length) return;
+    $('#rr-n-premios').textContent = n;
+    $('#rr-pill-premio-t').textContent = `${n} premios dentro`;
+    $('#rr-ver-premios').textContent = `Ver los ${n} premios`;
     if (cat.premios_texto) $('#rr-premios-texto').textContent = cat.premios_texto;
+    const ico = '<svg class="ico" aria-hidden="true"><use href="/marca/iconos.svg#i-regalo"/></svg>';
     const ul = $('#rr-premios'); ul.replaceChildren();
-    for (const p of ps) ul.append(el('li', { class: 'rr-pr' + (p.destacado ? ' rr-pr-top' : '') },
-      el('span', { class: 'rr-pr-ico', 'aria-hidden': 'true' }, el('svg', {}, )),
-      el('span', { class: 'rr-pr-t' }, el('b', {}, p.nombre), p.descripcion ? el('small', {}, p.descripcion) : null),
-      p.cantidad ? el('span', { class: 'rr-pr-n' }, '×' + p.cantidad) : null));
-    ul.querySelectorAll('.rr-pr-ico svg').forEach((s) => { s.outerHTML = '<svg class="ico"><use href="/marca/iconos.svg#i-regalo"/></svg>'; });
+    for (const p of ps) {
+      const li = el('li', { class: 'rr-pr' + (p.destacado ? ' rr-pr-top' : '') },
+        el('span', { class: 'rr-pr-n' }, (p.cantidad || 1) + '×'),
+        el('span', { class: 'rr-pr-t' }, el('b', {}, p.nombre), p.descripcion ? el('small', {}, p.descripcion) : null));
+      if (p.destacado) li.prepend(Object.assign(el('span', { class: 'rr-pr-ico' }), { innerHTML: ico }));
+      ul.append(li);
+    }
+    const chips = $('#rr-chips-premio'); chips.replaceChildren();
+    ps.filter((p) => p.destacado).slice(0, 4).forEach((p, i) => chips.append(el('li', { class: 'rr-chip-p rr-chip-' + i }, p.nombre)));
   }
 
   async function pagar(e) {
@@ -497,16 +511,26 @@ const faq = [
   .rr-premios-sec .mono{color:var(--albero)}
   .rr-pr-in{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,5vw,64px);align-items:center}
   .rr-pr-txt h2{margin:12px 0 14px;font-size:clamp(40px,5.6vw,72px)}
-  .rr-pr-lista{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-  .rr-pr{display:flex;align-items:center;gap:14px;background:rgba(255,253,248,.08);border:1px solid rgba(251,248,241,.18);border-radius:var(--r);padding:16px}
-  .rr-pr-top{background:var(--albero);color:var(--tinta);border-color:var(--albero);grid-column:1/-1}
+  .rr-pr-lista{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+  .rr-pr-cta{margin-top:18px}
+  .rr-pr{display:flex;align-items:center;gap:12px;background:rgba(255,253,248,.08);border:1px solid rgba(251,248,241,.18);border-radius:var(--r);padding:12px 14px}
+  .rr-pr-top{background:var(--albero);color:var(--tinta);border-color:var(--albero);grid-column:span 2;padding:18px}
   .rr-pr-top .rr-pr-t b{font-size:24px}
   .rr-pr-ico{width:48px;height:48px;border-radius:50%;background:var(--albero);color:var(--tinta);display:flex;align-items:center;justify-content:center;flex:none}
   .rr-pr-top .rr-pr-ico{background:var(--tinta);color:var(--albero)}
   .rr-pr-t{display:flex;flex-direction:column;flex:1;min-width:0}
   .rr-pr-t b{font-size:18px;line-height:1.2}
   .rr-pr-t small{font-size:14px;opacity:.8}
-  .rr-pr-n{font-family:var(--display);font-weight:800;font-size:28px}
+  .rr-pr-n{font-family:var(--display);font-weight:800;font-size:22px;min-width:38px;color:var(--albero)}
+  .rr-pr-top .rr-pr-n{color:var(--tinta);font-size:30px;order:3;margin-left:auto}
+  .rr-pr-top .rr-pr-t b{font-size:22px}
+  .rr-ver-premios{font-weight:700;text-decoration:underline;text-underline-offset:4px}
+  .rr-chips-premio{list-style:none;position:absolute;inset:0;pointer-events:none}
+  .rr-chip-p{position:absolute;background:var(--tinta);color:var(--albero);font-weight:800;font-size:clamp(13px,1.4vw,16px);padding:8px 14px;border-radius:999px;box-shadow:0 8px 18px -8px rgba(30,39,46,.6);white-space:nowrap;animation:rrFlota 5s ease-in-out infinite}
+  .rr-chip-0{top:12%;left:2%;transform:rotate(-8deg)}
+  .rr-chip-1{top:44%;right:-2%;transform:rotate(6deg);animation-delay:-1.5s}
+  .rr-chip-2{bottom:14%;right:10%;transform:rotate(-4deg);background:var(--patio);color:var(--cal);animation-delay:-3s}
+  .rr-chip-3{top:52%;left:-2%;transform:rotate(5deg);background:var(--almagra);color:var(--cal);animation-delay:-2s}
   .rr-pasos3 .pi{width:46px;height:46px;border-radius:50%;background:var(--albero);display:flex;align-items:center;justify-content:center}
   .rr-pasos3{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:p}
   .rr-pasos3 li{background:var(--papel);border-radius:var(--r-l);padding:26px;box-shadow:0 0 0 1px var(--linea);display:flex;flex-direction:column;gap:10px}
@@ -530,6 +554,8 @@ const faq = [
     .rr-form{grid-template-columns:1fr}
     .rr-ticket{position:static;order:2}
     .rr-pr-in{grid-template-columns:1fr}
+    .rr-pr-top{grid-column:1/-1}
+    .rr-chip-p{font-size:12.5px;padding:6px 11px}
     .rr-pasos3{grid-template-columns:1fr}
     .rr-barra-movil{display:flex;position:fixed;left:10px;right:10px;bottom:10px;z-index:40;align-items:center;justify-content:space-between;gap:12px;background:var(--tinta);color:var(--cal);border-radius:20px;padding:10px 10px 10px 18px;box-shadow:0 14px 34px -10px rgba(30,39,46,.6);transform:translateY(140%);transition:transform .25s}
     .rr-barra-movil.rr-visible{transform:none}
