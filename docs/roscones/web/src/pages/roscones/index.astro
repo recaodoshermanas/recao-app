@@ -22,7 +22,7 @@ const faq = [
   ['¿Lo puede recoger otra persona?', 'Sí. Que traiga tu código de recogida y las 4 últimas cifras de tu teléfono. Desde la página de confirmación puedes mandárselo por WhatsApp.'],
   ['¿Y si no puedo ir ese día?', 'Te lo guardamos hasta el cierre del día siguiente. Si quieres cambiar de día antes del cierre de encargos, escríbenos por WhatsApp y lo miramos.'],
   ['¿Puedo cancelarlo?', 'Es un producto fresco que se hace por encargo para ti, así que no hay devolución. Si hay algún problema con tu roscón, lo arreglamos en tienda.'],
-  ['¿Cómo pago?', 'Aquí mismo, con tarjeta, Apple Pay, Google Pay o Bizum. El pago es seguro y lo gestiona Stripe. Si prefieres pagar en efectivo, encárgalo en la tienda.'],
+  ['¿Cómo pago?', 'Aquí mismo, con tarjeta, Apple Pay o Google Pay. El pago es seguro y lo gestiona Stripe. Si prefieres pagar en efectivo, encárgalo en la tienda.'],
   ['¿Hasta cuándo puedo encargar?', 'Hasta 3 días antes de la recogida, a las 12:00 (por ejemplo, para el 5 de enero, hasta el 2 de enero a mediodía), o hasta que se llene el día. El obrador hornea por encargo y necesita ese margen: cuanto antes encargues, más fácil.'],
 ];
 ---
@@ -42,7 +42,7 @@ const faq = [
         <p class="rr-cierre" id="rr-cierre" hidden></p>
         <ul class="rr-pills" aria-label="Lo que incluye">
           <li><Icono n="reloj" />Recogida desde las 14:00, sin cola</li>
-          <li><Icono n="tarjeta" />Tarjeta, Apple Pay o Bizum</li>
+          <li><Icono n="tarjeta" />Tarjeta, Apple Pay o Google Pay</li>
           <li><Icono n="tarta" />Desde 25 €</li>
         </ul>
       </div>
@@ -127,7 +127,7 @@ const faq = [
           <div class="rr-tk-total"><span>Total</span><b id="rr-total">0,00 €</b></div>
           <p class="rr-err" id="rr-err" role="alert"></p>
           <button class="btn rr-pagar" type="submit" id="rr-pagar"><Icono n="tarjeta" /><span>Elige tus roscones</span></button>
-          <p class="rr-seguro"><Icono n="check" />Pago seguro con Stripe · Tarjeta, Apple Pay, Google Pay o Bizum</p>
+          <p class="rr-seguro"><Icono n="check" />Pago seguro con Stripe · Tarjeta, Apple Pay o Google Pay</p>
         </aside>
       </form>
     </div>
