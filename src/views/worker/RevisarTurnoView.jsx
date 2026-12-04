@@ -5,6 +5,8 @@ import { sb } from "../../lib/supabase.js";
 const DOW = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 function fmtDia(f) { if (!f) return ""; const p = f.split("-"); const d = new Date(f + "T00:00:00"); return `${DOW[d.getDay()]} ${p[2]}/${p[1]}`; }
 
+const esRef = (f) => typeof f === "string" && f.startsWith("st:"); // #263: foto ya subida al almacén
+
 function comprimir(file, maxSide = 1200, quality = 0.55) {
   return new Promise((resolve, reject) => {
     const img = new Image(); const url = URL.createObjectURL(file);
@@ -40,6 +42,9 @@ export function RevisarTurnoView({ user, salidaRef }) {
   const [busy, setBusy] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [msg, setMsg] = useState("");
+  const [verUrl, setVerUrl] = useState({}); // #263: foto subida («st:…») → imagen para la miniatura
+  const [subiendo, setSubiendo] = useState(0); // #263: fotos que se están subiendo
+  const [errEnvio, setErrEnvio] = useState(""); // #263: el envío falló (se queda a la vista hasta reintentar)
   const flash = (m) => { setMsg(m); setTimeout(() => setMsg(""), 3200); };
 
   const load = useCallback(async () => {
@@ -59,7 +64,14 @@ export function RevisarTurnoView({ user, salidaRef }) {
       if (r.cierre && !r.ya_verificado) {
         try {
           const b = await sb.rpc("verif_borrador_leer", { p_cierre_id: r.cierre.id });
-          if (b && typeof b === "object") { setMarcadas(b.marcadas || {}); setBien(b.bien || {}); setPartes(b.partes || {}); }
+          if (b && typeof b === "object") {
+            setMarcadas(b.marcadas || {}); setBien(b.bien || {}); setPartes(b.partes || {});
+            // #263: las fotos ya subidas se piden al servidor para verlas
+            const refs = [];
+            Object.values(b.marcadas || {}).forEach(v => (v?.fotos || []).forEach(f => { if (esRef(f)) refs.push(f); }));
+            Object.values(b.partes || {}).forEach(l => (l || []).forEach(x => (x?.fotos || []).forEach(f => { if (esRef(f)) refs.push(f); })));
+            if (refs.length) sb.fn("incidencias", { action: "ver_fotos", cierre_id: r.cierre.id, refs }).then(x => setVerUrl(m => ({ ...m, ...(x.urls || {}) }))).catch(() => {});
+          }
         } catch (e) { /* noop */ }
       }
       listo.current = true;
@@ -71,6 +83,16 @@ export function RevisarTurnoView({ user, salidaRef }) {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  // #263: cada foto se sube al hacerla; en el borrador y en el envío solo va su referencia
+  const subir = async (d) => {
+    const r = await sb.fn("incidencias", { action: "subir_foto", cierre_id: cierre.id, foto: d });
+    if (!r.ref) throw new Error("No se ha podido guardar la foto");
+    setVerUrl(m => ({ ...m, [r.ref]: d }));
+    return r.ref;
+  };
+  const verFoto = (f) => (esRef(f) ? (verUrl[f] || "") : f);
+  const fotoError = (er) => flash(er && er.message && !/fetch|network|load failed/i.test(er.message) ? er.message : "No se ha podido guardar la foto. Revisa la conexión y vuelve a hacerla.");
+
   const toggle = (id) => { setBien(b => { const c = { ...b }; delete c[id]; return c; }); setMarcadas(m => { const c = { ...m }; if (c[id]) delete c[id]; else c[id] = { comentario: "", fotos: [] }; return c; }); };
   const marcarBien = (id, v) => { setMarcadas(m => { const c = { ...m }; delete c[id]; return c; }); setBien(b => { const c = { ...b }; if (v) c[id] = true; else delete c[id]; return c; }); };
   const setCom = (id, v) => setMarcadas(m => ({ ...m, [id]: { ...m[id], comentario: v } }));
@@ -78,7 +100,12 @@ export function RevisarTurnoView({ user, salidaRef }) {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     for (const f of files) {
-      try { const d = await comprimir(f); setMarcadas(m => ({ ...m, [id]: { ...m[id], fotos: [...(m[id]?.fotos || []), d] } })); } catch { flash("No se pudo procesar una foto"); }
+      setSubiendo(n => n + 1);
+      try {
+        let d; try { d = await comprimir(f); } catch { flash("No se pudo procesar una foto"); continue; }
+        const ref = await subir(d);
+        setMarcadas(m => (m[id] ? { ...m, [id]: { ...m[id], fotos: [...(m[id].fotos || []), ref] } } : m));
+      } catch (er) { fotoError(er); } finally { setSubiendo(n => n - 1); }
     }
   };
   const quitarFoto = (id, i) => setMarcadas(m => ({ ...m, [id]: { ...m[id], fotos: (m[id].fotos || []).filter((_, j) => j !== i) } }));
@@ -90,7 +117,12 @@ export function RevisarTurnoView({ user, salidaRef }) {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     for (const f of files) {
-      try { const d = await comprimir(f); setPartes(ps => { const l = [...(ps[id] || [])]; l[i] = { ...l[i], fotos: [...(l[i]?.fotos || []), d] }; return { ...ps, [id]: l }; }); } catch { flash("No se pudo procesar una foto"); }
+      setSubiendo(n => n + 1);
+      try {
+        let d; try { d = await comprimir(f); } catch { flash("No se pudo procesar una foto"); continue; }
+        const ref = await subir(d);
+        setPartes(ps => { const l = [...(ps[id] || [])]; if (!l[i] || l[i].ok !== false) return ps; l[i] = { ...l[i], fotos: [...(l[i].fotos || []), ref] }; return { ...ps, [id]: l }; });
+      } catch (er) { fotoError(er); } finally { setSubiendo(n => n - 1); }
     }
   };
   const quitarFotoParte = (id, i, j) => setPartes(ps => { const l = [...(ps[id] || [])]; l[i] = { ...l[i], fotos: (l[i].fotos || []).filter((_, k) => k !== j) }; return { ...ps, [id]: l }; });
@@ -127,21 +159,35 @@ export function RevisarTurnoView({ user, salidaRef }) {
   }, [pendiente]);
 
   const pedirEnviar = () => {
+    if (subiendo > 0) { flash("Espera a que terminen de subirse las fotos"); return; }
     if (faltan > 0) { flash(`Te ${faltan === 1 ? "queda" : "quedan"} ${faltaTxt} por marcar`); return; }
     if (Object.values(marcadas).some(v => !v.fotos || v.fotos.length === 0)) { flash("Cada tarea marcada como no conforme necesita al menos una foto"); return; }
     if (conPartes.some(it => (partes[it.id] || []).some(x => x && x.ok === false && !(x.fotos || []).length))) { flash("Cada parte marcada «No está bien» necesita su foto"); return; }
     setConfirmar(true);
   };
   const enviar = async () => {
-    setBusy(true);
+    if (subiendo > 0) { flash("Espera a que terminen de subirse las fotos"); return; }
+    setBusy(true); setErrEnvio("");
     try {
       const noconformes = Object.entries(marcadas).map(([id, v]) => ({ cierre_item_id: Number(id), comentario: (v.comentario || "").trim() || null, fotos: v.fotos }));
       const partesEnv = {}; conPartes.forEach(it => { partesEnv[it.id] = it.partes.map((_, i) => { const x = (partes[it.id] || [])[i]; return x ? (x.ok ? { ok: true } : { ok: false, comentario: (x.comentario || "").trim() || null, fotos: x.fotos || [] }) : null; }); });
-      await sb.fn("incidencias", { action: "verificar", cierre_id: cierre.id, noconformes, bien: sinPartes.filter(it => bien[it.id]).map(it => it.id), partes: partesEnv });
+      // #263: si el servidor no contesta en 90 s, se avisa en vez de quedarse colgada
+      let reloj;
+      const limite = new Promise((_, rej) => { reloj = setTimeout(() => rej(new Error("TIEMPO")), 90000); });
+      try { await Promise.race([sb.fn("incidencias", { action: "verificar", cierre_id: cierre.id, noconformes, bien: sinPartes.filter(it => bien[it.id]).map(it => it.id), partes: partesEnv }), limite]); }
+      finally { clearTimeout(reloj); }
       setConfirmar(false);
       flash("Verificación enviada. Dirección lo revisará.");
       await load();
-    } catch (e) { setConfirmar(false); flash(e.message || "No se pudo enviar"); }
+    } catch (e) {
+      setConfirmar(false);
+      if (e?.data?.ya_verificado) { flash("Este turno ya estaba verificado."); await load(); }
+      else {
+        const m = e?.message || "";
+        const txt = !m || m === "TIEMPO" || /fetch|network|load failed/i.test(m) ? "No se ha podido enviar, vuelve a intentarlo. Lo marcado y las fotos siguen guardados." : m;
+        setErrEnvio(txt); flash(txt);
+      }
+    }
     setBusy(false);
   };
 
@@ -171,7 +217,7 @@ export function RevisarTurnoView({ user, salidaRef }) {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
       {(mk.fotos || []).map((f, i) => (
         <div key={i} style={{ position: "relative" }}>
-          <img src={f} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8, display: "block" }} />
+          <img src={verFoto(f)} alt="" style={{ background: "#EEE8DD", width: 72, height: 72, objectFit: "cover", borderRadius: 8, display: "block" }} />
           <button onClick={() => quitarFoto(id, i)} style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 999, background: C.red, color: "#fff", border: "2px solid #fff", fontSize: 11, fontWeight: 700, cursor: "pointer", lineHeight: 1, padding: 0 }}>×</button>
         </div>
       ))}
@@ -205,7 +251,7 @@ export function RevisarTurnoView({ user, salidaRef }) {
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
                     {(x.fotos || []).map((f, j) => (
                       <div key={j} style={{ position: "relative" }}>
-                        <img src={f} alt="" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, display: "block" }} />
+                        <img src={verFoto(f)} alt="" style={{ background: "#EEE8DD", width: 64, height: 64, objectFit: "cover", borderRadius: 8, display: "block" }} />
                         <button onClick={() => quitarFotoParte(it.id, i, j)} style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 999, background: C.red, color: "#fff", border: "2px solid #fff", fontSize: 11, fontWeight: 700, cursor: "pointer", lineHeight: 1, padding: 0 }}>×</button>
                       </div>
                     ))}
@@ -316,6 +362,8 @@ export function RevisarTurnoView({ user, salidaRef }) {
               {excluidas.length > 0 && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mutL, marginTop: 12, lineHeight: 1.4 }}>No se verifican aquí: {excluidas.map(x => x.texto).join(", ")} (las comprueba dirección o la app).</div>}
               {seccionNoCompletadas}
 
+              {subiendo > 0 && <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 14, textAlign: "center" }}>Subiendo {subiendo === 1 ? "1 foto" : `${subiendo} fotos`}…</div>}
+              {errEnvio && <div style={{ fontFamily: F, fontSize: 13, color: "#fff", background: C.red, borderRadius: 12, padding: "10px 12px", marginTop: 14, lineHeight: 1.4 }}>{errEnvio}</div>}
               <button onClick={pedirEnviar} disabled={completadas.length + noProcede.length === 0 || faltan > 0 || info.prueba || info.ventana?.vencida} style={{ width: "100%", boxSizing: "border-box", marginTop: 18, background: C.char, color: C.gold, border: "none", borderRadius: 13, padding: 15, fontFamily: SF, fontSize: 16, cursor: faltan > 0 ? "default" : "pointer", opacity: (completadas.length + noProcede.length === 0 || faltan > 0 || info.prueba || info.ventana?.vencida) ? 0.5 : 1 }}>
                 {faltan > 0 ? `Te ${faltan === 1 ? "queda" : "quedan"} ${faltaTxt} por marcar` : nMarcadas > 0 ? `Enviar verificación · ${nMarcadas} no conforme${nMarcadas > 1 ? "s" : ""}` : "Enviar verificación · todo bien"}
               </button>
