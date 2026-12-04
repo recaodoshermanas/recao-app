@@ -1,0 +1,55 @@
+---
+// Panettones de Navidad (Obrador La Canela). Precio de EPOS: 10 € cada uno. Se ocultan solos después de Reyes.
+const hasta = '2027-01-07';
+const visible = Date.now() < Date.parse(hasta + 'T00:00:00+01:00');
+const precio = '10 €';
+const lista = [
+  { t: 'Pistacho', foto: '/img/panettones/pistacho.webp', nota: 'Bañado en crema de pistacho' },
+  { t: 'Kinder', foto: '/img/panettones/kinder.webp', nota: 'Con chocolate Kinder por encima' },
+  { t: 'Ferrero Rocher', foto: '/img/panettones/ferrero.webp', nota: 'Chocolate y avellana' },
+  { t: 'Lotus', foto: '/img/panettones/lotus.webp', nota: 'Con crema y galleta Lotus' },
+];
+---
+{visible && (
+<section class="pan" id="panettones" data-hasta={hasta}>
+  <div class="contenedor">
+    <div class="sec-cab">
+      <div>
+        <p class="eye">Solo en Navidad · Obrador La Canela</p>
+        <h2 class="tit">Panettones artesanos, <span class="pan-sub">a {precio}.</span></h2>
+      </div>
+      <p class="sec-txt">Cuatro sabores, bañados y con toppings de verdad. Los tienes en la tienda hasta que se acaben: pásate y llévate el tuyo.</p>
+    </div>
+    <div class="pan-grid">
+      {lista.map((p, i) => (
+        <article class="pan-it">
+          <div class="pan-foto">
+            <img src={p.foto} alt={`Panettone de ${p.t}`} loading="lazy" width="800" height="800" />
+            <span class="pan-precio" style={`transform:rotate(${[4, -3, 3, -5][i]}deg)`}>{precio}</span>
+          </div>
+          <h3>{p.t}</h3>
+          <p>{p.nota}</p>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+)}
+<script is:inline>(()=>{const s=document.getElementById('panettones');if(s&&Date.now()>=Date.parse(s.dataset.hasta+'T00:00:00+01:00'))s.remove();})();</script>
+
+<style>
+  .pan{background:var(--tinta);color:var(--cal);padding:clamp(64px,9vw,96px) 0;position:relative;overflow:hidden}
+  .pan::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 85% 0%,rgba(241,190,73,.22),transparent 70%);pointer-events:none}
+  .pan .contenedor{position:relative}
+  .pan .eye{color:var(--albero)}
+  .pan .sec-txt{color:rgba(251,248,241,.8)}
+  .pan-sub{color:var(--albero)}
+  .pan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 18px}
+  .pan-foto{position:relative;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#2a343c}
+  .pan-foto img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
+  .pan-it:hover .pan-foto img{transform:scale(1.04)}
+  .pan-precio{position:absolute;top:12px;right:12px;background:var(--albero);color:var(--tinta);border-radius:999px;padding:6px 12px;font-weight:800;font-size:15px}
+  .pan-it h3{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:14px 0 2px}
+  .pan-it p{font-size:15px;color:rgba(251,248,241,.7)}
+  @media (max-width:860px){.pan-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}}
+</style>

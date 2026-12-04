@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Montador from '../components/Montador.astro';
 import Dulces from '../components/Dulces.astro';
+import Panettones from '../components/Panettones.astro';
 import Resenas from '../components/Resenas.astro';
 import negocio from '../data/negocio.json';
 import carta from '../data/carta.json';
@@ -56,6 +57,9 @@ const empresas = ['Vinted Go', 'InPost', 'Celeritas', 'Correos Express', 'UPS', 
       <div><p class="eye">Paquetería</p><p>Recogida y envío, 7 días</p></div>
     </div>
   </section>
+
+  <!-- PANETTONES (Navidad) -->
+  <Panettones />
 
   <!-- BOCATAS -->
   <section class="contenedor bloque" id="bocatas">
