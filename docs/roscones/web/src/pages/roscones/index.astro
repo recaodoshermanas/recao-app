@@ -11,8 +11,7 @@ const WA = negocio.whatsapp;
 // Colores del baño de cada sabor para la ilustración (si se añade un sabor nuevo, sale con el color por defecto)
 const GLASEADOS = {
   'Tradicional': ['#E7B96A', '#FFF6E3', 'azucar'], 'Lotus': ['#B8733A', '#E9C394', 'migas'], 'Pistacho': ['#93AE5A', '#CFE0A4', 'migas'],
-  'Kinder': ['#F6EBD6', '#6B3E26', 'hilos'], 'Happy Hippo': ['#F4B9C6', '#FFFFFF', 'hilos'], 'Choco negro': ['#3A2318', '#6B4430', 'brillo'],
-  'Choco blanco': ['#F5ECDB', '#E3CFA8', 'brillo'], 'Oreo': ['#2B2B2B', '#F2F2F2', 'migas'],
+  'Kinder': ['#F6EBD6', '#6B3E26', 'hilos'], 'Happy Hippo': ['#F4B9C6', '#FFFFFF', 'hilos'], 'Ferrero Rocher': ['#6B3E26', '#C9A227', 'migas'],
 };
 // Hero: fotos reales (PNG sin fondo) y palabras que van rotando en el titular
 const FOTOS_HERO = [['tele', 'Una tele'], ['instax', 'Instax Mini 12'], ['freidora', 'Freidora de aire'], ['switch', 'Nintendo Switch Lite'], ['smartbox', 'Escapada para dos'], ['bici', 'Una bici']];
@@ -27,7 +26,7 @@ const faq = [
   ['¿Hasta cuándo puedo encargar?', 'Hasta 3 días antes de la recogida, a las 12:00 (por ejemplo, para el 5 de enero, hasta el 2 de enero a mediodía), o hasta que se llene el día. El obrador hornea por encargo y necesita ese margen: cuanto antes encargues, más fácil.'],
 ];
 ---
-<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo, Oreo y chocolate. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo" landing>
+<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo o Ferrero Rocher. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo" landing>
   <section class="rr-hero">
     <header class="rr-cab"><img src="/marca/logo/recao-logo-cal.svg" alt="Recao" width="132" height="33" /></header>
     <div class="rr-hero-luz" aria-hidden="true"></div>
@@ -49,14 +48,7 @@ const faq = [
       </div>
       <div class="rr-escena" aria-hidden="true">
         <div class="rr-halo"></div>
-        <svg class="rr-roscon-hero" viewBox="0 0 400 300"><defs><radialGradient id="rrMasa" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#F4C979" /><stop offset="1" stop-color="#C98A38" /></radialGradient></defs>
-          <ellipse cx="200" cy="205" rx="185" ry="78" fill="#000" opacity=".28" />
-          <path d="M20 160a180 95 0 1 0 360 0a180 95 0 1 0 -360 0Zm110 0a70 32 0 1 1 140 0a70 32 0 1 1 -140 0Z" fill="url(#rrMasa)" fill-rule="evenodd" />
-          <path d="M28 148a172 84 0 1 0 344 0a172 84 0 1 0 -344 0Zm100 4a72 30 0 1 1 144 0a72 30 0 1 1 -144 0Z" fill="#B8733A" fill-rule="evenodd" />
-          <path d="M40 150c18 26 30 6 46 30s34-4 50 22 40-6 58 18 38-10 58 14 32-16 50 4 26-18 50-14" stroke="#B8733A" stroke-width="14" stroke-linecap="round" fill="none" />
-          <g fill="#E9C394">{[[70,120],[110,96],[160,84],[240,84],[290,98],[330,122],[90,190],[150,214],[250,214],[310,190],[200,226]].map(([x,y]) => <circle cx={x} cy={y} r="5" />)}</g>
-          <g><rect x="120" y="92" width="26" height="14" rx="5" fill="#C8462A" transform="rotate(-18 133 99)" /><rect x="262" y="96" width="26" height="14" rx="5" fill="#317039" transform="rotate(16 275 103)" /><rect x="182" y="210" width="28" height="14" rx="5" fill="#F1BE49" transform="rotate(-6 196 217)" /><rect x="60" y="164" width="24" height="12" rx="5" fill="#C8462A" transform="rotate(30 72 170)" /><rect x="318" y="160" width="24" height="12" rx="5" fill="#F1BE49" transform="rotate(-28 330 166)" /></g>
-        </svg>
+        <img class="rr-roscon-hero" src="/img/roscones/sabores/roscon-lotus.webp" alt="" width="760" height="623" fetchpriority="high" />
         <span class="rr-interroga">?</span>
         {FOTOS_HERO.map(([f, t], i) => <figure class={'rr-foto rr-f' + i}><img src={`/img/roscones/premios/${f}.png`} alt="" loading={i < 3 ? 'eager' : 'lazy'} /><figcaption>{t}</figcaption></figure>)}
         <div class="rr-billete"><img src="/img/roscones/premios/billete-100.png" alt="" /><img src="/img/roscones/premios/billete-100.png" alt="" /><span>100 € en efectivo ×3</span></div>
@@ -252,7 +244,7 @@ const faq = [
       const nota = s.agotado ? 'Agotado este día' : s.quedan != null ? (s.quedan === 1 ? '¡Queda 1!' : `¡Quedan ${s.quedan}!`) : '';
       const cambiar = (d) => { const v = Math.max(0, Math.min(max, (cant[s.id] || 0) + d)); if (v) cant[s.id] = v; else delete cant[s.id]; if (d > 0) evento('sabor'); pintarSabores(); resumen(); };
       caja.append(el('div', { class: 'rr-sabor' + (s.agotado ? ' rr-no' : '') + (n ? ' rr-si' : '') },
-        roscon(s.nombre),
+        el('span', { class: 'rr-sabor-foto' }, s.imagen ? el('img', { src: s.imagen, alt: 'Roscón ' + s.nombre, loading: 'lazy', width: 720, height: 720 }) : roscon(s.nombre)),
         el('div', { class: 'rr-sabor-txt' },
           el('span', { class: 'rr-sabor-n' }, s.nombre),
           s.descripcion ? el('span', { class: 'rr-sabor-d' }, s.descripcion) : null,
@@ -458,8 +450,8 @@ const faq = [
   .rr-pills .ico{width:18px;height:18px;color:var(--albero)}
   .rr-escena{position:relative;aspect-ratio:1/0.92;width:100%;max-width:620px;justify-self:center}
   .rr-halo{position:absolute;inset:18% 12%;border-radius:50%;background:radial-gradient(circle,rgba(241,190,73,.55),rgba(241,190,73,0) 70%);filter:blur(10px)}
-  .rr-roscon-hero{position:absolute;left:16%;top:30%;width:68%;filter:drop-shadow(0 30px 30px rgba(0,0,0,.45));animation:rrFlota 6s ease-in-out infinite}
-  .rr-interroga{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-8deg);font-family:var(--display);font-weight:800;font-size:clamp(34px,4.6vw,60px);color:var(--tinta);background:var(--albero);width:1.4em;height:1.4em;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px -6px rgba(0,0,0,.5);animation:rrLatido 2.4s ease-in-out infinite}
+  .rr-roscon-hero{position:absolute;left:17%;top:27%;width:66%;height:auto;filter:drop-shadow(0 30px 30px rgba(0,0,0,.5));animation:rrFlota 6s ease-in-out infinite}
+  .rr-interroga{position:absolute;left:50%;top:23%;transform:translate(-50%,-50%) rotate(-8deg);font-family:var(--display);font-weight:800;font-size:clamp(34px,4.6vw,60px);color:var(--tinta);background:var(--albero);width:1.4em;height:1.4em;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px -6px rgba(0,0,0,.5);animation:rrLatido 2.4s ease-in-out infinite}
   .rr-foto{position:absolute;margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;animation:rrFlota 6s ease-in-out infinite}
   .rr-foto img{width:100%;height:auto;filter:drop-shadow(0 16px 18px rgba(0,0,0,.45))}
   .rr-foto figcaption{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:var(--cal);color:var(--tinta);padding:4px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 14px -6px rgba(0,0,0,.5)}
@@ -507,10 +499,13 @@ const faq = [
   .rr-dia-n{font-weight:800;font-size:22px;letter-spacing:-.02em}
   .rr-dia-s{font-size:13px;color:var(--noche);line-height:1.3}
   .rr-no{opacity:.45;cursor:not-allowed}
-  .rr-sabores{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
-  .rr-sabor{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 12px 12px 12px;border-radius:var(--r);background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);transition:box-shadow .15s,background .15s,transform .15s}
+  .rr-sabores{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .rr-sabor{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:end;gap:10px 8px;padding:10px 10px 12px;border-radius:var(--r-l);background:var(--papel);box-shadow:inset 0 0 0 2px var(--linea);transition:box-shadow .15s,background .15s,transform .15s}
   .rr-sabor.rr-si{box-shadow:inset 0 0 0 3px var(--tinta);background:var(--crema)}
-  .rr-mini{width:64px;height:64px;transition:transform .3s}
+  .rr-sabor-foto{grid-column:1/-1;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--crema)}
+  .rr-sabor-foto img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+  .rr-sabor.rr-si .rr-sabor-foto img{transform:scale(1.06)}
+  .rr-mini{width:58%;height:auto;transition:transform .3s}
   .rr-sabor.rr-si .rr-mini{transform:rotate(-14deg) scale(1.06)}
   .rr-sabor-txt{display:flex;flex-direction:column;min-width:0}
   .rr-sabor-n{font-weight:800;font-size:19px;letter-spacing:-.01em;line-height:1.15}
@@ -623,6 +618,11 @@ const faq = [
     .rr-gordos{grid-template-columns:repeat(2,1fr)}
     .rr-fotos{grid-template-columns:repeat(3,1fr)}
     .rr-form{grid-template-columns:1fr}
+    .rr-sabores{grid-template-columns:1fr 1fr;gap:8px}
+    .rr-sabor{grid-template-columns:1fr;padding:8px 8px 10px}
+    .rr-sabor-n{font-size:17px}
+    .rr-stp{justify-content:space-between}
+    .rr-stp .rr-anadir{width:100%}
     .rr-ticket{position:static;order:2}
     .rr-pasos3{grid-template-columns:1fr}
     .rr-barra-movil{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:41;align-items:center;justify-content:space-between;gap:12px;background:var(--tinta);color:var(--cal);border-radius:20px;padding:10px 10px 10px 18px;box-shadow:0 14px 34px -10px rgba(30,39,46,.6);transform:translateY(140%);transition:transform .25s}
