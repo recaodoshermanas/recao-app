@@ -151,6 +151,35 @@ function verifTarea(inf, i) {
   return null;
 }
 
+// #265: la verificación parte por parte de una tarea (comprobaciones de la ficha que valía ese turno)
+const partesDe = (inf, i) => { const v = inf && inf.verif_partes && inf.verif_partes[String(i.id)]; return v && Array.isArray(v.partes) && v.partes.length ? v.partes : null; };
+const nMalDe = (inf, i) => (partesDe(inf, i) || []).filter((p) => p && p.ok === false).length;
+function PartesTarea({ inf, i, fotos, verGrande }) {
+  const l = partesDe(inf, i);
+  if (!l) return <div className="partes-verif"><small>Sin verificación por partes</small></div>;
+  const incId = inf && inf.verif_inc && inf.verif_inc[String(i.id)];
+  const fo = incId ? fotos[incId] : null; // undefined = cargando · "error" · { partes }
+  return (
+    <ul className="partes-verif">
+      {l.map((p, k) => {
+        if (p.ok !== false) return <li key={k} className="bien">{p.comprobacion}</li>;
+        const det = fo && fo.partes ? fo.partes.find((x) => x.comprobacion === p.comprobacion) : null;
+        const fs = (det && det.fotos) || [];
+        const com = p.comentario || (det && det.comentario);
+        return (
+          <li key={k} className="mal">
+            <b>✗ {p.comprobacion}</b>
+            {com && <small>“{com}”</small>}
+            {incId && (fo === undefined ? <small>Cargando fotos…</small> : fo === "error" ? <small>No se han podido cargar las fotos</small> : fs.length > 0 ? (
+              <div className="partes-fotos">{fs.map((u, j) => <button key={j} type="button" onClick={(e) => { e.stopPropagation(); verGrande({ url: u, titulo: p.comprobacion }); }}><img src={u} alt={`Foto ${j + 1} de ${p.comprobacion}`} loading="lazy" /></button>)}</div>
+            ) : <small>Sin fotos</small>)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 const PERIODOS = [{ id: "7", label: "7 días" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }];
 
 function Cierres({ foco, quitarFoco }) {
@@ -162,6 +191,20 @@ function Cierres({ foco, quitarFoco }) {
   const [abierto, setAbierto] = useState(null);
   const [info, setInfo] = useState({});
   const [bocadillo, setBocadillo] = useState(null);
+  const [tareaAb, setTareaAb] = useState(null); // #265: tarea desplegada («cierre-item»)
+  const [fotosInc, setFotosInc] = useState({}); // #265: fotos de cada incidencia, se cargan al desplegar
+  const [fotoGrande, setFotoGrande] = useState(null);
+  const abrirTarea = (c, i) => {
+    const k = `${c.id}-${i.id}`;
+    if (tareaAb === k) { setTareaAb(null); return; }
+    setTareaAb(k);
+    const inf = info[c.id]; const incId = inf && inf.verif_inc && inf.verif_inc[String(i.id)];
+    if (incId && fotosInc[incId] === undefined) {
+      sb.fn("incidencias", { action: "detalle", id: incId })
+        .then((r) => setFotosInc((m) => ({ ...m, [incId]: { partes: Array.isArray(r.partes) ? r.partes : [] } })))
+        .catch(() => setFotosInc((m) => ({ ...m, [incId]: "error" })));
+    }
+  };
   const cargar = useCallback(async () => {
     setFilas(null);
     const q = "select=*,items:cierre_items(id,tarea_texto,hecha,justificacion,estado,origen_item_id,horas:cierre_horas(hora),paq:cierre_paqueterias(detalle),obs:cierre_observaciones(texto,autor_id)),extras:cierre_tareas_extra(texto,obs:cierre_observaciones(texto,autor_id)),traspasos:cierre_traspasos(id,tarea_texto,apoyo_id,estado,a_medias,justificacion,cerrado_en,valoracion,cuenta_a,horas:cierre_horas(hora),paq:cierre_paqueterias(detalle),obs:cierre_observaciones(texto,autor_id)),caja:cierres_caja(caja1_efectivo,caja1_tarjeta,caja2_efectivo,caja2_tarjeta,tickets:facturas_proveedores(proveedor,importe,caja))&order=fecha.desc,completado_en.desc"
@@ -251,7 +294,7 @@ function Cierres({ foco, quitarFoco }) {
                         )}
                         {it.length > 0 && (
                           <ul className="checklist ver">
-                            {it.map((i, k) => { const e = EST[estDe(i)]; return <li key={k} className={e.cls}><span>{e.ico}</span><div>{i.tarea_texto}{horaTareaDe(i) && ` · hecha · ${horaTareaDe(i)}`}{i.origen_item_id ? <small>Venía a medias del turno anterior</small> : null}{e.cls === "medias" && <small>A medias · queda: “{i.justificacion}”</small>}{paqTarea(i)}{e.cls === "noproc" && <small>No procedía</small>}{e.cls === "no" && i.justificacion && <small>“{i.justificacion}”</small>}{obsTarea(i)}{verifTarea(info[c.id], i)}</div></li>; })}
+                            {it.map((i, k) => { const e = EST[estDe(i)]; const nMal = nMalDe(info[c.id], i); const ab = tareaAb === `${c.id}-${i.id}`; return <li key={k} className={`${e.cls} tarea-desp${ab ? " ab" : ""}`} role="button" tabIndex={0} aria-expanded={ab} onClick={() => abrirTarea(c, i)} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrirTarea(c, i); } }}><span>{e.ico}</span><div>{i.tarea_texto}{horaTareaDe(i) && ` · hecha · ${horaTareaDe(i)}`}{nMal > 0 && <em className="partes-mal-n">{nMal === 1 ? "1 parte mal" : `${nMal} partes mal`}</em>}{i.origen_item_id ? <small>Venía a medias del turno anterior</small> : null}{e.cls === "medias" && <small>A medias · queda: “{i.justificacion}”</small>}{paqTarea(i)}{e.cls === "noproc" && <small>No procedía</small>}{e.cls === "no" && i.justificacion && <small>“{i.justificacion}”</small>}{obsTarea(i)}{verifTarea(info[c.id], i)}{ab && <PartesTarea inf={info[c.id]} i={i} fotos={fotosInc} verGrande={setFotoGrande} />}</div></li>; })}
                           </ul>
                         )}
                         {it.length > 0 && <p className="sub resumen-cierre">{hechas} hechas · {est.a_medias} a medias · {est.no_hecha} no hechas · {est.no_procedia} no procedía{ex.length ? ` · +${ex.length} extra` : ""}</p>}
@@ -293,6 +336,11 @@ function Cierres({ foco, quitarFoco }) {
             </ul>
           )}
         </div>
+      )}
+      {fotoGrande && (
+        <Panel titulo={fotoGrande.titulo} onClose={() => setFotoGrande(null)}>
+          <img className="foto-inc" src={fotoGrande.url} alt={`Foto de ${fotoGrande.titulo}`} />
+        </Panel>
       )}
     </>
   );
