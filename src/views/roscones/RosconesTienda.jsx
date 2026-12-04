@@ -335,10 +335,10 @@ function CobroCaja({ pedido, onFin }) {
         <div style={{ fontWeight: 700, marginBottom: 6 }}>En el TPV marca:</div>
         {(p.lineas || []).map((l) => <div key={l.sabor_id} style={{ fontSize: 16, padding: "3px 0" }}>{l.cantidad} × «Roscón de Reyes · {l.nombre}» ({euros(l.precio_cent)})</div>)}
       </div>
-      <label style={lbl} htmlFor="rr-ticket">Número del ticket ya cobrado</label>
+      <label style={lbl} htmlFor="rr-ticket">Número del ticket (opcional)</label>
       <input id="rr-ticket" value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="Nº de ticket" style={{ ...inp, marginBottom: 10, fontSize: 18 }} />
       {err && <p style={{ color: C.red, fontWeight: 600, marginBottom: 10 }}>{err}</p>}
-      <button type="button" disabled={!ticket.trim() || ocupado} onClick={cobrado} style={{ ...btnDark, opacity: ticket.trim() && !ocupado ? 1 : 0.45 }}>Cobrado en caja: dar código</button>
+      <button type="button" disabled={ocupado} onClick={cobrado} style={{ ...btnDark, opacity: ocupado ? 0.45 : 1 }}>Ya está cobrado: dar código</button>
       <button type="button" onClick={soltar} style={{ ...btnGhost, width: "100%", marginTop: 10, color: C.red }}>Se ha ido sin pagar</button>
     </div>
   );
