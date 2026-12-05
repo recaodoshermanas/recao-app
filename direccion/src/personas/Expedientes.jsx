@@ -70,6 +70,8 @@ function Historial() {
                     {av ? ` · ${av}` : ""}
                     {x.resultado === "vencida" ? ` · el plazo del plus terminó el ${fmtF(x.plus_hasta)}` : x.decidido_en ? ` · decidido el ${diaHora(x.decidido_en)}${x.decidido_por ? ` por ${x.decidido_por}` : ""}` : ""}
                   </small>
+                  {/* #266: motivo que escribió dirección al resolver la alegación */}
+                  {(x.motivos || []).map((m, i) => <small key={i} style={{ display: "block", marginTop: 4, padding: "6px 10px", borderLeft: "3px solid var(--line)", color: "var(--text)", whiteSpace: "pre-wrap" }}>{(x.motivos.length > 1 && m.quien) ? `${m.quien} · ` : ""}{m.resultado === "confirmado" ? "Se mantuvo" : m.resultado === "sin_fallo" ? "Se quitó" : "Se descartó"}. Motivo: {m.motivo}</small>)}
                 </li>
               );
             })}</ul>

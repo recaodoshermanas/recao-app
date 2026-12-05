@@ -62,6 +62,8 @@ export function Decisiones({ onCuenta }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [fotos, setFotos] = useState(null);
+  const [resol, setResol] = useState(null); // #266: { x, resultado } al mantener o quitar un fallo alegado
+  const [motivo, setMotivo] = useState("");
   const cargar = useCallback(async () => {
     setError("");
     try { const l = await cargarDecisiones(); setItems(l); onCuenta && onCuenta(l.length); }
@@ -88,8 +90,15 @@ export function Decisiones({ onCuenta }) {
     reabrir: (x) => { if (!window.confirm(`Se reabre el cierre del turno de ${x.turno} del ${diaNum(x.fecha)}: a ${x.quien || "la principal"} le llega el aviso y tiene 48 horas para cerrarlo con la fecha original. Si lo cierra a tiempo, no hay fallo por no cerrar, pero la reapertura cuenta para la regla de 3 en 30 días. ¿Reabrir?`)) return; hacer(x, () => sb.rpc("reabrir_turno_cierre", { p_fecha: x.fecha, p_turno: x.turno }), "Turno reabierto: 48 horas para cerrarlo"); },
     dejar: (x) => hacer(x, () => disc("emitir_no_cierre", { fecha: x.fecha, turno: x.turno }), "Hecho: aviso a la principal con sus 48 horas"),
     visto: (x) => hacer(x, () => sb.rpc("seg_sin_verificar_visto", { p_fecha: x.fecha, p_turno: x.turno }), "Hecho"),
-    mantener: (x) => hacer(x, () => disc("resolver", { aviso_id: x.id, resultado: "confirmado" }), "Fallo mantenido"),
-    quitarFallo: (x) => hacer(x, () => disc("resolver", { aviso_id: x.id, resultado: "sin_fallo" }), "Fallo quitado"),
+    // #266: mantener o quitar un fallo alegado abre la ventana con la alegación y el motivo (opcional) que leerá la trabajadora
+    mantener: (x) => { setMotivo(""); setResol({ x, resultado: "confirmado" }); },
+    quitarFallo: (x) => { setMotivo(""); setResol({ x, resultado: "sin_fallo" }); },
+  };
+  const confirmarResol = async () => {
+    const { x, resultado } = resol;
+    const nota = motivo.trim();
+    setResol(null);
+    await hacer(x, () => disc("resolver", { aviso_id: x.id, resultado, nota: nota || null }), resultado === "confirmado" ? "Fallo mantenido" : "Fallo quitado");
   };
   const verFotos = async (x) => {
     setFotos({ x, lista: null });
@@ -122,6 +131,15 @@ export function Decisiones({ onCuenta }) {
           {otros.length > 0 && <><h3 className="dec-tit">Otros avisos · {otros.length}</h3><div className="dec-lista dec-otros">{otros.map((x) => <Tarjeta key={x.key} x={x} {...props} />)}</div></>}
           <p className="sub dec-pie">Al decir «sí cuenta», le llega el aviso escrito con sus 48 horas para alegar. Si no alega, el fallo se anota solo y no vuelve a aparecer aquí; si alega, vuelve a su columna con la marca «Ha alegado». Las amonestaciones no están en este trámite: se ponen desde «Expedientes». El fallo del plus se puede decidir hasta el último día del mes del turno; lo que no se decida sale de aquí y queda en «Expedientes → Historial de decisiones» como no decidido.</p>
         </>
+      )}
+      {resol && (
+        <Panel titulo={resol.resultado === "confirmado" ? "Mantener el fallo" : "Quitar el fallo"} sub={`${resol.x.quien || "La trabajadora"} · turno de ${resol.x.turno} · ${fechaCorta(resol.x.fecha)}`} onClose={() => setResol(null)}
+          pie={<div style={{ display: "flex", gap: 8 }}><button className="btn-l" onClick={() => setResol(null)}>Cancelar</button><button className="btn-p" onClick={confirmarResol}>{resol.resultado === "confirmado" ? "Mantener el fallo" : "Quitar el fallo"}</button></div>}>
+          <p className="dec-linea"><b>{resol.x.tarea || "Fallo"}</b>{resol.x.descripcion ? ` · ${resol.x.descripcion}` : ""}</p>
+          <div className="dec-alega" style={{ margin: "10px 0 14px" }}><small>Lo que dice {resol.x.quien || "la trabajadora"} ({diaHora(resol.x.alegacion_en)})</small><p>{resol.x.alegacion || "(sin texto)"}</p></div>
+          <label className="campo">Motivo (opcional): la trabajadora lo leerá<textarea rows={4} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={resol.resultado === "confirmado" ? "p. ej. No cerraste la tarea dentro del plazo" : "p. ej. Las cámaras confirman que la tarea se hizo"} /></label>
+          <p className="sub">Le llega en el aviso de respuesta a su alegación. Una vez enviado no se puede cambiar. Si lo dejas vacío, la decisión se guarda igual, sin motivo.</p>
+        </Panel>
       )}
       {fotos && (
         <Panel titulo={fotos.x.tarea} sub={`Fotos de ${fotos.x.reporta || "la compañera"} · ${fechaCorta(fotos.x.fecha)}`} onClose={() => setFotos(null)}>

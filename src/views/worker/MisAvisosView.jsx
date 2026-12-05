@@ -138,11 +138,20 @@ export function MisAvisosView({ user }) {
                           )}
                         </div>
                       ) : (
-                        <div style={{ marginTop: 14, background: "#F7F4EE", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "11px 13px" }}>
-                          <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: C.mutL, marginBottom: 5 }}>Resolución de dirección</div>
-                          <div style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>{res ? res.label : a.resultado}{a.nivel ? ` · falta ${NIVEL_L[a.nivel] || a.nivel}` : ""}</div>
-                          {a.resolucion_nota && <div style={{ fontFamily: F, fontSize: 13, color: C.mut, marginTop: 5, lineHeight: 1.4 }}>{a.resolucion_nota}</div>}
-                        </div>
+                        <>
+                          {/* #266: si alegó, su alegación queda a la vista encima de la decisión y el motivo de dirección */}
+                          {alegado && (
+                            <div style={{ marginTop: 14, background: "#F7F4EE", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "11px 13px" }}>
+                              <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: C.mutL, marginBottom: 5 }}>Tu alegación</div>
+                              <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.4, whiteSpace: "pre-wrap" }}>{a.alegacion || "(sin texto)"}</div>
+                            </div>
+                          )}
+                          <div style={{ marginTop: alegado ? 8 : 14, background: "#F7F4EE", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "11px 13px" }}>
+                            <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: C.mutL, marginBottom: 5 }}>Resolución de dirección</div>
+                            <div style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>{res ? res.label : a.resultado}{a.nivel ? ` · falta ${NIVEL_L[a.nivel] || a.nivel}` : ""}</div>
+                            {a.resolucion_nota && <div style={{ fontFamily: F, fontSize: 13, color: C.mut, marginTop: 5, lineHeight: 1.4, whiteSpace: "pre-wrap" }}>{alegado ? <><b style={{ color: C.char }}>Motivo de dirección:</b> </> : null}{a.resolucion_nota}</div>}
+                          </div>
+                        </>
                       )}
                     </div>
                   )}
