@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { F, SF, C, btnDark } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
+import { useFichasTareas } from "../../components/FichaComoSeHace.jsx";
+import { usaFichaMedias, errorMedias, resumenMedias, paraEnviar, MediasPartesEditor } from "../../components/MediasPartes.jsx"; // #268
 
 // Texto del recuadro «Pendiente» del inicio: «3 tareas que te ha dejado Valme · Ciérralas antes de las 16:30»
 export function pendienteApoyo(lista) {
@@ -27,6 +29,7 @@ export function TareasApoyoView({ onTerminar }) {
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [hecho, setHecho] = useState(false);
+  const fichas = useFichasTareas(); // #268: «A medias» se marca con la ficha
 
   const cargar = useCallback(async () => {
     try { const r = await sb.rpc("mis_tareas_apoyo", {}); setLista(Array.isArray(r) ? r : []); } catch (e) { setLista([]); setMsg("No se han podido cargar las tareas. Comprueba la conexión."); }
@@ -55,13 +58,17 @@ export function TareasApoyoView({ onTerminar }) {
     return null;
   };
   const paqItems = (t, st) => { const l = paqDe(t); if (!l.length || (st.estado !== "hecha" && st.estado !== "medias")) return null; const p = st.paq || {}; return l.map(n => ({ nombre: n, estado: st.estado === "hecha" ? (p[n] === "picada" ? "picada" : "no_vino") : p[n] })); };
-  const notaDe = (t, st) => st.estado === "medias" && paqDe(t).length ? paqResumen(t, st) : (st.nota || "").trim();
+  const fichaMediasDe = (t) => { const f = fichas[t.tarea_id]; return usaFichaMedias(t.texto, f, paqDe(t).length > 0) ? f : null; }; // #268
+  const setMp = (id, v) => setEstado(s => ({ ...s, [id]: { ...(s[id] || { nota: "" }), mp: v } }));
+  const notaDe = (t, st) => st.estado === "medias" && paqDe(t).length ? paqResumen(t, st) : st.estado === "medias" && fichaMediasDe(t) ? resumenMedias(fichaMediasDe(t), st.mp) : (st.nota || "").trim();
   const revisadas = todas.filter(t => estado[t.id] && estado[t.id].estado).length;
 
   const cerrar = async () => {
     if (revisadas < todas.length) { setMsg(`Te faltan ${todas.length - revisadas} por marcar`); return; }
     const conPaq = todas.map(t => paqError(t, estado[t.id])).find(Boolean); // #223
     if (conPaq) { setMsg(conPaq); return; }
+    const conMp = todas.map(t => estado[t.id].estado === "medias" && fichaMediasDe(t) ? errorMedias(t.texto, fichaMediasDe(t), estado[t.id].mp) : null).find(Boolean); // #268
+    if (conMp) { setMsg(conMp); return; }
     if (todas.some(t => estado[t.id].estado !== "hecha" && !notaDe(t, estado[t.id]))) { setMsg("Indica el motivo de las tareas a medias o no hechas"); return; }
     const conHora = todas.filter(t => t.pide_hora && estado[t.id].estado === "hecha");
     if (conHora.some(t => !(estado[t.id].hora || "").trim())) { setMsg("Pon la hora a la que se limpió"); return; }
@@ -70,7 +77,8 @@ export function TareasApoyoView({ onTerminar }) {
     try {
       // #201: tres estados. «A medias» aquí no pasa a nadie: lo valora dirección, igual que «No hecha»
       const BD = { hecha: "hecha", medias: "a_medias", no: "no_hecha" };
-      await sb.rpc("cerrar_tareas_apoyo_v2", { p_items: todas.map(t => ({ id: t.id, hecha: estado[t.id].estado === "hecha", estado: BD[estado[t.id].estado], justificacion: estado[t.id].estado !== "hecha" ? notaDe(t, estado[t.id]) : null, paqueterias: paqItems(t, estado[t.id]), observacion: ((estado[t.id].obs || "").replace(/\s+/g, " ").trim() || null), hora: t.pide_hora && estado[t.id].estado === "hecha" ? estado[t.id].hora : null })) }); // #222
+      // #268: cerrar_tareas_apoyo_v3 = v2 + lo marcado de la ficha en las «A medias»
+      await sb.rpc("cerrar_tareas_apoyo_v3", { p_items: todas.map(t => ({ id: t.id, hecha: estado[t.id].estado === "hecha", estado: BD[estado[t.id].estado], justificacion: estado[t.id].estado !== "hecha" ? notaDe(t, estado[t.id]) : null, paqueterias: paqItems(t, estado[t.id]), observacion: ((estado[t.id].obs || "").replace(/\s+/g, " ").trim() || null), hora: t.pide_hora && estado[t.id].estado === "hecha" ? estado[t.id].hora : null, medias_partes: estado[t.id].estado === "medias" && fichaMediasDe(t) ? paraEnviar(fichaMediasDe(t), estado[t.id].mp) : undefined })) }); // #222
       setHecho(true);
     } catch (e) { setMsg(errorTexto(e)); await cargar(); }
     setSaving(false);
@@ -144,7 +152,8 @@ export function TareasApoyoView({ onTerminar }) {
                         {paqError(t, st) && <div style={{ fontFamily: F, fontSize: 11.5, color: C.red, marginTop: 6 }}>{paqError(t, st)}</div>}
                       </div>
                     )}
-                    {(no || (medias && !paqDe(t).length)) && (
+                    {medias && !paqDe(t).length && fichaMediasDe(t) && <MediasPartesEditor ficha={fichaMediasDe(t)} valor={st.mp} onChange={v => setMp(t.id, v)} nota="No pasa a nadie: lo verá dirección." />}
+                    {(no || (medias && !paqDe(t).length && !fichaMediasDe(t))) && (
                       <div style={{ marginTop: 12 }}>
                         <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 600, color: medias ? "#7A4E06" : "#B23A2C", marginBottom: 8, lineHeight: 1.4 }}>{medias ? "¿Por qué se ha quedado a medias y qué falta? No pasa a nadie: lo verá dirección." : "¿Por qué no se ha hecho?"}</div>
                         <input value={st.nota || ""} onChange={e => setNota(t.id, e.target.value)} placeholder="Escribe el motivo" style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "#FBF4F3", border: "1px solid #EDC9C3", borderRadius: 10, fontFamily: F, fontSize: 12.5, color: "#B23A2C", outline: "none" }} />

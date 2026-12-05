@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { sb } from "../../../src/lib/supabase.js";
 import { Cargando, Panel, avisar, fechaCorta } from "../ui.jsx";
 import { eur } from "../fmt.js";
+import { MediasPartes } from "./MediasPartes.jsx"; // #268
 
 export const TIPOS = [
   { id: "verif", label: "Verificaciones" },
@@ -229,7 +230,7 @@ function Tarjeta({ x, busy, acciones, verFotos }) {
           <div><small>A {x.apoyo || "la apoyo"} le quedaban</small><b>{x.minutos} min</b></div>
           <div><small>Resultado</small><b>{hechas} {hechas === 1 ? "hecha" : "hechas"} · {tareas.length - hechas} sin hacer</b></div>
         </div>
-        <ul className="dec-tareas">{tareas.map((t, i) => <li key={i} className={t.estado === "hecha" ? "ok" : "mal"}><span>{t.estado === "hecha" ? "✓" : "✗"}</span>{t.texto} · {fin(t)}{t.justificacion ? <em> “{t.justificacion}”</em> : null}</li>)}</ul>
+        <ul className="dec-tareas">{tareas.map((t, i) => { const p = t.partes && Array.isArray(t.partes.comprobaciones) ? t.partes : null; return <li key={i} className={t.estado === "hecha" ? "ok" : "mal"}><span>{t.estado === "hecha" ? "✓" : "✗"}</span><div style={{ display: "inline" }}>{t.texto} · {p ? `A medias · ${(p.hechas || []).filter(Boolean).length}/${p.comprobaciones.length}` : fin(t)}{p ? <MediasPartes p={p} sinTitulo /> : t.justificacion ? <em> “{t.justificacion}”</em> : null}</div></li>; })}</ul>
         {ambar && <p className="dec-ambar">{Math.round(porTarea)} minutos por tarea. Por debajo de {x.umbral}, así que míralo antes de decidir: puede que no le diera tiempo a nadie.</p>}
         <div className="dec-preg"><span>¿A quién cuenta?</span><button className="btn-p" disabled={ocupado} onClick={() => acciones.apoyo(x, "principal")}>A la principal</button><button className="btn-p" disabled={ocupado} onClick={() => acciones.apoyo(x, "apoyo")}>Al apoyo</button><button className="btn-l" disabled={ocupado} onClick={() => acciones.apoyo(x, "nadie")}>A nadie</button></div>
         {x.apoyo_eventual && <p className="sub dec-nota">{x.apoyo} es eventual: si dices que cuenta al apoyo, queda registrado, pero no lleva aviso ni resta plus.</p>}

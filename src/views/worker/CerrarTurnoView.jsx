@@ -7,6 +7,7 @@ import { ymd } from "../../lib/turnos.js";
 import { AcogidaParte, guardarPartes, faltaParte } from "../../components/AcogidaHoy.jsx"; // #242
 import { useFichasTareas, BotonComoSeHace, FichaComoSeHace } from "../../components/FichaComoSeHace.jsx"; // #257
 import { CaducadosTarea, esCaducidades } from "../../components/CaducadosTarea.jsx"; // #259
+import { usaFichaMedias, errorMedias, resumenMedias, paraEnviar, MediasPartesEditor, MediasPartesVer, useMediasPartes } from "../../components/MediasPartes.jsx"; // #268
 
 function isoDow(d) { const g = d.getDay(); return g === 0 ? 7 : g; }
 const SUG = { "Mañana": "mañana", "Apoyo 1": "mañana", "Tarde": "tarde", "Apoyo 2": "tarde" };
@@ -61,6 +62,8 @@ export function CerrarTurnoView({ user }) {
   const [fichaAbierta, setFichaAbierta] = useState(null);
   const [pasadasCerradas, setPasadasCerradas] = useState([]);
   const [caducados, setCaducados] = useState([]); // #259: productos caducados de «Revisión de caducidades»
+  const partesOrigen = useMediasPartes(tareas.filter(t => t.origen).map(t => t.origen.id)); // #268
+  const partesCerrado = useMediasPartes((yaCerrado || []).filter(it => it.estado === "a_medias").map(it => it.id)); // #268
 
   const [caja, setCaja] = useState({ c1e: "", c1t: "", c2e: "", c2t: "" });
   const [provList, setProvList] = useState([]);
@@ -101,7 +104,7 @@ export function CerrarTurnoView({ user }) {
     try {
       const ex = await sb.select("cierres_turno", `select=id&usuario_id=eq.${user.id}&fecha=eq.${ff}&turno=eq.${tn}`);
       if (ex[0]) {
-        const items = await sb.select("cierre_items", `select=tarea_texto,hecha,justificacion,estado,origen_item_id&cierre_id=eq.${ex[0].id}&order=id.asc`);
+        const items = await sb.select("cierre_items", `select=id,tarea_texto,hecha,justificacion,estado,origen_item_id&cierre_id=eq.${ex[0].id}&order=id.asc`);
         setYaCerrado(items);
         try { setExtrasCerradas(await sb.select("cierre_tareas_extra", `select=texto&cierre_id=eq.${ex[0].id}&order=id.asc`)); } catch (e) { setExtrasCerradas([]); }
         try { setPasadasCerradas(await sb.select("cierre_traspasos", `select=tarea_texto,estado&cierre_id=eq.${ex[0].id}&order=id.asc`)); } catch (e) { setPasadasCerradas([]); }
@@ -188,7 +191,10 @@ export function CerrarTurnoView({ user }) {
   const paqItems = (t, st) => { const l = paqDe(t); if (!l.length || (st.estado !== "hecha" && st.estado !== "medias")) return null; const p = st.paq || {}; return l.map(n => ({ nombre: n, estado: st.estado === "hecha" ? (p[n] === "picada" ? "picada" : "no_vino") : p[n] })); };
   const setProvCaja = (id, n) => setSelProv(s => { const c = { ...s }; if (c[id] === n) delete c[id]; else c[id] = n; return c; });
 
-  const justif = (s, t) => (s.estado === "medias" && t && paqDe(t).length) ? paqResumen(t, s) : (s.estado === "no" || s.estado === "medias") ? s.nota.trim() : null;
+  // #268: «A medias» con la ficha (las tareas que la usan): se marca lo hecho en vez de escribir lo que queda
+  const fichaMediasDe = (t) => { const f = fichas[t.origen ? t.origen.tarea_id : t.id]; return usaFichaMedias(t.texto, f, paqDe(t).length > 0) ? f : null; };
+  const setMp = (id, v) => setEstado(s => ({ ...s, [id]: { ...s[id], mp: v } }));
+  const justif = (s, t) => (s.estado === "medias" && t && paqDe(t).length) ? paqResumen(t, s) : (s.estado === "medias" && t && fichaMediasDe(t)) ? resumenMedias(fichaMediasDe(t), s.mp) : (s.estado === "no" || s.estado === "medias") ? s.nota.trim() : null;
   const revisadas = tareas.filter(t => estado[t.id] && estado[t.id].estado).length;
 
   const irACaja = async () => {
@@ -196,8 +202,10 @@ export function CerrarTurnoView({ user }) {
     if (sinRevisar.length) { setMsg(`Te faltan ${sinRevisar.length} ${sinRevisar.length === 1 ? "tarea" : "tareas"} por revisar`); return; }
     const faltaMotivo = tareas.filter(t => { const s = estado[t.id]; return s.estado === "no" && !s.nota.trim(); });
     if (faltaMotivo.length) { setMsg("Indica el motivo de las tareas no hechas"); return; }
-    const faltaQueda = tareas.filter(t => { const s = estado[t.id]; return s.estado === "medias" && !paqDe(t).length && !s.nota.trim(); });
+    const faltaQueda = tareas.filter(t => { const s = estado[t.id]; return s.estado === "medias" && !paqDe(t).length && !fichaMediasDe(t) && !s.nota.trim(); });
     if (faltaQueda.length) { setMsg("Escribe qué queda por hacer en las tareas a medias"); return; }
+    const conMp = tareas.map(t => estado[t.id].estado === "medias" && fichaMediasDe(t) ? errorMedias(t.texto, fichaMediasDe(t), estado[t.id].mp) : null).find(Boolean); // #268
+    if (conMp) { setMsg(conMp); return; }
     const faltaApoyo = tareas.filter(t => { const s = estado[t.id]; return s.estado === "apoyo" && !apoyoDe(s.apoyo); });
     if (faltaApoyo.length) { setMsg("Elige a quién le dejas cada tarea"); return; }
     const conPaq = tareas.map(t => paqError(t, estado[t.id])).find(Boolean); // #223
@@ -218,7 +226,7 @@ export function CerrarTurnoView({ user }) {
   const enviar = async () => {
     setSaving(true); setMsg("");
     try {
-      const items = tareas.filter(t => estado[t.id].estado !== "apoyo").map(t => ({ tarea_id: t.origen ? t.origen.tarea_id : t.id, tarea_texto: t.texto, hecha: estado[t.id].estado === "hecha", estado: EST_BD[estado[t.id].estado], justificacion: justif(estado[t.id], t), origen_item_id: t.origen ? t.origen.id : null, paqueterias: paqItems(t, estado[t.id]), observacion: obsDe(estado[t.id]), hora: estado[t.id].estado === "hecha" && pideHoraDe(t) ? estado[t.id].hora : null }));
+      const items = tareas.filter(t => estado[t.id].estado !== "apoyo").map(t => ({ tarea_id: t.origen ? t.origen.tarea_id : t.id, tarea_texto: t.texto, hecha: estado[t.id].estado === "hecha", estado: EST_BD[estado[t.id].estado], justificacion: justif(estado[t.id], t), origen_item_id: t.origen ? t.origen.id : null, paqueterias: paqItems(t, estado[t.id]), observacion: obsDe(estado[t.id]), hora: estado[t.id].estado === "hecha" && pideHoraDe(t) ? estado[t.id].hora : null, medias_partes: estado[t.id].estado === "medias" && fichaMediasDe(t) ? paraEnviar(fichaMediasDe(t), estado[t.id].mp) : undefined }));
       const p_traspasos = tareas.filter(t => estado[t.id].estado === "apoyo").map(t => ({ tarea_id: t.id, apoyo_id: estado[t.id].apoyo, observacion: obsDe(estado[t.id]) }));
       const p_caja = sinCaja ? null : { caja1: { efectivo: pn(caja.c1e), tarjeta: pn(caja.c1t) }, caja2: { efectivo: pn(caja.c2e), tarjeta: pn(caja.c2t) } };
       const p_facturas = sinCaja ? [] : Object.entries(selProv).map(([id, c]) => ({ id, caja: c }));
@@ -227,8 +235,9 @@ export function CerrarTurnoView({ user }) {
       const p_obs_extras = extras.map(x => ({ texto: x, observacion: (obsExtra[claveExtra(x)] || "").replace(/\s+/g, " ").trim() })).filter(x => x.observacion);
       if (acoCierre.length) await guardarPartes(acoCierre, partes); // #242: el parte de la acogida, antes de cerrar
       // #259: cerrar_turno_v4 = cerrar_turno_v3 + los productos caducados (en la misma operación)
+      // #268: cerrar_turno_v5 = cerrar_turno_v4 + lo marcado de la ficha en las tareas «A medias»
       const p_caducados = tareas.some(esCaducidades) ? caducados : [];
-      const r = await sb.rpc("cerrar_turno_v4", { p_fecha: fecha, p_turno: turno, p_items: items, p_notas: null, p_caja, p_facturas, p_extras: extras, p_traspasos, p_obs_extras, p_caducados });
+      const r = await sb.rpc("cerrar_turno_v5", { p_fecha: fecha, p_turno: turno, p_items: items, p_notas: null, p_caja, p_facturas, p_extras: extras, p_traspasos, p_obs_extras, p_caducados });
       setCaducados([]);
       const fReal = (r && r.fecha) || fecha;
       if (fReal !== fecha) setFechaSel(fReal);
@@ -242,7 +251,7 @@ export function CerrarTurnoView({ user }) {
 
   const vieneDe = (t) => t.origen && (
     <div style={{ fontFamily: F, fontSize: 12.5, color: AMBAR, lineHeight: 1.4, marginTop: 4 }}>
-      La dejó a medias {t.origen.de || "el turno anterior"} ({t.origen.turno} del {fechaCortaX(t.origen.fecha)}). Queda: <b>{t.origen.queda}</b>
+      La dejó a medias {t.origen.de || "el turno anterior"} ({t.origen.turno} del {fechaCortaX(t.origen.fecha)}).{partesOrigen[t.origen.id] ? <MediasPartesVer partes={partesOrigen[t.origen.id]} /> : <> Queda: <b>{t.origen.queda}</b></>}
     </div>
   );
   // #221: solo informativo (en gris, una por línea); no se marca
@@ -318,7 +327,8 @@ export function CerrarTurnoView({ user }) {
             {t.origen && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 6, lineHeight: 1.4 }}>Ya venía a medias: si se vuelve a quedar a medias, se avisa a dirección.</div>}
           </div>
         )}
-        {medias && !paqDe(t).length && (
+        {medias && !paqDe(t).length && fichaMediasDe(t) && <MediasPartesEditor ficha={fichaMediasDe(t)} valor={st.mp} onChange={v => setMp(t.id, v)} nota={t.origen ? "Ya venía a medias: si se vuelve a quedar a medias, se avisa a dirección. Lo que no marques pasa al turno siguiente." : "Lo que no marques pasa así al turno siguiente."} />}
+        {medias && !paqDe(t).length && !fichaMediasDe(t) && (
           <div style={{ marginTop: 12 }}>
             <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 600, color: AMBAR, marginBottom: 8 }}>¿Qué queda por hacer? Pasa así al turno siguiente.</div>
             <input value={st.nota} onChange={e => setNota(t.id, e.target.value)} placeholder="Por ejemplo: queda picar Vinted e InPost" style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", background: "#FDF6E8", border: "1px solid #EBCB8F", borderRadius: 10, fontFamily: F, fontSize: 12.5, color: "#7A4E06", outline: "none" }} />
@@ -416,7 +426,7 @@ export function CerrarTurnoView({ user }) {
   const pasadasN = tareas.filter(t => estado[t.id] && estado[t.id].estado === "apoyo");
   const pasadasA = [...new Set(pasadasN.map(t => (apoyoDe(estado[t.id].apoyo) || {}).nombre).filter(Boolean))];
   const noHechasList = tareas.filter(t => estado[t.id] && estado[t.id].estado === "no").map(t => ({ texto: t.texto, nota: estado[t.id].nota }));
-  const mediasList = tareas.filter(t => estado[t.id] && estado[t.id].estado === "medias").map(t => ({ texto: t.texto, nota: estado[t.id].nota }));
+  const mediasList = tareas.filter(t => estado[t.id] && estado[t.id].estado === "medias").map(t => ({ texto: t.texto, nota: justif(estado[t.id], t) }));
   const noProcN = tareas.filter(t => estado[t.id] && estado[t.id].estado === "noproc").length;
 
   const backAction = modo === "caja" ? () => { setModo("cerrar"); setMsg(""); } : (modo === "cerrar" && !yaCerrado ? () => { setModo("ver"); setMsg(""); } : volver);
@@ -441,7 +451,7 @@ export function CerrarTurnoView({ user }) {
                 </span>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: F, fontSize: 14, color: C.char }}>{it.tarea_texto}{it.origen_item_id ? <span style={{ color: C.mut, fontSize: 12 }}> · venía a medias</span> : null}</div>
-                  {med && <div style={{ fontFamily: F, fontSize: 12, color: AMBAR, marginTop: 3 }}>A medias · queda: {it.justificacion}</div>}
+                  {med && (partesCerrado[it.id] ? <MediasPartesVer partes={partesCerrado[it.id]} /> : <div style={{ fontFamily: F, fontSize: 12, color: AMBAR, marginTop: 3 }}>A medias · queda: {it.justificacion}</div>)}
                   {np && <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 3 }}>No procedía</div>}
                   {!it.hecha && !med && !np && it.justificacion && <div style={{ fontFamily: F, fontSize: 12, color: "#B23A2C", marginTop: 3 }}>{it.justificacion}</div>}
                 </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { F, SF, C } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
+import { MediasPartesVer, useMediasPartes } from "../../components/MediasPartes.jsx"; // #268
 
 const DOW = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 function fmtDia(f) { if (!f) return ""; const p = f.split("-"); const d = new Date(f + "T00:00:00"); return `${DOW[d.getDay()]} ${p[2]}/${p[1]}`; }
@@ -28,6 +29,7 @@ export function RevisarTurnoView({ user, salidaRef }) {
   const [yaVerif, setYaVerif] = useState(false);
   const [completadas, setCompletadas] = useState([]);
   const [noCompletadas, setNoCompletadas] = useState([]);
+  const partesMedias = useMediasPartes(noCompletadas.filter(x => x.estado === "a_medias").map(x => x.id)); // #268: lo hecho y lo que falta
   const [noProcede, setNoProcede] = useState([]); // #201: marcadas «No procedía»
   const [reportadas, setReportadas] = useState([]);
   const [info, setInfo] = useState({});
@@ -205,7 +207,7 @@ export function RevisarTurnoView({ user, salidaRef }) {
       {noCompletadas.map(it => (
         <div key={it.id} style={{ background: "#F7F4EE", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "11px 13px", marginBottom: 8 }}>
           <div style={{ fontFamily: F, fontSize: 13.5, color: C.mut }}>{it.texto}{it.estado === "a_medias" ? <b style={{ color: "#C27C0E", fontSize: 12 }}> · a medias (te llega a ti)</b> : null}</div>
-          {it.justificacion && <div style={{ fontFamily: F, fontSize: 12, color: C.mutL, marginTop: 3, fontStyle: "italic" }}>“{it.justificacion}”</div>}
+          {partesMedias[it.id] ? <MediasPartesVer partes={partesMedias[it.id]} /> : it.justificacion && <div style={{ fontFamily: F, fontSize: 12, color: C.mutL, marginTop: 3, fontStyle: "italic" }}>“{it.justificacion}”</div>}
           {obs[it.id] && <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 3 }}>Observación: “{obs[it.id]}”</div>}
         </div>
       ))}
