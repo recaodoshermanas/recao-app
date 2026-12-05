@@ -140,7 +140,7 @@ export function Bolsa() {
               const ot = origen(o);
               const nadie = (r.sin_responder || []).length === 0 && (r.pueden || []).length === 0;
               return (
-                <article key={o.id} className={`b-oferta${plazo(o.fecha).urgente ? " urg" : ""}`}>
+                <article key={o.id} id={`bolsa-${o.id}`} className={`b-oferta${plazo(o.fecha).urgente ? " urg" : ""}`}>
                   <header>
                     <div>
                       <b className="b-f">{fechaLarga(o.fecha)}</b>
@@ -178,13 +178,15 @@ export function Bolsa() {
                     const h = porId[o.cadena_bolsa_id];
                     const ok = !h || h.estado === "cubierto";
                     const esDescanso = o.cogido_como === "principal_extra";
+                    const mismoDia = o.cogido_como === "apoyo_cambio" && o.cambio_fecha === o.fecha; // #269
                     return (
                       <li key={o.id}>
                         <div className="b-paso"><Avatar nombre={nombreDe[o.cogido_por]} size={24} /><b>{corto(nombreDe[o.cogido_por])}</b><span>cubre</span><Turno t={o.turno} /><b>{fechaCorta(o.fecha)}</b></div>
                         <div className="b-paso hijo">
-                          <span>{esDescanso ? "y su descanso" : "y libra su"}</span>{h && <Turno t={h.turno} />}<b>{fechaCorta(h ? h.fecha : o.cambio_fecha || o.fecha)}</b>
+                          <span>{esDescanso ? "y su descanso" : mismoDia ? "cambio desde su" : "y libra su"}</span>{h && <Turno t={h.turno} />}<b>{fechaCorta(h ? h.fecha : o.cambio_fecha || o.fecha)}</b>
                           <span className={`b-est ${ok ? "ok" : "mal"}`}>{!h ? "resuelto" : h.estado === "cubierto" ? `cubierto por ${corto(nombreDe[h.cogido_por])}` : "en la bolsa, sin cubrir"}</span>
                           {h && !ok && <Plazo f={h.fecha} />}
+                          {h && h.estado === "abierto" && <button className="btn-txt" onClick={() => { setTab("abiertos"); setTimeout(() => { const el = document.getElementById(`bolsa-${h.id}`); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60); }}>Ver en la bolsa</button>}
                         </div>
                       </li>
                     );
@@ -202,7 +204,7 @@ export function Bolsa() {
                       <td className="b-cap">{fechaCorta(o.fecha)}</td>
                       <td><Turno t={o.turno} /></td>
                       <td><span className="b-quien"><Avatar nombre={nombreDe[o.cogido_por] || "?"} size={22} />{corto(nombreDe[o.cogido_por])}</span></td>
-                      <td className="b-como">{o.cogido_como === "apoyo_cambio" ? `cambio de día · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.cambio_fecha)} h` : o.cogido_como === "principal_extra" ? `día libre · +${horasDe(o.turno, o.fecha)} h extra` : "eventual"}</td>
+                      <td className="b-como">{o.cogido_como === "apoyo_cambio" && o.cambio_fecha === o.fecha ? `cambio desde su ${o.cambio_turno} · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.fecha)} h` : o.cogido_como === "apoyo_cambio" ? `cambio de día · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.cambio_fecha)} h` : o.cogido_como === "principal_extra" ? `día libre · +${horasDe(o.turno, o.fecha)} h extra` : "eventual"}</td>
                       <td className="r"><button className="btn-txt peligro" onClick={() => anular(o)}>Anular</button></td>
                     </tr>
                   ))}

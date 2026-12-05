@@ -2,6 +2,8 @@
 //  · Apoyo: cubre cambiando uno de sus días de apoyo de esa semana (+2/+3 h)
 //  · Principal: trabaja su día libre (+8 h); si se queda sin descanso semanal,
 //    la app le propone un descanso compensatorio
+//  · #269: quien ese día tiene un apoyo puede cambiarlo por el turno principal
+//    (su apoyo sale a la bolsa de eventuales; + horas de diferencia)
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { F, SF, C, btnDark } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
@@ -17,6 +19,7 @@ const tel = TELEFONO_DIRECCION.replace(/\s/g, "");
 export function CubrirTurnosView({ user }) {
   const esApoyo = user.jornada === "apoyo";
   const [ofertas, setOfertas] = useState([]);
+  const [misApoyos, setMisApoyos] = useState({}); // fecha → «Apoyo 1» (para el cambio del mismo día, #269)
   const [mias, setMias] = useState([]);         // coberturas que he cogido
   const [pend, setPend] = useState([]);         // mis descansos compensatorios pendientes
   const [emailOn, setEmailOn] = useState(true);
@@ -29,16 +32,20 @@ export function CubrirTurnosView({ user }) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const avisar = (t) => { setToast(t); setTimeout(() => setToast(""), 2600); };
+  // Solo el cambio a otro día de la semana pide elegir día (no el cambio del mismo día, #269)
+  const necesitaDia = !!(prev && prev.tipo === "apoyo_cambio");
 
   const load = useCallback(async () => {
     try {
       const hoy = hoyYmd();
-      const [o, m, p, u] = await Promise.all([
+      const [o, m, p, u, ha] = await Promise.all([
         sb.rpc("bolsa_disponibles"),
         sb.select("bolsa_turnos", `select=*&cogido_por=eq.${user.id}&estado=eq.cubierto&fecha=gte.${hoy}&order=fecha.asc`),
         sb.select("bolsa_turnos", `select=*&descanso_de=eq.${user.id}&estado=eq.abierto&sin_quitar=is.false&order=fecha.asc`),
         sb.select("usuarios", `select=avisos_email&id=eq.${user.id}`),
+        sb.select("horarios", `select=fecha,turno&usuario_id=eq.${user.id}&fecha=gte.${hoy}&turno=like.Apoyo*`).catch(() => []),
       ]);
+      setMisApoyos(Object.fromEntries((ha || []).map(h => [h.fecha, h.turno])));
       setOfertas((o || []).filter(x => x.destino === "plantilla"));
       setMias(m); setPend(p);
       if (u && u[0]) setEmailOn(u[0].avisos_email !== false);
@@ -61,10 +68,10 @@ export function CubrirTurnosView({ user }) {
   };
 
   const confirmar = async () => {
-    if (!sel || busy || (esApoyo && !elegido)) return;
+    if (!sel || busy || (necesitaDia && !elegido)) return;
     setBusy(true);
     try {
-      const r = await sb.rpc("aceptar_turno_bolsa", { p_id: sel.id, p_cambio_fecha: esApoyo ? elegido : null });
+      const r = await sb.rpc("aceptar_turno_bolsa", { p_id: sel.id, p_cambio_fecha: necesitaDia ? elegido : null });
       if (r && r.ok) { setFase("ok"); load(); }
       else { setMot(motivo(r && r.motivo)); setFase("motivo"); load(); }
     } catch (e) { setMot({ titulo: "No se ha podido cubrir", texto: "Ha fallado la conexión. Inténtalo de nuevo." }); setFase("motivo"); }
@@ -95,13 +102,14 @@ export function CubrirTurnosView({ user }) {
   if (!BOLSA_ACTIVA) return <div style={{ padding: 30, fontFamily: F, color: C.mut, textAlign: "center" }}>Esta sección aún no está activa.</div>;
 
   const opcion = prev && prev.opciones ? prev.opciones.find(o => o.fecha === elegido) : null;
+  const mismoDia = prev && prev.tipo === "apoyo_mismo_dia";
 
   return (
     <div style={{ padding: "16px 16px 40px", maxWidth: 540, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 8, padding: 16 }}>
         <div style={{ fontFamily: SF, fontSize: 17, color: C.char }}>Turnos de Mañana y Tarde sin cubrir</div>
         <div style={{ fontFamily: F, fontSize: 13.5, color: C.mut, lineHeight: 1.5 }}>
-          Solo ves los de <strong style={{ color: C.char }}>los días que libras</strong> y con 12 h de descanso entre turnos. Salen con 3 semanas de antelación: responde lo antes posible. Se lo queda la primera que acepta.
+          Solo ves los de <strong style={{ color: C.char }}>los días que libras</strong> o <strong style={{ color: C.char }}>en los que tienes un apoyo</strong> (lo cambias por el turno), y con 12 h de descanso entre turnos. Salen con 3 semanas de antelación: responde lo antes posible. Se lo queda la primera que acepta.
         </div>
         <div style={{ fontFamily: F, fontSize: 13.5, color: C.mut, lineHeight: 1.5 }}>
           {esApoyo
@@ -124,7 +132,8 @@ export function CubrirTurnosView({ user }) {
             <div style={{ fontFamily: F, fontSize: 13, color: C.mut }}>Te avisaremos si sale algún turno en tus días libres.</div>
           </div>
         ) : pendientes.map(o => {
-          const prio = esApoyo && o.prioridad_apoyo_hasta && new Date(o.prioridad_apoyo_hasta) > new Date();
+          const cambioDia = o.tipo === "apoyo_mismo_dia";
+          const prio = (esApoyo || cambioDia) && o.prioridad_apoyo_hasta && new Date(o.prioridad_apoyo_hasta) > new Date();
           return (
             <div key={o.id} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 12, border: plazo(o.fecha).urgente ? "1.5px solid #E9B9B0" : card.border }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -132,16 +141,18 @@ export function CubrirTurnosView({ user }) {
                 <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                   <ShiftChip turno={o.turno} />
                   <span style={{ fontFamily: F, fontSize: 16.5, fontWeight: 700, color: C.char }}>{horarioDe(o.turno, o.fecha)}</span>
-                  <span style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>
-                    {o.origen === "descanso_comp" ? "Descanso de una compañera · " : o.origen === "cambio" ? "Cambio de turno de una compañera · " : ""}{esApoyo ? "cambias un día de apoyo" : `${horasDe(o.turno, o.fecha)} h extra`}
-                  </span>
+                  {cambioDia && misApoyos[o.fecha]
+                    ? <span style={{ fontFamily: F, fontSize: 13, fontWeight: 600, color: C.char }}>Cambiar tu {misApoyos[o.fecha]} por la {o.turno} · {horarioDe(o.turno, o.fecha)}</span>
+                    : <span style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>
+                    {o.origen === "descanso_comp" ? "Descanso de una compañera · " : o.origen === "cambio" ? "Cambio de turno de una compañera · " : ""}{cambioDia ? "cambias tu apoyo de ese día" : esApoyo ? "cambias un día de apoyo" : `${horasDe(o.turno, o.fecha)} h extra`}
+                  </span>}
                 </div>
                 <PlazoChip f={o.fecha} />
               </div>
               {prio && <div style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: "#8A6410", background: "#FBF0DA", borderRadius: 9, padding: "6px 10px", alignSelf: "flex-start" }}>Prioridad para apoyos hasta el {horaCorta(o.prioridad_apoyo_hasta)}</div>}
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={() => responder(o, true)} style={btnNo}>No puedo</button>
-                <button onClick={() => abrir(o)} style={btnSi}>Lo cubro</button>
+                <button onClick={() => abrir(o)} style={btnSi}>{cambioDia ? "Lo cojo" : "Lo cubro"}</button>
               </div>
             </div>
           );
@@ -163,7 +174,7 @@ export function CubrirTurnosView({ user }) {
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
                 <ShiftChip turno={m.turno} />
                 <span style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>
-                  {m.cogido_como === "apoyo_cambio" ? `A cambio libras tu ${m.cambio_turno} del ${fechaCorta(m.cambio_fecha)} · +${horasDe(m.turno, m.fecha) - horasDe(m.cambio_turno, m.cambio_fecha)} h` : `+${horasDe(m.turno, m.fecha)} h extra`}
+                  {m.cogido_como === "apoyo_cambio" && m.cambio_fecha === m.fecha ? `Cambio desde tu ${m.cambio_turno} · +${horasDe(m.turno, m.fecha) - horasDe(m.cambio_turno, m.fecha)} h` : m.cogido_como === "apoyo_cambio" ? `A cambio libras tu ${m.cambio_turno} del ${fechaCorta(m.cambio_fecha)} · +${horasDe(m.turno, m.fecha) - horasDe(m.cambio_turno, m.cambio_fecha)} h` : `+${horasDe(m.turno, m.fecha)} h extra`}
                 </span>
               </div>
             </div>
@@ -182,11 +193,22 @@ export function CubrirTurnosView({ user }) {
           {fase === "cargando" && <div style={{ fontFamily: F, fontSize: 14, color: C.mut, textAlign: "center", padding: 20 }}>Comprobando…</div>}
 
           {fase === "confirmar" && prev && (<>
-            <div style={{ fontFamily: SF, fontSize: 23, color: C.char }}>Cubres el {fechaCorta(sel.fecha)}</div>
+            <div style={{ fontFamily: SF, fontSize: 23, color: C.char }}>{mismoDia ? `Cambias tu ${prev.apoyo.turno} del ${fechaCorta(sel.fecha)}` : `Cubres el ${fechaCorta(sel.fecha)}`}</div>
             <div style={{ background: C.cream, borderRadius: 14, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: C.char, flex: 1 }}>{fechaLarga(sel.fecha)}</span>
               <ShiftChip turno={sel.turno} /><span style={{ fontFamily: F, fontSize: 13, fontWeight: 600 }}>{horarioDe(sel.turno, sel.fecha)}</span>
             </div>
+
+            {mismoDia && (<>
+              <div style={{ background: "#FFF8E6", border: `1.5px solid ${C.gold}`, borderRadius: 14, padding: "12px 14px", fontFamily: F, fontSize: 14, lineHeight: 1.5, color: C.char }}>
+                Pasas de <strong>{prev.apoyo.turno}, {prev.apoyo.horario}</strong> a <strong>{sel.turno}, {prev.horario}</strong>. Tu {prev.apoyo.turno} sale a la bolsa de eventuales. Se te suman <strong>{prev.extra} h extra</strong> en {mesLargo(sel.fecha)}.
+              </div>
+              <div style={{ background: C.cream, borderRadius: 14, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 6 }}>
+                <Fila etiqueta="En tu horario">{prev.apoyo.turno} → {sel.turno}</Fila>
+                <Fila etiqueta="Tus días libres">Los mismos</Fila>
+                <Fila etiqueta="Horas extra">+{prev.extra} h en {mesLargo(sel.fecha)}</Fila>
+              </div>
+            </>)}
 
             {prev.tipo === "apoyo_cambio" && (<>
               <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>¿Qué día de esa semana libras a cambio?</div>
@@ -227,7 +249,7 @@ export function CubrirTurnosView({ user }) {
               ))}
             </>)}
 
-            <button onClick={confirmar} disabled={busy || (esApoyo && !elegido)} style={{ ...btnDark, fontSize: 17, opacity: busy || (esApoyo && !elegido) ? 0.45 : 1 }}>{busy ? "Guardando…" : esApoyo ? "Sí, hago el cambio" : "Sí, lo cubro"}</button>
+            <button onClick={confirmar} disabled={busy || (necesitaDia && !elegido)} style={{ ...btnDark, fontSize: 17, opacity: busy || (necesitaDia && !elegido) ? 0.45 : 1 }}>{busy ? "Guardando…" : mismoDia ? "Confirmar" : necesitaDia ? "Sí, hago el cambio" : "Sí, lo cubro"}</button>
             <button onClick={cerrar} style={btnTexto}>Ahora no</button>
           </>)}
 
@@ -236,7 +258,7 @@ export function CubrirTurnosView({ user }) {
             <div style={{ textAlign: "center" }}>
               <div style={{ fontFamily: SF, fontSize: 24, color: C.char }}>¡Gracias, {(user.nombre || "").split(" ")[0]}!</div>
               <div style={{ fontFamily: F, fontSize: 14, color: C.mut, lineHeight: 1.5, marginTop: 6 }}>
-                {esApoyo && opcion ? `Ya está en tu horario: el ${fechaCorta(sel.fecha)} haces ${sel.turno} y el ${fechaCorta(opcion.fecha)} descansas. +${opcion.extra} h apuntadas.` : `Ya está en tu horario. +${horasDe(sel.turno, sel.fecha)} h extra apuntadas.`}
+                {mismoDia ? `Ya está en tu horario: el ${fechaCorta(sel.fecha)} haces ${sel.turno} en vez de tu ${prev.apoyo.turno}. +${prev.extra} h apuntadas.` : necesitaDia && opcion ? `Ya está en tu horario: el ${fechaCorta(sel.fecha)} haces ${sel.turno} y el ${fechaCorta(opcion.fecha)} descansas. +${opcion.extra} h apuntadas.` : `Ya está en tu horario. +${horasDe(sel.turno, sel.fecha)} h extra apuntadas.`}
               </div>
             </div>
             <button onClick={cerrar} style={{ ...btnDark, fontSize: 17 }}>Hecho</button>
@@ -244,7 +266,7 @@ export function CubrirTurnosView({ user }) {
 
           {fase === "soltar" && (<>
             <div style={{ fontFamily: SF, fontSize: 23, color: C.char }}>¿Sueltas este turno?</div>
-            <div style={{ fontFamily: F, fontSize: 13.5, color: C.mut, lineHeight: 1.5 }}>Todo vuelve a como estaba: el turno regresa a la bolsa{sel.cogido_como === "apoyo_cambio" ? `, recuperas tu ${sel.cambio_turno} del ${fechaCorta(sel.cambio_fecha)}` : ""} y se quitan las horas extra.</div>
+            <div style={{ fontFamily: F, fontSize: 13.5, color: C.mut, lineHeight: 1.5 }}>Todo vuelve a como estaba: el turno regresa a la bolsa{sel.cogido_como === "apoyo_cambio" ? (sel.cambio_fecha === sel.fecha ? `, vuelves a tu ${sel.cambio_turno} de ese día` : `, recuperas tu ${sel.cambio_turno} del ${fechaCorta(sel.cambio_fecha)}`) : ""} y se quitan las horas extra.</div>
             <button onClick={soltar} disabled={busy} style={{ ...btnDark, fontSize: 17, opacity: busy ? 0.6 : 1 }}>{busy ? "Soltando…" : "Sí, lo suelto"}</button>
             <button onClick={cerrar} style={btnTexto}>No, me lo quedo</button>
           </>)}
