@@ -197,8 +197,8 @@ async function sumarPuntosWeb(b: any) {
 // Se reintenta solo mientras Meta no haya aprobado la plantilla; cada mensaje sale una vez.
 const GRAPH = "https://graph.facebook.com/v21.0";
 const MAPA = "https://www.google.com/maps/dir/?api=1&destination=Recao%2C%20Av.%20Jos%C3%A9%20Rodr%C3%ADguez%20de%20la%20Borbolla%20Camoy%C3%A1n%2010%2C%20Dos%20Hermanas&destination_place_id=ChIJl5tfbONxEg0Rlky1Oo80yQI";
-// Aprobada: recao_roscon_recogida (Meta la dejó como MARKETING). La de confirmación está en revisión en Meta.
-const PL_CONF = "recao_roscon_encargo", PL_HOY = "recao_roscon_recogida";
+// En uso (app_config): recao_roscon_confirmacion (UTILITY) y recao_roscon_aviso_dia (MARKETING). La franja va sin «de» delante.
+const PL_CONF = "recao_roscon_confirmacion", PL_HOY = "recao_roscon_aviso_dia";
 const BOTON_MAPA = { type: "BUTTONS", buttons: [{ type: "URL", text: "Cómo llegar", url: MAPA }] };
 // Texto transaccional y seco: si suena a promoción, Meta la rechaza como UTILITY
 const PLANTILLAS_WA = [
@@ -225,13 +225,16 @@ const telWa = (t: unknown) => { const d = String(t || "").replace(/\D/g, ""); re
 const nombreCorto = (n: unknown) => String(n || "").trim().split(/\s+/)[0] || "hola";
 const hoyMadrid = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
 const horaMadrid = () => Number(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Madrid" }).slice(0, 2));
+const franjaWa = (f: string) => franjaTxt(f).replace(/^de /, "");
 
 async function waPlantillas(b: any) {
   const c = await waCfg();
   if (!c.whatsapp_token || !c.whatsapp_waba_id) throw new Fallo("WhatsApp sin conectar", 400);
   const res = [];
   // b.plantillas: lista propia para probar variantes; b.ver: prefijo para consultar el estado
-  if (b?.ver) { const est = await graph(c.whatsapp_token, `${c.whatsapp_waba_id}/message_templates?fields=name,status,category,rejected_reason&name=${encodeURIComponent(b.ver)}&limit=20`); return { estado: est.d?.data || [] }; }
+  if (b?.ver) { const est = await graph(c.whatsapp_token, `${c.whatsapp_waba_id}/message_templates?fields=name,status,category,rejected_reason${b.texto ? ",components" : ""}&name=${encodeURIComponent(b.ver)}&limit=20`); return { estado: est.d?.data || [] }; }
+  // b.editar: {id, components, category?} → edita una plantilla ya creada (Meta la vuelve a revisar)
+  if (b?.editar?.id) { const { id, ...cuerpo } = b.editar; const r = await graph(c.whatsapp_token, String(id), cuerpo); return { ok: r.ok, respuesta: r.d }; }
   for (const p of (Array.isArray(b?.plantillas) ? b.plantillas : PLANTILLAS_WA)) {
     const r = await graph(c.whatsapp_token, `${c.whatsapp_waba_id}/message_templates`, p);
     res.push({ name: p.name, ok: r.ok, status: r.d?.status, error: r.d?.error?.error_user_msg || r.d?.error?.message });
@@ -279,14 +282,14 @@ async function waEnviar() {
   const { data: conf } = await sb.from("roscon_pedidos").select("id,nombre,telefono,codigo,franja,tanda_id").eq("estado", "pagado").is("wa_conf_estado", null).gt("pagado_at", hace48).order("pagado_at").limit(20);
   for (const p of conf || []) {
     const f = String(fecha.get(p.tanda_id) || "");
-    sumar("confirmado_" + await waUno(c, p, "wa_conf", c.roscon_wa_conf || PL_CONF, [nombreCorto(p.nombre), p.codigo, f ? fechaLarga(f) : "día elegido", franjaTxt(p.franja), await lineasTxt(p.id)]));
+    sumar("confirmado_" + await waUno(c, p, "wa_conf", c.roscon_wa_conf || PL_CONF, [nombreCorto(p.nombre), p.codigo, f ? fechaLarga(f) : "día elegido", franjaWa(p.franja), await lineasTxt(p.id)]));
   }
   // 2) Hoy recoges: el día de la recogida, de 10:00 a 20:00
   const h = horaMadrid();
   const ids = (tandas || []).filter((t: any) => t.fecha_recogida === hoy).map((t: any) => t.id);
   if (h >= 10 && h < 20 && ids.length) {
     const { data: hoyP } = await sb.from("roscon_pedidos").select("id,nombre,telefono,codigo,franja").eq("estado", "pagado").in("tanda_id", ids).is("wa_rec_estado", null).limit(40);
-    for (const p of hoyP || []) sumar("recogida_" + await waUno(c, p, "wa_rec", c.roscon_wa_hoy || PL_HOY, [nombreCorto(p.nombre), franjaTxt(p.franja), p.codigo]));
+    for (const p of hoyP || []) sumar("recogida_" + await waUno(c, p, "wa_rec", c.roscon_wa_hoy || PL_HOY, [nombreCorto(p.nombre), franjaWa(p.franja), p.codigo]));
   }
   return { ok: true, ...cuenta };
 }
