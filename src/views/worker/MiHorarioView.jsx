@@ -5,6 +5,7 @@ import { sb } from "../../lib/supabase.js";
 import { TURNOS, ymd, horasTurno, HORAS_FORMACION_ANTIGUA, horarioFormacion } from "../../lib/turnos.js";
 import { BOLSA_ACTIVA } from "../../lib/bolsa.js"; // BOLSA
 import { cargarFestivos, PLUS_FESTIVO_8H } from "../../lib/festivos.js"; // FESTIVOS
+import { cargarMisRefuerzos, refPorFecha, refHorario, refHoras, hTxtRef, REF_BG, REF_FG } from "../../lib/refuerzos.js"; // #274
 
 const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const DIAS = ["L","M","X","J","V","S","D"];
@@ -22,6 +23,7 @@ export function MiHorarioView({ user, dia }) {
   const [pend, setPend] = useState({}); // BOLSA: fecha → true si es un descanso compensatorio pendiente
   const [enBolsa, setEnBolsa] = useState({}); // #198: fecha → true si dirección ha sacado su turno a la bolsa sin quitarla
   const [fest, setFest] = useState({}); // FESTIVOS: fecha → { nombre, ambito }
+  const [refs, setRefs] = useState({}); // #274: fecha → [refuerzos que tiene ese día]
 
   const { first, days } = useMemo(() => {
     const first = new Date(cursor.y, cursor.m, 1);
@@ -40,6 +42,7 @@ export function MiHorarioView({ user, dia }) {
       const m = {}; const hf = {}; const hh = {}; rows.forEach(r => { m[r.fecha] = r.turno; if (r.turno === "Formación") { hf[r.fecha] = Number(r.horas_formacion ?? HORAS_FORMACION_ANTIGUA); if (r.formacion_inicio && r.formacion_fin) hh[r.fecha] = horarioFormacion(r.formacion_inicio, r.formacion_fin); } }); setMapa(m); setHorasFor(hf); setHorFor(hh); rows0 = m;
     } catch (e) { setMapa({}); }
     try { setFest(await cargarFestivos(desde, hasta)); } catch (e) { setFest({}); } // FESTIVOS
+    try { setRefs(refPorFecha(await cargarMisRefuerzos(user.id, desde, hasta))); } catch (e) { setRefs({}); } // #274
     if (BOLSA_ACTIVA) { // BOLSA
       try {
         const p = await sb.select("bolsa_turnos", `select=fecha&descanso_de=eq.${user.id}&estado=eq.abierto&sin_quitar=is.false&fecha=gte.${desde}&fecha=lte.${hasta}`);
@@ -52,6 +55,13 @@ export function MiHorarioView({ user, dia }) {
     }
   }, [cursor, user.id]);
   useEffect(() => { load(); }, [load]);
+  // #274: si dirección cambia o quita un refuerzo, el horario se actualiza solo (cada minuto y al volver a la app)
+  useEffect(() => {
+    const t = setInterval(load, 60000);
+    const v = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", v);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
+  }, [load]);
 
   const startOffset = (first.getDay() + 6) % 7;
   const hoy = ymd(new Date());
@@ -78,14 +88,17 @@ export function MiHorarioView({ user, dia }) {
           const esBolsa = !esPend && !!enBolsa[f]; // #198
           const esFoco = f === dia;
           const esFest = fest[f];
+          const rf = refs[f] || []; // #274
+          const soloRef = !def && rf.length > 0;
           return (
-            <div key={f} title={esPend ? "Descanso pendiente: lo trabajas hasta que alguien coja tu turno" : esBolsa ? "En bolsa · a la espera: sigues apuntada hasta que alguien lo coja" : esFest ? `Festivo: ${esFest.nombre}` : undefined} style={{ position: "relative", aspectRatio: "1", border: esPend ? "2px dashed #E0B94A" : esBolsa ? "2px dashed #2F6FB2" : esHoy ? `2px solid ${C.char}` : `1px solid ${C.brdL}`, borderRadius: 12, boxShadow: esFoco ? `0 0 0 3px ${C.gold}` : undefined, background: def ? def.bg : "#fff", color: def ? def.fg : C.mutL, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 2 }}>
+            <div key={f} title={esPend ? "Descanso pendiente: lo trabajas hasta que alguien coja tu turno" : esBolsa ? "En bolsa · a la espera: sigues apuntada hasta que alguien lo coja" : esFest ? `Festivo: ${esFest.nombre}` : undefined} style={{ position: "relative", aspectRatio: "1", border: esPend ? "2px dashed #E0B94A" : esBolsa ? "2px dashed #2F6FB2" : esHoy ? `2px solid ${C.char}` : `1px solid ${C.brdL}`, borderRadius: 12, boxShadow: esFoco ? `0 0 0 3px ${C.gold}` : undefined, background: def ? def.bg : soloRef ? REF_BG : "#fff", color: def ? def.fg : soloRef ? REF_FG : C.mutL, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 2 }}>
               {esFest && <span aria-label="Festivo" style={{ position: "absolute", top: 4, right: 4, width: 7, height: 7, borderRadius: 999, background: C.red }} />}
               <span style={{ fontFamily: F, fontSize: 12.5, fontWeight: 600, color: esFest && !def ? C.red : undefined }}>{d.getDate()}</span>
               {def && <span style={{ fontFamily: F, fontSize: 8.5, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{def.label}</span>}
               {def && mapa[f] === "Formación" && horFor[f] && <span style={{ fontFamily: F, fontSize: 8.5, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{horFor[f].replace(/:00/g, "")}</span>}
               {def && mapa[f] === "Formación" && <span style={{ fontFamily: F, fontSize: 8.5, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{String(horasFor[f] ?? HORAS_FORMACION_ANTIGUA).replace(".", ",")} h</span>}
               {def && def.horas && <span style={{ fontFamily: F, fontSize: 8.5, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{horaCorta(horasTurno(mapa[f], f))}</span>}
+              {rf.map((r) => <span key={r.id} style={{ fontFamily: F, fontSize: 8, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center", color: REF_FG, background: def ? REF_BG : undefined, borderRadius: 4, padding: def ? "1px 2px" : 0 }}>Ref. {horaCorta(refHorario(r).replace("–", "-"))}</span>)}
               {esPend && <span style={{ fontFamily: F, fontSize: 7.5, fontWeight: 700, lineHeight: 1, marginTop: 2, color: "#8A6410" }}>desc. pend.</span>}
               {esBolsa && <span style={{ fontFamily: F, fontSize: 7.5, fontWeight: 700, lineHeight: 1, marginTop: 2, color: "#1F4F85", textAlign: "center" }}>en bolsa</span>}
             </div>
@@ -101,6 +114,18 @@ export function MiHorarioView({ user, dia }) {
               <strong>{Number(x.slice(8))}</strong> · Formación{horFor[x] ? ` · ${horFor[x]}` : ""} · {String(horasFor[x]).replace(".", ",")} h
             </div>
           ))}
+        </div>
+      )}
+
+      {Object.keys(refs).length > 0 && ( // #274: refuerzos del mes, como un turno más
+        <div style={{ marginTop: 14, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "10px 12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, fontFamily: F, fontSize: 12.5, fontWeight: 700, color: C.char }}><span style={{ width: 8, height: 8, borderRadius: 999, background: REF_FG }} />Tus refuerzos</div>
+          {Object.keys(refs).sort().flatMap((x) => refs[x].map((r) => (
+            <div key={r.id} style={{ fontFamily: F, fontSize: 12.5, color: C.char, marginTop: 5 }}>
+              <strong>{Number(x.slice(8))}</strong> · Refuerzo {refHorario(r)} · {hTxtRef(refHoras(r))} h extra{r.nota ? <span style={{ color: C.mut }}> · {r.nota}</span> : ""}
+            </div>
+          )))}
+          <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 6, lineHeight: 1.4 }}>Son horas de más sobre tu horario. Se te apuntan como horas extra al terminar el refuerzo.</div>
         </div>
       )}
 

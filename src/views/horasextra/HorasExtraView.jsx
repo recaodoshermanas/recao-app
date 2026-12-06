@@ -5,6 +5,8 @@ import { F, SF, C, btnDark } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
 import { fechaLarga } from "../../lib/bolsa.js";
 import { card, seccion, btnTexto, ShiftChip, Hoja, Toast } from "../bolsa/BolsaUI.jsx";
+import { ymd } from "../../lib/turnos.js";
+import { cargarMisRefuerzos, refHorario, refHoras, REF_BG, REF_FG } from "../../lib/refuerzos.js"; // #274
 
 const PRECIO_HORA = 8; // € brutos por hora extra (el mismo que usa «Salarios del mes»)
 const hTxt = (n) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -29,6 +31,7 @@ export function HorasExtraView({ user, onCambio }) {
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [toast, setToast] = useState("");
+  const [refs, setRefs] = useState(null); // #274: horas extra de refuerzos (apuntadas y próximas)
 
   const cargar = useCallback(async () => {
     try {
@@ -38,6 +41,26 @@ export function HorasExtraView({ user, onCambio }) {
     } catch (e) { setError(true); setDias((x) => x || []); setMias((x) => x || []); }
   }, [onCambio]);
   useEffect(() => { cargar(); }, [cargar]);
+
+  // #274: las horas de los refuerzos se apuntan solas al terminar (tabla horas_extras, origen «refuerzo»).
+  // Si dirección cambia las horas o la persona, se corrige ese mismo apunte; aquí se ve tal cual está.
+  const cargarRefs = useCallback(async () => {
+    const h = new Date(); const desde = ymd(new Date(h.getFullYear(), h.getMonth() - 1, 1)); const hasta = ymd(new Date(h.getFullYear(), h.getMonth() + 2, 0));
+    try {
+      const [ap, pr] = await Promise.all([
+        sb.select("horas_extras", `select=id,fecha,horas,nota&usuario_id=eq.${user.id}&origen=eq.refuerzo&fecha=gte.${desde}&order=fecha.desc`),
+        cargarMisRefuerzos(user.id, ymd(h), hasta),
+      ]);
+      setRefs({ apuntadas: ap || [], proximas: (pr || []).filter((r) => !r.horas_extra_id) });
+    } catch (e) { setRefs((x) => x || { apuntadas: [], proximas: [] }); }
+  }, [user.id]);
+  useEffect(() => {
+    cargarRefs();
+    const t = setInterval(cargarRefs, 60000);
+    const v = () => { if (document.visibilityState === "visible") cargarRefs(); };
+    document.addEventListener("visibilitychange", v);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
+  }, [cargarRefs]);
 
   const avisar = (t) => { setToast(t); setTimeout(() => setToast(""), 2600); };
 
@@ -72,6 +95,36 @@ export function HorasExtraView({ user, onCambio }) {
             </div>
           );
         })}
+
+      {refs && (refs.apuntadas.length > 0 || refs.proximas.length > 0) && (<>
+        <div style={seccion}>Horas de tus refuerzos</div>
+        {refs.proximas.map((r) => (
+          <div key={`p${r.id}`} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
+              <div style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: C.char }}>{fechaLarga(r.fecha)}</div>
+              <span style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: "#F3EEE4", color: C.mut }}>Al terminar</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span style={{ fontFamily: F, fontSize: 12, fontWeight: 700, padding: "4px 11px", borderRadius: 999, background: REF_BG, color: REF_FG }}>Refuerzo {refHorario(r)}</span>
+              <span style={{ fontFamily: F, fontSize: 14, fontWeight: 600, color: C.char }}>+{hTxt(refHoras(r))} h</span>
+            </div>
+            {r.nota && <div style={{ fontFamily: F, fontSize: 13, color: C.mut }}>{r.nota}</div>}
+          </div>
+        ))}
+        {refs.apuntadas.map((x) => (
+          <div key={`a${x.id}`} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
+              <div style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: C.char }}>{fechaLarga(x.fecha)}</div>
+              <span style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 999, background: ESTADO.confirmada.bg, color: ESTADO.confirmada.fg }}>Apuntadas</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span style={{ fontFamily: F, fontSize: 12, fontWeight: 700, padding: "4px 11px", borderRadius: 999, background: REF_BG, color: REF_FG }}>{x.nota || "Refuerzo"}</span>
+              <span style={{ fontFamily: F, fontSize: 14, fontWeight: 600, color: C.char }}>+{hTxt(x.horas)} h{user.eventual ? ` · ${eur2(Number(x.horas) * PRECIO_HORA)}` : ""}</span>
+            </div>
+          </div>
+        ))}
+        <div style={{ fontFamily: F, fontSize: 12, color: C.mut, lineHeight: 1.45, padding: "0 4px" }}>Las horas de los refuerzos se apuntan solas cuando termina el refuerzo. No hace falta pedirlas.</div>
+      </>)}
 
       <Toast texto={toast} />
       {abierto && <Formulario dias={dias || []} onClose={() => setAbierto(false)} onListo={() => { setAbierto(false); avisar("Enviado a dirección"); cargar(); }} />}
