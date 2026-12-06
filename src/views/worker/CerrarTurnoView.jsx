@@ -325,7 +325,7 @@ export function CerrarTurnoView({ user }) {
             </>
           ) : (
             <>
-              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 4, lineHeight: 1.45 }}>Reporta cada producto que encuentres con «Reportar producto» (se envía al momento). Cuando termines la revisión de la zona, pulsa «Enviar revisión». Si no has encontrado nada, envíala igual.</div>
+              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 4, lineHeight: 1.45 }}>Reporta cada producto que encuentres con «Reportar caducidad» (se envía al momento). Cuando termines la revisión de la zona, pulsa «Enviar revisión». Si no has encontrado nada, envíala igual.</div>
               {cad.d ? <> {/* #273 */}
                 <ListaReportes reportes={cad.d.reportes} />
                 <ReportarProducto zonas={cad.d.zonas} zonaDia={cad.d.zona_dia} onHecho={(r) => r && cad.setD(r)} />

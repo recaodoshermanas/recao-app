@@ -61,7 +61,7 @@ const EN_TIENDA = [
   ...(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) <= ROSCONES_HASTA ? [{ id: "roscones", label: "Roscones de Reyes", Ico: IcoRoscon }] : []), // ROSCONES: solo en la campaña
   { id: "facturas", label: "Facturas", Ico: IcoFactura },
   { id: "revisar", label: "Turno anterior", Ico: IcoLista },
-  { id: "reportar", label: "Reportar producto", Ico: IcoCaducado }, // #273: revisión de caducidades del día + reportar (antes tarjeta en el inicio)
+  { id: "reportar", label: "Reportar caducidad", Ico: IcoCaducado }, // #273: revisión de caducidades del día + reportar (antes tarjeta en el inicio)
 ];
 const LO_TUYO = [
   { id: "horarios", label: "Horarios y fichajes", Ico: (p) => <IcoCalendar size={20} color={TOSTADO} sw={1.9} {...p} /> },
@@ -75,7 +75,7 @@ const LO_TUYO = [
   { id: "caja", label: "Caja", sub: "Cobrar mientras Epos no funciona", Ico: IcoCarrito, gris: true }, // #220: al final y en gris (solo se usa si cae Epos o internet)
 ];
 const GRIS_CAJA = "#757575"; // #220: fondo gris medio con texto blanco
-const TITULOS = { roscones: "Roscones de Reyes", pedido: "Hacer pedido", caja: "Caja", anadir: "Añadir producto", escanear: "Escanear producto", sincodigo: "Productos sin código", marcado: "Comprobar precio marcado", corregir: "Corregir productos marcados", documentos: "Mis documentos", horarios: "Horarios y fichajes", recepcion: "Recepcionar pedido", cerrar: "Mi turno", cubrir: "Turnos para cubrir", revisar: "Turno anterior", reportar: "Reportar producto", seguimiento: "Mi seguimiento", formacion: "Formación", cambio: "Cambiar turno", horasextra: "Horas extra", apoyo: "Tareas que te han dejado", vacaciones: "Mis vacaciones", facturas: "Facturas", cuenta: "Mi cuenta" };
+const TITULOS = { roscones: "Roscones de Reyes", pedido: "Hacer pedido", caja: "Caja", anadir: "Añadir producto", escanear: "Escanear producto", sincodigo: "Productos sin código", marcado: "Comprobar precio marcado", corregir: "Corregir productos marcados", documentos: "Mis documentos", horarios: "Horarios y fichajes", recepcion: "Recepcionar pedido", cerrar: "Mi turno", cubrir: "Turnos para cubrir", revisar: "Turno anterior", reportar: "Reportar caducidad", seguimiento: "Mi seguimiento", formacion: "Formación", cambio: "Cambiar turno", horasextra: "Horas extra", apoyo: "Tareas que te han dejado", vacaciones: "Mis vacaciones", facturas: "Facturas", cuenta: "Mi cuenta" };
 
 // A dónde lleva cada destino de la campana o del correo (?ir=…) en la organización nueva: [pantalla, pestaña]
 const DESTINOS = {

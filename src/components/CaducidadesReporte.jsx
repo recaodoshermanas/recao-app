@@ -171,14 +171,14 @@ export function ReportarProducto({ zonas, zonaDia, onHecho, nota, abrirDirecto }
   const hoy = hoyYmd();
   if (!form) return (
     <div style={{ marginTop: 10 }}>
-      <button type="button" onClick={() => { setForm(vacio()); setErr(""); setOk(""); }} style={{ width: "100%", padding: 11, borderRadius: 11, cursor: "pointer", fontFamily: F, fontSize: 14, fontWeight: 700, border: `1.5px solid ${ROJO}`, background: "#fff", color: ROJO }}>+ Reportar producto</button>
+      <button type="button" onClick={() => { setForm(vacio()); setErr(""); setOk(""); }} style={{ width: "100%", padding: 11, borderRadius: 11, cursor: "pointer", fontFamily: F, fontSize: 14, fontWeight: 700, border: `1.5px solid ${ROJO}`, background: "#fff", color: ROJO }}>+ Reportar caducidad</button>
       {ok && <div role="status" style={{ fontFamily: F, fontSize: 12.5, color: C.grn, fontWeight: 600, marginTop: 6 }}>✓ {ok}</div>}
       {nota && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 6 }}>{nota}</div>}
     </div>
   );
   return (
     <div style={{ marginTop: 10, background: "#FBF4F3", border: "1px solid #EDC9C3", borderRadius: 13, padding: 12 }}>
-      <div style={{ fontFamily: SF, fontSize: 16, color: C.char }}>Reportar producto</div>
+      <div style={{ fontFamily: SF, fontSize: 16, color: C.char }}>Reportar caducidad</div>
       <div style={lblS}>Producto</div>
       <BuscarProducto valor={form.prod} onElegir={(p) => set("prod", p)} />
       <div style={lblS}>Zona donde lo has encontrado</div>
