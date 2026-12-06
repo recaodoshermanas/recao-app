@@ -10,6 +10,7 @@ const lista = (xs) => (xs && xs.length ? xs.join(", ") : "—");
 const cierra = (ts) => new Date(ts).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const ESTADO = { abierto: "En la bolsa", cubierto: "Cubierto", sin_cubrir: "Sin cubrir" };
 
+// #271 (cambios): ya no se usa como tarjeta aparte; los refuerzos salen en la lista de Bolsa.jsx.
 export function Refuerzos() {
   const [l, setL] = useState(null);
   const [nuevo, setNuevo] = useState(false);
@@ -64,7 +65,7 @@ export function Refuerzos() {
   );
 }
 
-function NuevoRefuerzo({ onClose, onHecho }) {
+export function NuevoRefuerzo({ onClose, onHecho }) {
   const [f, setF] = useState({ fecha: "", ini: "", fin: "", nota: "" });
   const [busy, setBusy] = useState(false);
   const fallo = !f.fecha || !f.ini || !f.fin ? "Elige el día, la hora de inicio y la de fin"

@@ -13,7 +13,7 @@ import {
   hoyYmd, plazo, diasHasta, horaCorta, motivo,
 } from "../../lib/bolsa.js";
 import { card, seccion, btnNo, btnSi, btnTexto, ShiftChip, DateBlock, PlazoChip, Toast, Hoja, Fila, PreferenciaAvisos } from "../bolsa/BolsaUI.jsx";
-import { RefuerzosBolsa } from "../bolsa/RefuerzosBolsa.jsx"; // #271
+import { useRefuerzosBolsa, porFecha } from "../bolsa/RefuerzosBolsa.jsx"; // #271: refuerzos en la misma lista
 
 const tel = TELEFONO_DIRECCION.replace(/\s/g, "");
 
@@ -57,6 +57,7 @@ export function CubrirTurnosView({ user }) {
 
   const pendientes = useMemo(() => ofertas.filter(o => !o.rechazado), [ofertas]);
   const descartadas = useMemo(() => ofertas.filter(o => o.rechazado), [ofertas]);
+  const ref = useRefuerzosBolsa(); // #271
   const cerrar = () => { setSel(null); setPrev(null); setElegido(null); setFase(null); setMot(null); };
 
   const abrir = async (o) => {
@@ -119,8 +120,6 @@ export function CubrirTurnosView({ user }) {
         </div>
       </div>
 
-      <RefuerzosBolsa />
-
       {pend.map(p => (
         <div key={p.id} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 6, border: "1.5px dashed #E0B94A", background: "#FFFBF0" }}>
           <div style={{ fontFamily: SF, fontSize: 16, color: C.char }}>Descanso pendiente · {fechaLarga(p.fecha)}</div>
@@ -129,12 +128,13 @@ export function CubrirTurnosView({ user }) {
       ))}
 
       {loading ? <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 24 }}>Cargando…</div>
-        : pendientes.length === 0 ? (
+        : pendientes.length + ref.pend.length === 0 ? (
           <div style={{ ...card, flexDirection: "column", alignItems: "center", textAlign: "center", padding: 22, borderStyle: "dashed" }}>
             <div style={{ fontFamily: SF, fontSize: 17, color: C.char }}>Nada pendiente</div>
             <div style={{ fontFamily: F, fontSize: 13, color: C.mut }}>Te avisaremos si sale algún turno en tus días libres.</div>
           </div>
-        ) : pendientes.map(o => {
+        ) : [...pendientes, ...ref.pend.map(r => ({ ...r, _ref: true }))].sort(porFecha).map(o => {
+          if (o._ref) return ref.tarjeta(o); // #271
           const cambioDia = o.tipo === "apoyo_mismo_dia";
           const prio = (esApoyo || cambioDia) && o.prioridad_apoyo_hasta && new Date(o.prioridad_apoyo_hasta) > new Date();
           return (
@@ -168,9 +168,11 @@ export function CubrirTurnosView({ user }) {
         </div>
       )}
 
-      {mias.length > 0 && <>
+      {ref.desc.map(ref.descartado)}
+
+      {mias.length + ref.mios.length > 0 && <>
         <div style={seccion}>Turnos que estás cubriendo</div>
-        {mias.map(m => (
+        {[...mias, ...ref.mios.map(r => ({ ...r, _ref: true }))].sort(porFecha).map(m => m._ref ? ref.mio(m) : (
           <div key={m.id} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <DateBlock f={m.fecha} />
@@ -189,6 +191,7 @@ export function CubrirTurnosView({ user }) {
       </>}
 
       <PreferenciaAvisos email={emailOn} onChange={cambiarEmail} />
+      {ref.hoja}
       <Toast texto={toast} />
 
       {fase && sel && (

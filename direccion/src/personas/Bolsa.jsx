@@ -9,7 +9,7 @@ import { TURNOS_BOLSA, DIAS_ANTELACION, destinoDe, horarioDe, horasDe, fechaLarg
 import { Panel, Pestanas, Cargando, Avatar, avisar, ir, fechaCorta, useEquipo } from "../ui.jsx";
 import "./bolsa.css";
 import { useCobertura, NotaMes, Desglose } from "./CoberturaNota.jsx";
-import { Refuerzos } from "./Refuerzos.jsx"; // #271
+import { NuevoRefuerzo } from "./Refuerzos.jsx"; // #271: los refuerzos van en la misma lista que los turnos
 
 const corto = (n) => {
   const p = (n || "").trim().split(/\s+/);
@@ -33,6 +33,9 @@ export function Bolsa() {
   const [publicando, setPublicando] = useState(false);
   const cob = useCobertura(3);
   const [encargado, setEncargado] = useState("");
+  const [refs, setRefs] = useState([]); // #271 refuerzos (refuerzo_panel)
+  const [nuevoRef, setNuevoRef] = useState(false);
+  const [busyRef, setBusyRef] = useState(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -42,6 +45,8 @@ export function Bolsa() {
       ]);
       setOfertas(o || []);
       setResp(Object.fromEntries((r || []).map((x) => [x.id, x])));
+      const rf = await sb.rpc("refuerzo_panel", {}).catch(() => []);
+      setRefs(Array.isArray(rf) ? rf : []);
       const e = await sb.rpc("bolsa_encargado_leer").catch(() => null);
       setEncargado(typeof e === "string" ? e : "");
     } catch (e) { setOfertas((x) => x || []); avisar("No se ha podido cargar la bolsa", "mal"); }
@@ -55,6 +60,22 @@ export function Bolsa() {
   const abiertas = ofertas.filter((o) => o.estado === "abierto");
   const urgentes = abiertas.filter((o) => plazo(o.fecha).urgente);
   const cubiertas = ofertas.filter((o) => o.estado === "cubierto");
+  // #271: refuerzos que vienen (desde hoy), en la misma lista y en los contadores
+  const hoy = hoyYmd();
+  const refAb = refs.filter((r) => r.estado === "abierto" && r.fecha >= hoy);
+  const refCub = refs.filter((r) => r.estado === "cubierto" && r.fecha >= hoy);
+  const refUrg = refAb.filter((r) => plazo(r.fecha).urgente);
+  const porFecha = (a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.ini || a.turno || "").localeCompare(String(b.ini || b.turno || ""));
+  const listaAb = [...abiertas, ...refAb.map((r) => ({ ...r, _ref: true }))].sort(porFecha);
+  const listaCub = [...cubiertas, ...refCub.map((r) => ({ ...r, _ref: true }))].sort(porFecha);
+  const accionRef = async (fn, r, ok) => {
+    setBusyRef(r.id);
+    try { const x = await sb.rpc(fn, { p_id: r.id }); if (x && x.ok) { avisar(ok); cargar(); } else avisar("No se ha podido: " + ((x && x.motivo) || "error"), "mal"); }
+    catch (e) { avisar("No se ha podido", "mal"); }
+    setBusyRef(null);
+  };
+  const horasRef = (r) => String(r.horas).replace(".00", "").replace(".", ",");
+  const listaNombres = (xs) => (xs && xs.length ? xs.join(", ") : null);
   const cadenas = cubiertas.filter((o) => o.cadena_bolsa_id);
   const descansos = abiertas.filter((o) => o.origen === "descanso_comp" && !o.sin_quitar);
 
@@ -82,13 +103,11 @@ export function Bolsa() {
   return (
     <>
       <div className="grid sin-margen">
-        <div className="card c3 fkpi2"><h2>Publicados</h2><p className="num">{abiertas.length}</p><p className="sub">esperando a que alguien los coja</p></div>
-        <div className="card c3 fkpi2"><h2>Urgentes</h2><p className={`num${urgentes.length ? " down" : ""}`}>{urgentes.length}</p><p className="sub">a 10 días o menos sin cubrir</p></div>
-        <div className="card c3 fkpi2"><h2>Cubiertos</h2><p className="num">{cubiertas.length}</p><p className="sub">desde la bolsa, por venir</p></div>
+        <div className="card c3 fkpi2"><h2>Publicados</h2><p className="num">{abiertas.length + refAb.length}</p><p className="sub">esperando a que alguien los coja{refAb.length ? ` (${refAb.length} refuerzo${refAb.length > 1 ? "s" : ""})` : ""}</p></div>
+        <div className="card c3 fkpi2"><h2>Urgentes</h2><p className={`num${urgentes.length + refUrg.length ? " down" : ""}`}>{urgentes.length + refUrg.length}</p><p className="sub">a 10 días o menos sin cubrir</p></div>
+        <div className="card c3 fkpi2"><h2>Cubiertos</h2><p className="num">{cubiertas.length + refCub.length}</p><p className="sub">desde la bolsa, por venir{refCub.length ? ` (${refCub.length} refuerzo${refCub.length > 1 ? "s" : ""})` : ""}</p></div>
         <div className="card c3 fkpi2"><h2>Descansos pendientes</h2><p className="num">{descansos.length}</p><p className="sub">compensatorios aún sin cubrir</p></div>
       </div>
-
-      <Refuerzos />
 
       <div className="card">
         <div className="head">
@@ -132,12 +151,35 @@ export function Bolsa() {
         <div className="head">
           <div><h2>{tab === "abiertos" ? "Turnos en la bolsa" : tab === "cubiertos" ? "Cubiertos desde la bolsa" : ""}</h2>
             <p className="sub">{tab === "abiertos" ? "Quién puede, quién ha dicho que no y quién no ha contestado" : "Cambios en cadena, descansos y coberturas. «Anular» lo deshace todo y devuelve el turno a la bolsa."}</p></div>
-          <Pestanas valor={tab} onChange={setTab} etiqueta="Bolsa" opciones={[{ id: "abiertos", label: "En la bolsa", n: abiertas.length }, { id: "cubiertos", label: "Cubiertos", n: cubiertas.length }] } />
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Pestanas valor={tab} onChange={setTab} etiqueta="Bolsa" opciones={[{ id: "abiertos", label: "En la bolsa", n: listaAb.length }, { id: "cubiertos", label: "Cubiertos", n: listaCub.length }] } />
+            <button className="btn-p" onClick={() => setNuevoRef(true)} title="Una persona de más unas horas concretas. No cambia los turnos fijos ni la cobertura; se paga como horas extra.">Publicar refuerzo</button>
+          </div>
         </div>
 
-        {tab === "abiertos" && (abiertas.length === 0 ? <p className="empty">No hay turnos publicados ahora mismo.</p> : (
+        {tab === "abiertos" && (listaAb.length === 0 ? <p className="empty">No hay turnos publicados ahora mismo.</p> : (
           <div className="b-lista">
-            {[...urgentes, ...abiertas.filter((o) => !plazo(o.fecha).urgente)].map((o) => {
+            {listaAb.map((o) => {
+              if (o._ref) return ( // #271 refuerzo en la misma lista
+                <article key={`ref-${o.id}`} className={`b-oferta${plazo(o.fecha).urgente ? " urg" : ""}`}>
+                  <header>
+                    <div>
+                      <b className="b-f">Refuerzo · {fechaLarga(o.fecha)} · {o.ini}–{o.fin}</b>
+                      <div className="b-chips"><span className="b-dest ref">Refuerzo</span><small>{horasRef(o)} h extra</small><span className="b-dest neutro">Plantilla y eventuales</span></div>
+                    </div>
+                    <Plazo f={o.fecha} />
+                  </header>
+                  {o.nota && <p className="b-nota">{o.nota}</p>}
+                  <p className="b-origen">Se cierra {new Date(o.limite_en).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}. Se lo queda la primera que acepta; las horas se apuntan como extra al terminar.</p>
+                  <dl className="b-resp">
+                    <div><dt>Pueden</dt><dd>{listaNombres(o.pueden) || "Nadie libre a esas horas"}</dd></div>
+                    <div><dt>No pueden</dt><dd>{listaNombres(o.no_pueden) || "—"}</dd></div>
+                  </dl>
+                  <footer>
+                    <button className="btn-txt" disabled={busyRef === o.id} onClick={() => { if (window.confirm(`¿Retirar de la bolsa el refuerzo del ${fechaLarga(o.fecha)} (${o.ini}–${o.fin})?`)) accionRef("refuerzo_retirar", o, "Refuerzo retirado de la bolsa"); }}>Retirar de la bolsa</button>
+                  </footer>
+                </article>
+              );
               const r = resp[o.id] || { pueden: [], no_pueden: [], sin_responder: [] };
               const prio = destinoDe(o.turno) === "plantilla" && o.prioridad_apoyo_hasta && new Date(o.prioridad_apoyo_hasta) > new Date();
               const ot = origen(o);
@@ -171,7 +213,7 @@ export function Bolsa() {
           </div>
         ))}
 
-        {tab === "cubiertos" && (cubiertas.length === 0 ? <p className="empty">Todavía nadie ha cubierto turnos desde la bolsa.</p> : (
+        {tab === "cubiertos" && (listaCub.length === 0 ? <p className="empty">Todavía nadie ha cubierto turnos desde la bolsa.</p> : (
           <>
             {cadenas.length > 0 && (
               <>
@@ -202,7 +244,15 @@ export function Bolsa() {
               <table className="ranking b-tabla">
                 <thead><tr><th>Día</th><th>Turno</th><th>Quién</th><th>Cómo</th><th /></tr></thead>
                 <tbody>
-                  {cubiertas.map((o) => (
+                  {listaCub.map((o) => o._ref ? ( // #271 refuerzo cubierto
+                    <tr key={`ref-${o.id}`}>
+                      <td className="b-cap">{fechaCorta(o.fecha)}</td>
+                      <td><span className="b-dest ref">Refuerzo</span> <small>{o.ini}–{o.fin}</small></td>
+                      <td><span className="b-quien"><Avatar nombre={o.quien || "?"} size={22} />{corto(o.quien)}</span></td>
+                      <td className="b-como">refuerzo · +{horasRef(o)} h extra{o.horas_apuntadas ? " (apuntadas)" : ""}</td>
+                      <td className="r">{!o.horas_apuntadas && <button className="btn-txt peligro" disabled={busyRef === o.id} onClick={() => { if (window.confirm(`¿Anular el refuerzo de ${o.quien}? Se le avisa y, si aún hay plazo, vuelve a la bolsa.`)) accionRef("refuerzo_anular", o, "Anulado"); }}>Anular</button>}</td>
+                    </tr>
+                  ) : (
                     <tr key={o.id}>
                       <td className="b-cap">{fechaCorta(o.fecha)}</td>
                       <td><Turno t={o.turno} /></td>
@@ -220,6 +270,7 @@ export function Bolsa() {
       </div>
 
       {publicando && <Publicar onClose={() => setPublicando(false)} onHecho={() => { setPublicando(false); cargar(); }} />}
+      {nuevoRef && <NuevoRefuerzo onClose={() => setNuevoRef(false)} onHecho={() => { setNuevoRef(false); cargar(); }} />}
     </>
   );
 }

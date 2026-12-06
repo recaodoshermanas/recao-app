@@ -15,13 +15,14 @@ import { TarjetaFormacion, FormacionView } from "./Formacion.jsx"; // #79 formac
 import { TareasApoyoView, pendienteApoyo } from "../worker/TareasApoyoView.jsx"; // #199
 import { MisDocumentosView } from "../worker/MisDocumentosView.jsx"; // #207 copias firmadas en papel
 import { card, seccion, btnNo, btnSi, btnTexto, ShiftChip, DateBlock, PlazoChip, Toast, Hoja, PreferenciaAvisos } from "../bolsa/BolsaUI.jsx";
-import { RefuerzosBolsa } from "../bolsa/RefuerzosBolsa.jsx"; // #271
+import { useRefuerzosBolsa, porFecha } from "../bolsa/RefuerzosBolsa.jsx"; // #271: refuerzos en la misma lista
 
 const FILTROS = [
   { id: "todos", label: "Todos" },
   { id: "Apoyo 1", label: "Apoyo 1" },
   { id: "Apoyo 2", label: "Apoyo 2" },
   { id: "Apoyo 3", label: "Apoyo 3" },
+  { id: "Refuerzo", label: "Refuerzo" }, // #271
 ];
 const CLAVE_NORMA = "recao-bolsa-norma-vista";
 function leerNorma() { try { return window.localStorage.getItem(CLAVE_NORMA) === "1"; } catch (e) { return false; } }
@@ -110,7 +111,9 @@ export function EventualApp({ user }) {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
   }, [load]);
 
-  const pendientes = useMemo(() => ofertas.filter(o => !o.rechazado), [ofertas]);
+  const ref = useRefuerzosBolsa(); // #271
+  // #271: los refuerzos van en la misma lista que los turnos, ordenados por fecha
+  const pendientes = useMemo(() => [...ofertas.filter(o => !o.rechazado), ...ref.pend.map(r => ({ ...r, turno: "Refuerzo", _ref: true }))].sort(porFecha), [ofertas, ref.pend]);
   const descartadas = useMemo(() => ofertas.filter(o => o.rechazado), [ofertas]);
   const urgentes = pendientes.filter(o => plazo(o.fecha).urgente);
   const visibles = filtro === "todos" ? pendientes : pendientes.filter(o => o.turno === filtro);
@@ -250,7 +253,6 @@ export function EventualApp({ user }) {
         : loading ? <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 30 }}>Cargando…</div>
         : tab === "bolsa" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
-            <RefuerzosBolsa />
             {!normaVista ? (
               <div style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 10, padding: 16 }}>
                 <div style={{ fontFamily: SF, fontSize: 18, color: C.char }}>Cómo funciona la bolsa</div>
@@ -288,7 +290,7 @@ export function EventualApp({ user }) {
             ) : grupos.map(g => (
               <div key={g.titulo} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={seccion}>{g.titulo}</div>
-                {g.items.map(o => (
+                {g.items.map(o => o._ref ? ref.tarjeta(o) : (
                   <div key={o.id} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 12, border: plazo(o.fecha).urgente ? "1.5px solid #E9B9B0" : card.border }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                       <DateBlock f={o.fecha} />
@@ -324,6 +326,10 @@ export function EventualApp({ user }) {
                 ))}
               </div>
             )}
+            {ref.desc.map(ref.descartado) /* #271 */}
+            {ref.mios.length > 0 && <div style={seccion}>Mis refuerzos</div>}
+            {ref.mios.map(ref.mio)}
+            {ref.hoja}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
