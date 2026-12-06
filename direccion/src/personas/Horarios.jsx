@@ -13,6 +13,8 @@ const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", 
 const LIBRES = new Set(["Descanso", "Vacaciones", "Baja", "Permiso", "Formación", "Libre (debe)"]);
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 // #197: «vie 20 nov, 13:00» en hora de España
+// #274: mensaje de error de una función de la base de datos
+const errTxt = (e) => { const m = String((e && e.message) || ""); const mm = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); try { if (mm) return JSON.parse('"' + mm[1] + '"'); } catch (x) { /* noop */ } return ""; };
 const fechaHora = (ts) => (ts ? new Date(ts).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–");
 
 function huecosDe(filas) {
@@ -43,6 +45,7 @@ export function Horarios({ extra }) {
   const [deb, setDeb] = useState({ nomina: [], saldos: {}, marcas: [] }); // #197: días que debe cada persona de nómina
   const [sacando, setSacando] = useState(false);
   const [refz, setRefz] = useState({}); // #271: refuerzos cogidos de la semana ("uid|fecha" → [{ini, fin}])
+  const [refSel, setRefSel] = useState(null); // #274: refuerzo pulsado en una celda ({ ref, persona })
 
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => masDias(lunes, i)), [lunes]);
   const abierto = useRef(false);
@@ -212,7 +215,7 @@ export function Horarios({ extra }) {
             </thead>
             <tbody>
               {grupos.map((g) => (
-                <GrupoFilas key={g.id} g={g} dias={dias} mapa={mapa} hoy={hoy} onCelda={setCelda} pendiente={pendiente} horasFor={horasFor} horFor={horFor} sinQuitar={sinQuitar} devol={devol} refz={refz} />
+                <GrupoFilas key={g.id} g={g} dias={dias} mapa={mapa} hoy={hoy} onCelda={setCelda} pendiente={pendiente} horasFor={horasFor} horFor={horFor} sinQuitar={sinQuitar} devol={devol} refz={refz} onRef={(ref, persona) => setRefSel({ ref, persona })} />
               ))}
               <tr className="cobertura">
                 <th>Cobertura</th>
@@ -322,6 +325,14 @@ export function Horarios({ extra }) {
               </>
             );
           })()}
+          {/* #274: refuerzos de ese día y crear uno directamente (sin pasar por la bolsa) */}
+          {(refz[`${celda.persona.id}|${celda.fecha}`] || []).map((x) => (
+            <div key={x.id} className="hueco-acc">
+              <span><b>Refuerzo {x.ini}–{x.fin}</b> · {String(x.horas).replace(".", ",")} h extra{x.nota ? ` · ${x.nota}` : ""}</span>
+              <button className="btn-l" onClick={() => { setRefSel({ ref: x, persona: celda.persona }); setCelda(null); }}>Cambiar o quitar</button>
+            </div>
+          ))}
+          <NuevoRefuerzo persona={celda.persona} fecha={celda.fecha} onHecho={() => { setCelda(null); cargarSemana().catch(() => {}); }} />
           {mapa[`${celda.persona.id}|${celda.fecha}`] && (
             <button className="btn-l quitar" onClick={() => { guardar(celda.persona.id, celda.fecha, null); setCelda(null); }}>Quitar turno</button>
           )}
@@ -337,13 +348,119 @@ export function Horarios({ extra }) {
           onAsignar={async (uid) => { await guardar(uid, hueco.fecha, hueco.turno); setHueco(null); avisar("Turno asignado"); }} />
       )}
 
+      {refSel && <RefuerzoPanel sel={refSel} trab={trab} onClose={() => setRefSel(null)} onHecho={() => { setRefSel(null); cargarSemana().catch(() => {}); }} />}
+
       {verFestivos && <FestivosPanel onClose={() => setVerFestivos(false)} onCambio={cargarFest} />}
     </>
   );
 }
 
-const refTxt = (x) => `R ${x.ini.replace(":00", "")}–${x.fin.replace(":00", "")}`; // #271
-function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}, horFor = {}, sinQuitar = {}, devol = {}, refz = {} }) {
+const refTxt = (x) => `Refuerzo ${x.ini}–${x.fin}`; // #271 / #274: como un turno más
+const aMin = (x) => { const [h, m] = String(x || "").split(":").map(Number); return h * 60 + m; };
+const horasRef = (ini, fin) => String(Math.round(((aMin(fin) - aMin(ini)) / 60) * 100) / 100).replace(".", ",");
+const falloRef = (ini, fin) => (!ini ? "Falta la hora de inicio" : !fin ? "Falta la hora de fin" : aMin(fin) <= aMin(ini) ? "La hora de fin tiene que ser después de la de inicio" : aMin(ini) < 420 || aMin(fin) > 1380 ? "Tiene que estar entre las 7:00 y las 23:00" : "");
+function SelHora({ valor, onChange, opciones, label }) {
+  const ops = valor && !opciones.includes(valor) ? [...opciones, valor].sort() : opciones;
+  return <select value={valor} onChange={(e) => onChange(e.target.value)} aria-label={label}><option value="">–</option>{ops.map((x) => <option key={x} value={x}>{x.replace(/^0/, "")}</option>)}</select>;
+}
+
+// #274: crear un refuerzo para esta persona y este día, sin publicarlo en la bolsa
+function NuevoRefuerzo({ persona, fecha, onHecho }) {
+  const [abierto, setAbierto] = useState(false);
+  const [ini, setIni] = useState("");
+  const [fin, setFin] = useState("");
+  const [nota, setNota] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (!abierto) return (
+    <div className="hueco-acc">
+      <span>¿Necesitas que refuerce este día? Se le pone directamente, sin pasar por la bolsa, y se le pagan las horas como extra.</span>
+      <button className="btn-l" onClick={() => setAbierto(true)}>Añadir refuerzo</button>
+    </div>
+  );
+  const fallo = falloRef(ini, fin);
+  const crear = async () => {
+    setBusy(true); setErr("");
+    try {
+      await sb.rpc("refuerzo_dir_crear", { p_uid: persona.id, p_fecha: fecha, p_ini: ini, p_fin: fin, p_nota: nota.trim() || null });
+      avisar(`Refuerzo ${ini}–${fin} puesto a ${persona.nombre}. Se le avisa.`); onHecho();
+    } catch (e) { setErr(errTxt(e) || "No se ha podido crear el refuerzo"); }
+    setBusy(false);
+  };
+  return (
+    <div className="hueco-acc">
+      <span><b>Nuevo refuerzo</b> para {persona.nombre}. Mismas reglas que la bolsa: de 7:00 a 23:00, sin solaparse con su turno y con 12 h de descanso.</span>
+      <label>Empieza <SelHora valor={ini} onChange={(v) => { setIni(v); if (v && (!fin || aMin(fin) <= aMin(v))) setFin(HORAS_TIENDA.find((x) => aMin(x) >= Math.min(aMin(v) + 180, 1380)) || ""); }} opciones={HORAS_TIENDA.slice(0, -1)} label="Hora de inicio del refuerzo" /></label>
+      <label>Termina <SelHora valor={fin} onChange={setFin} opciones={HORAS_TIENDA.slice(1)} label="Hora de fin del refuerzo" /></label>
+      {!fallo && <span><b>{horasRef(ini, fin)} h</b> extra</span>}
+      <input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder="Nota (opcional)" aria-label="Nota del refuerzo" />
+      {(fallo && ini && fin) && <small role="alert">{fallo}</small>}
+      {err && <small role="alert">{err}</small>}
+      <button className="btn-p" disabled={!!fallo || busy} title={fallo || undefined} onClick={crear}>{busy ? "Guardando…" : "Crear refuerzo"}</button>
+    </div>
+  );
+}
+
+// #274: pulsar un refuerzo en Horarios → cambiar horas, cambiar persona o quitar a la persona
+function RefuerzoPanel({ sel, trab, onClose, onHecho }) {
+  const { ref: x, persona } = sel;
+  const [ini, setIni] = useState(x.ini);
+  const [fin, setFin] = useState(x.fin);
+  const [uid, setUid] = useState(persona.id);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const bloqueado = x.horas_apuntadas && x.mes_cerrado;
+  const fallo = falloRef(ini, fin);
+  const cambia = ini !== x.ini || fin !== x.fin || uid !== persona.id;
+  const otra = trab.find((u) => u.id === uid);
+  const guardar = async () => {
+    setBusy(true); setErr("");
+    try {
+      await sb.rpc("refuerzo_dir_editar", { p_id: x.id, p_ini: ini, p_fin: fin, p_uid: uid });
+      avisar(uid !== persona.id ? `Refuerzo pasado a ${otra ? otra.nombre : "otra persona"}. Se avisa a las dos.` : "Horas del refuerzo cambiadas. Se le avisa."); onHecho();
+    } catch (e) { setErr(errTxt(e) || "No se ha podido guardar"); }
+    setBusy(false);
+  };
+  const quitar = async () => {
+    if (!window.confirm(`¿Quitar a ${persona.nombre} de este refuerzo? Se le avisa y ${x.en_plazo ? "el refuerzo vuelve a la bolsa." : "queda «sin cubrir» (ya no hay plazo para la bolsa)."}`)) return;
+    setBusy(true); setErr("");
+    try {
+      const r = await sb.rpc("refuerzo_dir_quitar", { p_id: x.id });
+      avisar(r && r.en_bolsa ? "Quitada. El refuerzo vuelve a la bolsa." : "Quitada. El refuerzo queda sin cubrir."); onHecho();
+    } catch (e) { setErr(errTxt(e) || "No se ha podido quitar"); }
+    setBusy(false);
+  };
+  return (
+    <Panel titulo={`Refuerzo ${x.ini}–${x.fin}`} sub={`${persona.nombre} · ${fechaCorta(x.fecha)} · ${String(x.horas).replace(".", ",")} h extra${x.directo ? " · puesto por dirección" : ""}`} onClose={onClose}>
+      {x.nota && <p className="sub">Nota: {x.nota}</p>}
+      {bloqueado ? <p className="empty">Sus horas extra ya están apuntadas en un mes cerrado: no se puede cambiar.</p> : (
+        <>
+          {x.horas_apuntadas && <p className="sub">Ya se le han apuntado las horas extra. Si cambias las horas o la persona, se corrige ese mismo apunte (no se duplica).</p>}
+          <div className="hueco-acc">
+            <span><b>Horas</b></span>
+            <label>Empieza <SelHora valor={ini} onChange={setIni} opciones={HORAS_TIENDA.slice(0, -1)} label="Hora de inicio del refuerzo" /></label>
+            <label>Termina <SelHora valor={fin} onChange={setFin} opciones={HORAS_TIENDA.slice(1)} label="Hora de fin del refuerzo" /></label>
+            {!fallo && <span><b>{horasRef(ini, fin)} h</b> extra</span>}
+          </div>
+          <div className="hueco-acc">
+            <span><b>Persona</b></span>
+            <select value={uid} onChange={(e) => setUid(e.target.value)} aria-label="Persona que hace el refuerzo">
+              {[...trab].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((u) => <option key={u.id} value={u.id}>{u.nombre}{u.eventual ? " (eventual)" : ""}</option>)}
+            </select>
+          </div>
+          {fallo && <small role="alert">{fallo}</small>}
+          {err && <p role="alert" className="sub" style={{ color: "#A3362B", fontWeight: 700 }}>{err}</p>}
+          <div className="hueco-acc">
+            <button className="btn-p" disabled={!cambia || !!fallo || busy} onClick={guardar}>{busy ? "Guardando…" : "Guardar cambios"}</button>
+            {!x.horas_apuntadas && <button className="btn-l quitar" disabled={busy} onClick={quitar}>Quitar a {persona.nombre}</button>}
+          </div>
+          {!x.horas_apuntadas && <p className="sub">Si la quitas, {x.en_plazo ? "el refuerzo vuelve a la bolsa con sus avisos (hasta 2 horas antes de empezar)." : "queda «sin cubrir»: ya no hay plazo para la bolsa."}</p>}
+        </>
+      )}
+    </Panel>
+  );
+}
+function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}, horFor = {}, sinQuitar = {}, devol = {}, refz = {}, onRef }) {
   return (
     <>
       <tr className="grupo"><th colSpan={8}>{g.label}</th></tr>
@@ -361,8 +478,9 @@ function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}
                   {t ? (t === "Formación" ? (horFor[`${p.id}|${f}`] ? `F ${horarioFormacion(horFor[`${p.id}|${f}`].ini, horFor[`${p.id}|${f}`].fin).replace(/:00/g, "")}` : `F ${horasFor[`${p.id}|${f}`] ?? HORAS_FORMACION_ANTIGUA}h`) : ABREV[t] || t) : "+"}
                   {sinQuitar[`${p.id}|${f}`] && <small className="celda-tag">en bolsa</small>}
                   {devol[`${p.id}|${f}`] && <small className="celda-tag">devolución</small>}
-                  {(refz[`${p.id}|${f}`] || []).map((x) => <small key={x.id} className="celda-tag ref" title={`Refuerzo ${x.ini}–${x.fin}${x.nota ? " · " + x.nota : ""} (horas extra)`}>{refTxt(x)}</small>)}
                 </button>
+                {/* #274: el refuerzo sale como un turno más y se puede pulsar */}
+                {(refz[`${p.id}|${f}`] || []).map((x) => <button key={x.id} type="button" className="ref-turno" onClick={() => onRef && onRef(x, p)} title={`Refuerzo ${x.ini}–${x.fin}${x.nota ? " · " + x.nota : ""} (horas extra). Pulsa para cambiarlo o quitarlo`} aria-label={`${p.nombre}, ${fechaCorta(f)}: refuerzo ${x.ini}–${x.fin}`}>{refTxt(x)}</button>)}
               </td>
             );
           })}
