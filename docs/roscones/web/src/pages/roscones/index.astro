@@ -26,7 +26,7 @@ const faq = [
   ['¿Hasta cuándo puedo encargar?', 'Hasta 3 días antes de la recogida, a las 12:00 (por ejemplo, para el 5 de enero, hasta el 2 de enero a mediodía), o hasta que se llene el día. El obrador hornea por encargo y necesita ese margen: cuanto antes encargues, más fácil.'],
 ];
 ---
-<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo o Ferrero Rocher. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges sin colas." claseCuerpo="rr-cuerpo" landing>
+<Base titulo="Roscón de Reyes por encargo" descripcion="Encarga tu roscón de Reyes en Recao: tradicional o bañado en Lotus, Pistacho, Kinder, Happy Hippo o Ferrero Rocher. Lleno de premios: una tele, una bici, 100 € en efectivo… Pagas online y lo recoges en Recao." claseCuerpo="rr-cuerpo" landing>
   <section class="rr-hero">
     <header class="rr-cab"><img src="/marca/logo/recao-logo-cal.svg" alt="Recao" width="132" height="33" /></header>
     <div class="rr-hero-luz" aria-hidden="true"></div>
@@ -34,21 +34,21 @@ const faq = [
       <div class="rr-hero-txt">
         <span class="mono rr-kicker">Roscones de Reyes 2027</span>
         <h1>Parte tu roscón.<br />Llévate <span class="rr-rota" aria-live="off">{PREMIOS_ROTA.map((w, i) => <span class={i === 0 ? 'on' : ''}>{w}</span>)}</span></h1>
-        <p class="lead"><b id="rr-n-hero">59</b> premios escondidos dentro de los roscones. Encarga el tuyo —tradicional o bañado en Lotus, Pistacho, Kinder…—, págalo aquí y recógelo sin colas.</p>
+        <p class="lead"><b id="rr-n-hero">59</b> premios escondidos dentro de los roscones. Encarga el tuyo —tradicional o bañado en Lotus, Pistacho, Kinder…—, págalo aquí y recógelo el día que elijas.</p>
         <div class="rr-hero-ctas">
           <a class="btn rr-cta" href="#encargar" data-rr-evento="hero"><Icono n="tarta" />Encargar mi roscón</a>
           <a class="rr-ver-premios" href="#rr-premios-sec" data-rr-evento="ver-premios">Ver todos los premios ↓</a>
         </div>
         <p class="rr-cierre" id="rr-cierre" hidden></p>
         <ul class="rr-pills" aria-label="Lo que incluye">
-          <li><Icono n="reloj" />Recogida desde las 14:00, sin cola</li>
+          <li><Icono n="reloj" />Recogida desde las 14:00</li>
           <li><Icono n="tarjeta" />Tarjeta, Apple Pay o Google Pay</li>
           <li><Icono n="tarta" />Desde 25 €</li>
         </ul>
       </div>
       <div class="rr-escena" aria-hidden="true">
         <div class="rr-halo"></div>
-        <img class="rr-roscon-hero" src="/img/roscones/sabores/roscon-lotus.webp" alt="" width="760" height="623" fetchpriority="high" />
+        <img class="rr-roscon-hero" src="/img/roscones/sabores/roscon-lotus.webp?v=2" alt="" width="760" height="607" fetchpriority="high" />
         <span class="rr-interroga">?</span>
         {FOTOS_HERO.map(([f, t], i) => <figure class={'rr-foto rr-f' + i}><img src={`/img/roscones/premios/${f}.png`} alt="" loading={i < 3 ? 'eager' : 'lazy'} /><figcaption>{t}</figcaption></figure>)}
         <div class="rr-billete"><img src="/img/roscones/premios/billete-100.png" alt="" /><img src="/img/roscones/premios/billete-100.png" alt="" /><span>100 € en efectivo ×3</span></div>
@@ -105,7 +105,7 @@ const faq = [
 
           <section class="rr-paso" id="rr-p-franja" aria-labelledby="rr-l-fr">
             <h3 id="rr-l-fr"><span class="rr-num">3</span>¿A qué hora pasas?</h3>
-            <p class="rr-ayuda">Repartimos las recogidas por horas para que nadie haga cola. Si llegas más tarde de tu hora, te lo damos igual.</p>
+            <p class="rr-ayuda">Repartimos las recogidas por horas para tenerlo todo preparado. Si llegas más tarde de tu hora, te lo damos igual.</p>
             <div class="rr-franjas" id="rr-franjas" role="radiogroup" aria-labelledby="rr-l-fr"></div>
           </section>
 
@@ -139,7 +139,7 @@ const faq = [
       <ol class="rr-pasos3">
         <li><span class="pi"><Icono n="tarjeta" /></span><h3>Encargas y pagas</h3><p>Aquí mismo, en dos minutos. Te damos tu código de recogida al momento.</p></li>
         <li><span class="pi"><Icono n="calendario" /></span><h3>Lo hacemos para ti</h3><p>El obrador hornea y baña tu roscón para el día que elegiste.</p></li>
-        <li><span class="pi"><Icono n="recogida" /></span><h3>Lo recoges sin cola</h3><p>Desde las 14:00, directo al punto de encargos. Código, 4 cifras de tu teléfono y listo.</p></li>
+        <li><span class="pi"><Icono n="recogida" /></span><h3>Lo recoges a tu hora</h3><p>Desde las 14:00, directo al punto de encargos. Código, 4 cifras de tu teléfono y listo.</p></li>
       </ol>
     </div>
   </section>
