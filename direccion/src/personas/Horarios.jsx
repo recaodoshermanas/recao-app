@@ -301,9 +301,9 @@ export function Horarios({ extra }) {
                     <span><b>En la bolsa sin quitarla.</b> Si alguien lo coge, se le quita y queda en {esNom ? "«Libre (debe)»" : "«Descanso»"}. Si nadie lo coge, se cierra el {fechaHora(sq.limite_en)} y lo trabaja ella.</span>
                     <button className="btn-l" onClick={() => retirarSinQuitar(sq)}>Retirar de la bolsa</button>
                   </div>
-                ) : trabajo && f >= hoy && !celda.persona.eventual && !bolsa[`${f}|${t}`] && (
+                ) : trabajo && f >= hoy && !bolsa[`${f}|${t}`] && ( // #270: también eventuales
                   <div className="hueco-acc">
-                    <span>¿Pide cambiar este turno? Sale a la bolsa y ella sigue apuntada hasta que alguien lo coja. {esNom ? "Cobra nómina: si se lo cogen, debe el día." : "Cobra por horas: si se lo cogen, ese día no cobra."}</span>
+                    <span>¿Pide cambiar este turno? Sale a la bolsa y ella sigue apuntada hasta que alguien lo coja. {esNom ? "Cobra nómina: si se lo cogen, debe el día." : celda.persona.eventual ? "Es eventual: si se lo cogen, se le quita y ese día no cuenta en sus horas." : "Cobra por horas: si se lo cogen, ese día no cobra."}</span>
                     <button className="btn-p" disabled={sacando} onClick={() => sacarSinQuitar(uid, f)}>Sacar a la bolsa sin quitarla</button>
                   </div>
                 )}
