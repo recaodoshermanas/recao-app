@@ -132,9 +132,9 @@ function ProductoAMano({ onElegir, onVolver }) {
 }
 
 // Botón «Reportar producto» y su formulario. Se envía al momento.
-export function ReportarProducto({ zonas, zonaDia, onHecho, nota }) {
+export function ReportarProducto({ zonas, zonaDia, onHecho, nota, abrirDirecto }) {
   const vacio = () => ({ prod: null, zona: zonaDia || "", cantidad: "1", fecha: "", caso: null, foto: null });
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState(() => (abrirDirecto ? vacio() : null)); // #273: desde «En la tienda» se abre ya con el formulario
   const [err, setErr] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [procesando, setProcesando] = useState(false);
@@ -323,6 +323,35 @@ export function CaducidadesHoy({ onAbrirTurno }) {
       )}
       <ListaReportes reportes={d.reportes} />
       <ReportarProducto zonas={d.zonas} zonaDia={d.zona_dia} onHecho={(r) => r && setD(r)} nota="Si encuentras un producto caducado o que caduca en 2 días o menos, repórtalo aquí: se envía al momento y queda unido a la revisión de hoy." />
+    </div>
+  );
+}
+
+// #273 (cambio de Pablo): pantalla «Reportar producto» que se abre desde «En la tienda» en el inicio.
+// Arriba, la revisión del día (zona y si ya se ha enviado); debajo, el formulario con los cuatro casos y lo reportado hoy.
+export function ReportarProductoPantalla({ onAbrirTurno }) {
+  const { d, setD } = useCaducidadesHoy(true);
+  if (!d) return <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 30 }}>Cargando…</div>;
+  return (
+    <div style={{ padding: "14px 16px 28px", maxWidth: 540, margin: "0 auto" }}>
+      <div style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 16, padding: "13px 16px 14px" }}>
+        <div style={{ fontFamily: F, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, color: C.mutL }}>Caducidades de hoy</div>
+        {d.zona_dia ? (
+          <>
+            <div style={{ fontFamily: SF, fontSize: 17, color: C.char, marginTop: 4 }}>Revisión · {d.zona_dia}</div>
+            <div style={{ fontFamily: F, fontSize: 12.5, color: d.envio ? C.grn : C.mut, fontWeight: d.envio ? 700 : 500, marginTop: 3 }}>{d.envio ? `✓ Enviada a las ${d.envio.hora}${d.envio.quien ? ` por ${d.envio.quien}` : ""}` : "La revisión de esta mañana aún no se ha enviado."}</div>
+          </>
+        ) : <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 4 }}>Hoy no hay revisión de caducidades programada.</div>}
+        {(d.avisos || []).length > 0 && onAbrirTurno && (
+          <button type="button" onClick={onAbrirTurno} style={{ width: "100%", textAlign: "left", marginTop: 10, padding: "10px 12px", borderRadius: 11, border: `1.5px solid ${AMBAR}`, background: "#FDF6EA", cursor: "pointer", fontFamily: F, fontSize: 13, color: C.char }}>
+            <b>{d.avisos.length === 1 ? "1 producto a punto de caducar" : `${d.avisos.length} productos a punto de caducar`}</b> que te ha avisado el turno anterior. Revísalo en «Mi turno» →
+          </button>
+        )}
+      </div>
+      <div style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 16, padding: "4px 16px 14px", marginTop: 12 }}>
+        <ReportarProducto abrirDirecto zonas={d.zonas} zonaDia={d.zona_dia} onHecho={(r) => r && setD(r)} nota="Si encuentras un producto caducado o que caduca en 2 días o menos, repórtalo aquí: se envía al momento y queda unido a la revisión de hoy." />
+        <ListaReportes reportes={d.reportes} />
+      </div>
     </div>
   );
 }

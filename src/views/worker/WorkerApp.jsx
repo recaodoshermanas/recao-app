@@ -27,7 +27,7 @@ import { NovedadesEquipo } from "../../components/Novedades.jsx"; // NOVEDADES
 import { TarjetaFormacion, FormacionView } from "../eventual/Formacion.jsx"; // #101 formación en vídeo
 import { resumenFormacion } from "../../lib/formacion.js"; // #101
 import { AcogidaHoy } from "../../components/AcogidaHoy.jsx"; // #242
-import { CaducidadesHoy } from "../../components/CaducidadesReporte.jsx"; // #273
+import { ReportarProductoPantalla } from "../../components/CaducidadesReporte.jsx"; // #273
 import { RosconesTienda, ROSCONES_HASTA } from "../roscones/RosconesTienda.jsx"; // ROSCONES
 
 // Inicio de la plantilla (solicitud #10): «Mi turno», «Pendiente», novedades, «En la tienda» (diario) y «Lo tuyo» (de vez en cuando).
@@ -56,10 +56,12 @@ const PRODUCTO = [
   { id: "marcado", label: "Comprobar precio marcado", Ico: IcoEtiqueta }, // #72
 ];
 const IcoRoscon = (p) => <Ico {...p}><ellipse cx="12" cy="12" rx="9" ry="6" /><ellipse cx="12" cy="12" rx="3.2" ry="1.8" /><path d="M7 9.5l1 .8M11 7.4l.4 1M16 8.6l-.8.9M17.6 13l-1-.3M8 14.8l.9-.6" /></Ico>; // ROSCONES
+const IcoCaducado = (p) => <Ico {...p}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M9 2h6" /></Ico>; // #273
 const EN_TIENDA = [
   ...(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) <= ROSCONES_HASTA ? [{ id: "roscones", label: "Roscones de Reyes", Ico: IcoRoscon }] : []), // ROSCONES: solo en la campaña
   { id: "facturas", label: "Facturas", Ico: IcoFactura },
   { id: "revisar", label: "Turno anterior", Ico: IcoLista },
+  { id: "reportar", label: "Reportar producto", Ico: IcoCaducado }, // #273: revisión de caducidades del día + reportar (antes tarjeta en el inicio)
 ];
 const LO_TUYO = [
   { id: "horarios", label: "Horarios y fichajes", Ico: (p) => <IcoCalendar size={20} color={TOSTADO} sw={1.9} {...p} /> },
@@ -73,7 +75,7 @@ const LO_TUYO = [
   { id: "caja", label: "Caja", sub: "Cobrar mientras Epos no funciona", Ico: IcoCarrito, gris: true }, // #220: al final y en gris (solo se usa si cae Epos o internet)
 ];
 const GRIS_CAJA = "#757575"; // #220: fondo gris medio con texto blanco
-const TITULOS = { roscones: "Roscones de Reyes", pedido: "Hacer pedido", caja: "Caja", anadir: "Añadir producto", escanear: "Escanear producto", sincodigo: "Productos sin código", marcado: "Comprobar precio marcado", corregir: "Corregir productos marcados", documentos: "Mis documentos", horarios: "Horarios y fichajes", recepcion: "Recepcionar pedido", cerrar: "Mi turno", cubrir: "Turnos para cubrir", revisar: "Turno anterior", seguimiento: "Mi seguimiento", formacion: "Formación", cambio: "Cambiar turno", horasextra: "Horas extra", apoyo: "Tareas que te han dejado", vacaciones: "Mis vacaciones", facturas: "Facturas", cuenta: "Mi cuenta" };
+const TITULOS = { roscones: "Roscones de Reyes", pedido: "Hacer pedido", caja: "Caja", anadir: "Añadir producto", escanear: "Escanear producto", sincodigo: "Productos sin código", marcado: "Comprobar precio marcado", corregir: "Corregir productos marcados", documentos: "Mis documentos", horarios: "Horarios y fichajes", recepcion: "Recepcionar pedido", cerrar: "Mi turno", cubrir: "Turnos para cubrir", revisar: "Turno anterior", reportar: "Reportar producto", seguimiento: "Mi seguimiento", formacion: "Formación", cambio: "Cambiar turno", horasextra: "Horas extra", apoyo: "Tareas que te han dejado", vacaciones: "Mis vacaciones", facturas: "Facturas", cuenta: "Mi cuenta" };
 
 // A dónde lleva cada destino de la campana o del correo (?ir=…) en la organización nueva: [pantalla, pestaña]
 const DESTINOS = {
@@ -170,8 +172,6 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
 
         <AcogidaHoy />{/* #242: solo si hoy lleva a una trabajadora nueva en formación */}
 
-        <CaducidadesHoy onAbrirTurno={() => abrir("cerrar")} />{/* #273: revisión de caducidades del día y «Reportar producto» */}
-
         {pendiente.length > 0 && (
           <div style={{ ...caja, marginTop: 12 }}>
             <div style={{ fontFamily: F, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, color: C.red, padding: "11px 16px 4px" }}>Pendiente</div>
@@ -257,6 +257,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
       {screen === "cerrar" && <CerrarTurnoView user={user} />}
       {screen === "apoyo" && <TareasApoyoView onTerminar={() => setScreen("home")} />}
       {screen === "cubrir" && <CubrirTurnosView user={user} />}
+      {screen === "reportar" && <ReportarProductoPantalla onAbrirTurno={() => abrir("cerrar")} />}
       {screen === "revisar" && <RevisarTurnoView user={user} salidaRef={salidaRef} />}
       {screen === "seguimiento" && <Seguimiento user={user} pestana={pestana} />}
       {screen === "cambio" && <CambioTurnoView user={user} />}
