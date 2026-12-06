@@ -13,6 +13,7 @@ import {
   hoyYmd, plazo, diasHasta, horaCorta, motivo,
 } from "../../lib/bolsa.js";
 import { card, seccion, btnNo, btnSi, btnTexto, ShiftChip, DateBlock, PlazoChip, Toast, Hoja, Fila, PreferenciaAvisos } from "../bolsa/BolsaUI.jsx";
+import { RefuerzosBolsa } from "../bolsa/RefuerzosBolsa.jsx"; // #271
 
 const tel = TELEFONO_DIRECCION.replace(/\s/g, "");
 
@@ -117,6 +118,8 @@ export function CubrirTurnosView({ user }) {
             : <>Trabajas tu día libre y se te pagan <strong style={{ color: C.char }}>8 h extra</strong>. Si esa semana te quedas sin tu descanso, te proponemos otro día para descansar.</>}
         </div>
       </div>
+
+      <RefuerzosBolsa />
 
       {pend.map(p => (
         <div key={p.id} style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 6, border: "1.5px dashed #E0B94A", background: "#FFFBF0" }}>

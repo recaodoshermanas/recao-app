@@ -42,6 +42,7 @@ export function Horarios({ extra }) {
   const [formando, setFormando] = useState(null); // #138/#217: {ini, fin, horas} mientras se elige el horario de una formación
   const [deb, setDeb] = useState({ nomina: [], saldos: {}, marcas: [] }); // #197: días que debe cada persona de nómina
   const [sacando, setSacando] = useState(false);
+  const [refz, setRefz] = useState({}); // #271: refuerzos cogidos de la semana ("uid|fecha" → [{ini, fin}])
 
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => masDias(lunes, i)), [lunes]);
   const abierto = useRef(false);
@@ -60,6 +61,9 @@ export function Horarios({ extra }) {
       if (h.turno === "Formación") { hf[k] = Number(h.horas_formacion ?? HORAS_FORMACION_ANTIGUA); if (h.formacion_inicio && h.formacion_fin) hh[k] = { ini: h.formacion_inicio.slice(0, 5), fin: h.formacion_fin.slice(0, 5) }; }
     });
     setMapa(m); setHorasFor(hf); setHorFor(hh);
+    sb.rpc("refuerzo_horarios", { p_desde: lunes, p_hasta: masDias(lunes, 6) }).then((l) => {
+      const rz = {}; (Array.isArray(l) ? l : []).forEach((x) => { const k = `${x.usuario_id}|${x.fecha}`; (rz[k] = rz[k] || []).push(x); }); setRefz(rz);
+    }).catch(() => setRefz({}));
   }, [lunes]);
   const cargarProx = useCallback(async () => {
     const r = await sb.select("horarios", `select=usuario_id,fecha,turno&fecha=gte.${hoy}&fecha=lte.${masDias(hoy, 60)}`);
@@ -208,7 +212,7 @@ export function Horarios({ extra }) {
             </thead>
             <tbody>
               {grupos.map((g) => (
-                <GrupoFilas key={g.id} g={g} dias={dias} mapa={mapa} hoy={hoy} onCelda={setCelda} pendiente={pendiente} horasFor={horasFor} horFor={horFor} sinQuitar={sinQuitar} devol={devol} />
+                <GrupoFilas key={g.id} g={g} dias={dias} mapa={mapa} hoy={hoy} onCelda={setCelda} pendiente={pendiente} horasFor={horasFor} horFor={horFor} sinQuitar={sinQuitar} devol={devol} refz={refz} />
               ))}
               <tr className="cobertura">
                 <th>Cobertura</th>
@@ -338,7 +342,8 @@ export function Horarios({ extra }) {
   );
 }
 
-function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}, horFor = {}, sinQuitar = {}, devol = {} }) {
+const refTxt = (x) => `R ${x.ini.replace(":00", "")}–${x.fin.replace(":00", "")}`; // #271
+function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}, horFor = {}, sinQuitar = {}, devol = {}, refz = {} }) {
   return (
     <>
       <tr className="grupo"><th colSpan={8}>{g.label}</th></tr>
@@ -356,6 +361,7 @@ function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}
                   {t ? (t === "Formación" ? (horFor[`${p.id}|${f}`] ? `F ${horarioFormacion(horFor[`${p.id}|${f}`].ini, horFor[`${p.id}|${f}`].fin).replace(/:00/g, "")}` : `F ${horasFor[`${p.id}|${f}`] ?? HORAS_FORMACION_ANTIGUA}h`) : ABREV[t] || t) : "+"}
                   {sinQuitar[`${p.id}|${f}`] && <small className="celda-tag">en bolsa</small>}
                   {devol[`${p.id}|${f}`] && <small className="celda-tag">devolución</small>}
+                  {(refz[`${p.id}|${f}`] || []).map((x) => <small key={x.id} className="celda-tag ref" title={`Refuerzo ${x.ini}–${x.fin}${x.nota ? " · " + x.nota : ""} (horas extra)`}>{refTxt(x)}</small>)}
                 </button>
               </td>
             );

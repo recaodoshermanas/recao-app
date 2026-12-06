@@ -15,6 +15,7 @@ import { TarjetaFormacion, FormacionView } from "./Formacion.jsx"; // #79 formac
 import { TareasApoyoView, pendienteApoyo } from "../worker/TareasApoyoView.jsx"; // #199
 import { MisDocumentosView } from "../worker/MisDocumentosView.jsx"; // #207 copias firmadas en papel
 import { card, seccion, btnNo, btnSi, btnTexto, ShiftChip, DateBlock, PlazoChip, Toast, Hoja, PreferenciaAvisos } from "../bolsa/BolsaUI.jsx";
+import { RefuerzosBolsa } from "../bolsa/RefuerzosBolsa.jsx"; // #271
 
 const FILTROS = [
   { id: "todos", label: "Todos" },
@@ -249,6 +250,7 @@ export function EventualApp({ user }) {
         : loading ? <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 30 }}>Cargando…</div>
         : tab === "bolsa" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
+            <RefuerzosBolsa />
             {!normaVista ? (
               <div style={{ ...card, flexDirection: "column", alignItems: "stretch", gap: 10, padding: 16 }}>
                 <div style={{ fontFamily: SF, fontSize: 18, color: C.char }}>Cómo funciona la bolsa</div>

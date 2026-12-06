@@ -9,6 +9,7 @@ import { TURNOS_BOLSA, DIAS_ANTELACION, destinoDe, horarioDe, horasDe, fechaLarg
 import { Panel, Pestanas, Cargando, Avatar, avisar, ir, fechaCorta, useEquipo } from "../ui.jsx";
 import "./bolsa.css";
 import { useCobertura, NotaMes, Desglose } from "./CoberturaNota.jsx";
+import { Refuerzos } from "./Refuerzos.jsx"; // #271
 
 const corto = (n) => {
   const p = (n || "").trim().split(/\s+/);
@@ -86,6 +87,8 @@ export function Bolsa() {
         <div className="card c3 fkpi2"><h2>Cubiertos</h2><p className="num">{cubiertas.length}</p><p className="sub">desde la bolsa, por venir</p></div>
         <div className="card c3 fkpi2"><h2>Descansos pendientes</h2><p className="num">{descansos.length}</p><p className="sub">compensatorios aún sin cubrir</p></div>
       </div>
+
+      <Refuerzos />
 
       <div className="card">
         <div className="head">
