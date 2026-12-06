@@ -23,8 +23,10 @@ function comprimir(file, maxSide = 1200, quality = 0.55) {
 const VACIO = { foto: null, observacion: "", con_pegatina: null };
 const ROJO = "#B23A2C";
 
-export function CaducadosTarea({ lista, onChange }) {
+// #272: con «alGuardar» cada producto se envía al momento (revisión ya enviada); «nota» cambia el aviso de abajo
+export function CaducadosTarea({ lista, onChange, alGuardar, nota }) {
   const [form, setForm] = useState(null);
+  const [enviando, setEnviando] = useState(false);
   const [err, setErr] = useState("");
   const [procesando, setProcesando] = useState(false);
 
@@ -35,11 +37,17 @@ export function CaducadosTarea({ lista, onChange }) {
     try { const d = await comprimir(f); setForm((x) => ({ ...x, foto: d })); setErr(""); } catch { setErr("No se pudo procesar la foto. Prueba otra vez."); }
     setProcesando(false);
   };
-  const guardar = () => {
+  const guardar = async () => {
     if (!form.foto) { setErr("Falta la foto del producto"); return; }
     if (!form.observacion.trim()) { setErr("Escribe qué producto es y qué fecha tiene"); return; }
     if (form.con_pegatina === null) { setErr("Di si llevaba pegatina"); return; }
-    onChange([...lista, { foto: form.foto, observacion: form.observacion.replace(/\s+/g, " ").trim(), con_pegatina: form.con_pegatina }]);
+    const p = { foto: form.foto, observacion: form.observacion.replace(/\s+/g, " ").trim(), con_pegatina: form.con_pegatina };
+    if (alGuardar) {
+      setEnviando(true);
+      try { await alGuardar(p); setForm(null); setErr(""); } catch (e) { setErr((e && e.message) || "No se ha podido enviar. Prueba otra vez."); }
+      setEnviando(false); return;
+    }
+    onChange([...lista, p]);
     setForm(null); setErr("");
   };
   const quitar = (i) => onChange(lista.filter((_, k) => k !== i));
@@ -72,13 +80,13 @@ export function CaducadosTarea({ lista, onChange }) {
           <div style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: C.char, marginBottom: 6 }}>¿Llevaba pegatina?</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>{pegBtn(true, "Sí")}{pegBtn(false, "No")}</div>
           {err && <div style={{ fontFamily: F, fontSize: 12, color: ROJO, marginBottom: 8 }}>{err}</div>}
-          <button type="button" onClick={guardar} style={{ ...btnDark, fontSize: 14, padding: 11 }}>Guardar producto</button>
+          <button type="button" onClick={guardar} disabled={enviando} style={{ ...btnDark, fontSize: 14, padding: 11, opacity: enviando ? 0.5 : 1 }}>{alGuardar ? (enviando ? "Enviando…" : "Enviar producto") : "Guardar producto"}</button>
           <button type="button" onClick={() => { setForm(null); setErr(""); }} style={{ width: "100%", marginTop: 6, background: "none", border: "none", color: C.mut, fontFamily: F, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancelar</button>
         </div>
       ) : (
         <button type="button" onClick={() => { setForm({ ...VACIO }); setErr(""); }} style={{ width: "100%", padding: 10, borderRadius: 10, cursor: "pointer", fontFamily: F, fontSize: 13.5, fontWeight: 700, border: `1.5px solid ${ROJO}`, background: "#fff", color: ROJO }}>+ Añadir producto caducado</button>
       )}
-      {lista.length > 0 && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 6 }}>Se guardan al cerrar el turno.</div>}
+      {(nota || lista.length > 0) && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 6 }}>{nota || "Se guardan al cerrar el turno."}</div>}
     </div>
   );
 }

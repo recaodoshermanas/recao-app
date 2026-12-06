@@ -19,6 +19,8 @@ const chipExtra = { fontFamily: F, fontSize: 10.5, fontWeight: 700, textTransfor
 const AMBAR = "#C27C0E";
 const EST_BD = { hecha: "hecha", medias: "a_medias", noproc: "no_procedia", no: "no_hecha" };
 const fechaCortaX = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "numeric" });
+// #272: texto del error que devuelve la base de datos
+const errTxt = (e) => { const m = String((e && e.message) || ""); const mm = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); try { if (mm) return JSON.parse('"' + mm[1] + '"'); } catch (x) { /* noop */ } return m; };
 const grpLbl = { fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: C.mutL, margin: "2px 2px 10px" };
 
 export function CerrarTurnoView({ user }) {
@@ -62,6 +64,10 @@ export function CerrarTurnoView({ user }) {
   const [fichaAbierta, setFichaAbierta] = useState(null);
   const [pasadasCerradas, setPasadasCerradas] = useState([]);
   const [caducados, setCaducados] = useState([]); // #259: productos caducados de «Revisión de caducidades»
+  // #272: la revisión de caducidades de la mañana se envía en el momento (arriba, en «Ahora»)
+  const [revCad, setRevCad] = useState(null);
+  const [enviandoRev, setEnviandoRev] = useState(false);
+  const [msgRev, setMsgRev] = useState("");
   const partesOrigen = useMediasPartes(tareas.filter(t => t.origen).map(t => t.origen.id)); // #268
   const partesCerrado = useMediasPartes((yaCerrado || []).filter(it => it.estado === "a_medias").map(it => it.id)); // #268
 
@@ -97,10 +103,17 @@ export function CerrarTurnoView({ user }) {
     })();
   }, [user.id, fechaHoy, fechaTarde, ctx?.tarde_de_ayer]);
 
+  const cargarRev = useCallback(async (tn, ff) => {
+    setMsgRev("");
+    if (tn !== "mañana" || ff !== fechaHoy) { setRevCad(null); return null; }
+    try { const r = await sb.rpc("caducidades_revision_hoy", {}); const v = r && r.fecha === ff && r.tarea ? r : null; setRevCad(v); return v; } catch (e) { setRevCad(null); return null; }
+  }, [fechaHoy]);
+
   const load = useCallback(async (tn, f) => {
     const ff = f || fecha;
     const dw = isoDow(diaDe(ff));
     setLoading(true); setMsg("");
+    cargarRev(tn, ff);
     try {
       const ex = await sb.select("cierres_turno", `select=id&usuario_id=eq.${user.id}&fecha=eq.${ff}&turno=eq.${tn}`);
       if (ex[0]) {
@@ -132,7 +145,7 @@ export function CerrarTurnoView({ user }) {
       setEstado(st);
     } catch (e) { setMsg(e.message || "Error"); }
     setLoading(false);
-  }, [user.id, fecha, ctx]);
+  }, [user.id, fecha, ctx, cargarRev]);
 
   const cargarProv = useCallback(async (tn) => {
     try {
@@ -145,7 +158,7 @@ export function CerrarTurnoView({ user }) {
     const ff = f || (tn === "tarde" ? fechaTarde : fechaHoy);
     setFechaSel(ff); setTurno(tn); setModo("ver"); setExtras([]); setCaducados([]); load(tn, ff);
   };
-  const volver = () => { setFechaSel(null); setTurno(null); setModo("ver"); setTareas([]); setYaCerrado(null); setCajaCerrada(null); setExtras([]); setCaducados([]); setMsg(""); setApoyoDisp(null); };
+  const volver = () => { setRevCad(null); setFechaSel(null); setTurno(null); setModo("ver"); setTareas([]); setYaCerrado(null); setCajaCerrada(null); setExtras([]); setCaducados([]); setMsg(""); setApoyoDisp(null); };
 
   const abrirHojaExtra = async () => {
     setTxtExtra(""); setHojaExtra(true);
@@ -160,7 +173,24 @@ export function CerrarTurnoView({ user }) {
     setHojaExtra(false); setTxtExtra("");
   };
   const quitarExtra = (i) => setExtras((xs) => xs.filter((_, k) => k !== i));
-  const abrirCierre = () => { setMsg(""); const st = {}; tareas.forEach(t => { st[t.id] = { estado: null, nota: "" }; }); setEstado(st); setModo("cerrar"); };
+  const abrirCierre = async () => {
+    setMsg("");
+    const rv = await cargarRev(turno, fecha); // #272: por si la ha enviado otra compañera mientras tanto
+    const st = {}; tareas.forEach(t => { st[t.id] = (rv && rv.envio && esCaducidades(t)) ? { estado: "hecha", nota: "", enviada: true } : { estado: null, nota: "" }; });
+    setEstado(st); setModo("cerrar");
+  };
+  // #272: enviar la revisión (la primera vez, con o sin productos) o un producto más después
+  const enviarRevision = async (lista) => {
+    const r = await sb.rpc("caducidades_enviar", { p_caducados: lista });
+    if (r && r.tarea) setRevCad(r);
+    return r;
+  };
+  const pulsarEnviarRevision = async () => {
+    setEnviandoRev(true); setMsgRev("");
+    try { await enviarRevision(caducados); setCaducados([]); } catch (e) { setMsgRev(errTxt(e) || "No se ha podido enviar. Prueba otra vez."); }
+    setEnviandoRev(false);
+  };
+  const envioCad = revCad && revCad.envio;
   const apoyos = (apoyoDisp && apoyoDisp.apoyos) || [];
   const pasable = (t) => !t.origen && apoyos.length > 0 && ((apoyoDisp && apoyoDisp.pasables) || []).includes(t.id);
   const apoyoDe = (id) => apoyos.find(a => a.usuario_id === id);
@@ -236,8 +266,9 @@ export function CerrarTurnoView({ user }) {
       if (acoCierre.length) await guardarPartes(acoCierre, partes); // #242: el parte de la acogida, antes de cerrar
       // #259: cerrar_turno_v4 = cerrar_turno_v3 + los productos caducados (en la misma operación)
       // #268: cerrar_turno_v5 = cerrar_turno_v4 + lo marcado de la ficha en las tareas «A medias»
-      const p_caducados = tareas.some(esCaducidades) ? caducados : [];
-      const r = await sb.rpc("cerrar_turno_v5", { p_fecha: fecha, p_turno: turno, p_items: items, p_notas: null, p_caja, p_facturas, p_extras: extras, p_traspasos, p_obs_extras, p_caducados });
+      // #272: cerrar_turno_v6 = cerrar_turno_v5 + la revisión de caducidades ya enviada sale como hecha con su hora
+      const p_caducados = tareas.some(esCaducidades) && !envioCad ? caducados : [];
+      const r = await sb.rpc("cerrar_turno_v6", { p_fecha: fecha, p_turno: turno, p_items: items, p_notas: null, p_caja, p_facturas, p_extras: extras, p_traspasos, p_obs_extras, p_caducados });
       setCaducados([]);
       const fReal = (r && r.fecha) || fecha;
       if (fReal !== fecha) setFechaSel(fReal);
@@ -245,7 +276,7 @@ export function CerrarTurnoView({ user }) {
       setConfirmando(false);
       setModo("ver");
       await load(turno, fReal);
-    } catch (e) { const m = String(e.message || ""); const mm = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); let t = m; try { if (mm) t = JSON.parse('"' + mm[1] + '"'); } catch (x) { /* noop */ } setMsg(t || "Error al cerrar"); setConfirmando(false); }
+    } catch (e) { setMsg(errTxt(e) || "Error al cerrar"); setConfirmando(false); }
     setSaving(false);
   };
 
@@ -262,7 +293,47 @@ export function CerrarTurnoView({ user }) {
   // #257: botón «Cómo se hace» con la ficha de la tarea (si dirección la ha escrito)
   const fichaDe = (t) => fichas[t.origen ? t.origen.tarea_id : t.id];
   const comoSeHace = (t) => fichaDe(t) ? <div><BotonComoSeHace onClick={() => setFichaAbierta({ titulo: t.texto, ficha: fichaDe(t) })} /></div> : null;
-  const caducadosDe = (t) => esCaducidades(t) ? <CaducadosTarea lista={caducados} onChange={setCaducados} /> : null; // #259
+  const caducadosDe = (t) => !esCaducidades(t) ? null // #259
+    : envioCad ? <div style={{ fontFamily: F, fontSize: 12.5, color: C.grn, fontWeight: 700, marginTop: 6 }}>✓ Enviada a las {envioCad.hora}{envioCad.quien ? ` por ${envioCad.quien}` : ""}{(revCad.productos || []).length ? ` · ${revCad.productos.length} ${revCad.productos.length === 1 ? "producto" : "productos"}` : ""}</div>
+    : (revCad && !revCad.cerrada_en_cierre && modo === "ver") ? <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 6 }}>Hazla y envíala arriba, en «Ahora».</div>
+    : <CaducadosTarea lista={caducados} onChange={setCaducados} />;
+  // #272: bloque «Ahora» con la revisión de caducidades del día (turno de mañana de hoy)
+  const bloqueAhora = () => {
+    if (!revCad || !revCad.tarea || revCad.cerrada_en_cierre) return null;
+    if (yaCerrado && !envioCad) return null;
+    const prods = revCad.productos || [];
+    return (
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ ...grpLbl, color: C.goldSub }}>Ahora</div>
+        <div style={{ background: "#fff", border: `1.5px solid ${envioCad ? "#BFE6CC" : C.gold}`, borderRadius: 14, padding: "14px 14px 12px" }}>
+          <div style={{ fontFamily: SF, fontSize: 16, color: C.char }}>Revisión de caducidades · {revCad.tarea.zona || ""}</div>
+          {envioCad ? (
+            <>
+              <div style={{ fontFamily: F, fontSize: 13, color: C.grn, fontWeight: 700, marginTop: 6 }}>✓ Enviada a las {envioCad.hora}{envioCad.quien ? ` por ${envioCad.quien}` : ""}</div>
+              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 4, lineHeight: 1.45 }}>Si encuentras otro producto durante el turno, añádelo aquí: se envía al momento. En el cierre ya sale como hecha.</div>
+              {prods.length > 0 && <div style={{ marginTop: 10 }}>{prods.map((p) => (
+                <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, background: "#FAF8F4", border: `1px solid ${C.brdL}`, borderRadius: 11, padding: 8, marginBottom: 8 }}>
+                  {p.foto && <img src={p.foto} alt={`Foto de ${p.observacion}`} style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: F, fontSize: 13, color: C.char, overflowWrap: "anywhere" }}>{p.observacion}</div>
+                    <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, color: p.con_pegatina ? C.grn : "#B23A2C", marginTop: 2 }}>{p.con_pegatina ? "Llevaba pegatina" : "Sin pegatina"} · <span style={{ color: C.mut, fontWeight: 500 }}>enviado {p.hora}{p.quien ? ` · ${p.quien}` : ""}</span></div>
+                  </div>
+                </div>
+              ))}</div>}
+              <CaducadosTarea lista={[]} onChange={() => {}} alGuardar={async (p) => { try { await enviarRevision([p]); } catch (e) { throw new Error(errTxt(e) || "No se ha podido enviar"); } }} nota="Cada producto se envía en cuanto lo guardas." />
+            </>
+          ) : (
+            <>
+              <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 4, lineHeight: 1.45 }}>Cuando termines la revisión de la zona, añade los productos que hayas retirado y pulsa «Enviar revisión». Si no has encontrado nada, envíala igual.</div>
+              <CaducadosTarea lista={caducados} onChange={setCaducados} nota={caducados.length ? "Se envían al pulsar «Enviar revisión»." : null} />
+              {msgRev && <div style={{ fontFamily: F, fontSize: 12.5, color: C.red, marginTop: 8 }}>{msgRev}</div>}
+              <button type="button" onClick={pulsarEnviarRevision} disabled={enviandoRev} style={{ ...btnDark, fontSize: 15, padding: 13, marginTop: 12, opacity: enviandoRev ? 0.5 : 1 }}>{enviandoRev ? "Enviando…" : caducados.length ? `Enviar revisión (${caducados.length} ${caducados.length === 1 ? "producto" : "productos"})` : "Enviar revisión (sin productos)"}</button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
   const filaVer = (t) => (
     <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, background: "#fff", border: `1px solid ${t.origen ? AMBAR : C.brdL}`, borderRadius: 13, padding: "13px 14px", marginBottom: 9 }}>
       <span style={{ width: 20, height: 20, borderRadius: "999px", border: `2px solid ${t.origen ? AMBAR : C.brd}`, flexShrink: 0 }} />
@@ -286,6 +357,13 @@ export function CerrarTurnoView({ user }) {
     const done = st.estado === "hecha", no = st.estado === "no", alApoyo = st.estado === "apoyo", medias = st.estado === "medias", noproc = st.estado === "noproc";
     const ap = alApoyo ? apoyoDe(st.apoyo) : null;
     const puedePasar = pasable(t);
+    if (st.enviada && envioCad && esCaducidades(t)) return ( // #272: ya enviada: sale hecha, no se vuelve a marcar
+      <div key={t.id} style={{ background: "#fff", border: "1.5px solid #BFE6CC", borderRadius: 13, padding: "13px 14px", marginBottom: 9 }}>
+        <div style={{ fontFamily: F, fontSize: 14, color: C.char, fontWeight: 500 }}>{t.texto}</div>
+        {caducadosDe(t)}
+        <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 4 }}>Ya está enviada: cuenta como hecha y no hay que marcarla.</div>
+      </div>
+    );
     return (
       <div key={t.id} style={{ background: "#fff", border: `1.5px solid ${no ? C.red : done ? "#BFE6CC" : alApoyo ? C.blu : medias ? AMBAR : noproc ? C.mutL : t.origen ? AMBAR : C.brdL}`, borderRadius: 13, padding: "13px 14px", marginBottom: 9 }}>
         <div style={{ fontFamily: F, fontSize: 14, color: C.char, fontWeight: 500, marginBottom: 10 }}>{t.texto}{t.hora ? <span style={{ color: C.mut, fontSize: 12 }}> · {t.hora}</span> : null}{detalleDe(t)}{vieneDe(t)}{comoSeHace(t)}</div>
@@ -444,6 +522,7 @@ export function CerrarTurnoView({ user }) {
         : yaCerrado ? (
           <div>
             <div style={{ background: "#E7F3EC", color: "#1E7A46", fontFamily: SF, fontSize: 16, borderRadius: 14, padding: 14, marginBottom: 14, textAlign: "center" }}>Turno cerrado ✓</div>
+            {bloqueAhora()}
             {yaCerrado.map((it, i) => { const med = it.estado === "a_medias", np = it.estado === "no_procedia"; return (
               <div key={i} style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 13, padding: "11px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
                 <span style={{ width: 24, height: 24, borderRadius: 7, background: it.hecha ? C.grn : med ? "#FDF0D8" : np ? "#F0EADF" : "#FBEAE7", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -510,6 +589,7 @@ export function CerrarTurnoView({ user }) {
           </div>
         ) : modo === "ver" ? (
           <div>
+            {bloqueAhora()}
             <div style={{ fontFamily: F, fontSize: 13, color: C.mut, marginBottom: 14 }}>Estas son tus tareas de hoy. Ve haciéndolas y cierra el turno al final.</div>
             {medias.length > 0 && <div style={{ ...grpLbl, color: AMBAR }}>Vienen a medias del turno anterior</div>}
             {medias.map(filaVer)}
@@ -666,7 +746,7 @@ export function CerrarTurnoView({ user }) {
               </div>
             )}
 
-            {caducados.length > 0 && tareas.some(esCaducidades) && (
+            {caducados.length > 0 && !envioCad && tareas.some(esCaducidades) && (
               <div style={{ marginBottom: 14 }}>
                 <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: C.mutL, marginBottom: 8 }}>Productos caducados</div>
                 {caducados.map((x, i) => (

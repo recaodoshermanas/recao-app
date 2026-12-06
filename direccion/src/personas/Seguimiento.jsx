@@ -183,6 +183,16 @@ function PartesTarea({ inf, i, fotos, verGrande }) {
 
 const PERIODOS = [{ id: "7", label: "7 días" }, { id: "30", label: "30 días" }, { id: "90", label: "90 días" }];
 
+// #272: en «Revisión de caducidades», a qué hora se envió y qué productos se reportaron
+function caducTarea(cd, i) {
+  if (!cd || !/^revisi[oó]n de caducidades/i.test(i.tarea_texto || "")) return null;
+  const l = cd.productos || [];
+  return <>
+    {cd.envio && <small>Enviada en el momento a las {cd.envio.hora}{cd.envio.quien ? ` por ${cd.envio.quien}` : ""}</small>}
+    {l.length === 0 ? (cd.envio ? <small>Sin productos reportados</small> : null) : l.map((p, k) => <small key={k}>· {p.observacion} — {p.con_pegatina ? "con pegatina" : "sin pegatina"} · {p.hora}{p.quien ? ` · ${p.quien}` : ""}{p.decisiones ? " · a Decisiones" : ""}</small>)}
+  </>;
+}
+
 function Cierres({ foco, quitarFoco }) {
   const hoy = hoyStr();
   const { equipo } = useEquipo();
@@ -195,6 +205,7 @@ function Cierres({ foco, quitarFoco }) {
   const [tareaAb, setTareaAb] = useState(null); // #265: tarea desplegada («cierre-item»)
   const [fotosInc, setFotosInc] = useState({}); // #265: fotos de cada incidencia, se cargan al desplegar
   const [fotoGrande, setFotoGrande] = useState(null);
+  const [caduc, setCaduc] = useState({}); // #272: revisión de caducidades (hora de envío y productos) por cierre
   const abrirTarea = (c, i) => {
     const k = `${c.id}-${i.id}`;
     if (tareaAb === k) { setTareaAb(null); return; }
@@ -214,6 +225,8 @@ function Cierres({ foco, quitarFoco }) {
       const r = await sb.select("cierres_turno", q); setFilas(r); if (foco && r[0]) setAbierto(r[0].id);
       // #202: verificación del turno siguiente y proveedores del turno (si falla, la fila sale con «—»)
       setInfo({});
+      setCaduc({});
+      if (r.length) sb.rpc("seg_caducidades_cierres", { p_ids: r.map((c) => c.id) }).then((l) => setCaduc(Object.fromEntries((l || []).map((x) => [x.cierre_id, x])))).catch(() => {});
       if (r.length) sb.rpc("seg_turnos_info", { p_ids: r.map((c) => c.id) }).then((l) => setInfo(Object.fromEntries((l || []).map((x) => [x.cierre_id, x])))).catch(() => {});
     } catch (e) { setFilas([]); }
   }, [dias, uid, hoy, foco]);
@@ -295,7 +308,7 @@ function Cierres({ foco, quitarFoco }) {
                         )}
                         {it.length > 0 && (
                           <ul className="checklist ver">
-                            {it.map((i, k) => { const e = EST[estDe(i)]; const nMal = nMalDe(info[c.id], i); const ab = tareaAb === `${c.id}-${i.id}`; return <li key={k} className={`${e.cls} tarea-desp${ab ? " ab" : ""}`} role="button" tabIndex={0} aria-expanded={ab} onClick={() => abrirTarea(c, i)} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrirTarea(c, i); } }}><span>{e.ico}</span><div>{i.tarea_texto}{horaTareaDe(i) && ` · hecha · ${horaTareaDe(i)}`}{nMal > 0 && <em className="partes-mal-n">{nMal === 1 ? "1 parte mal" : `${nMal} partes mal`}</em>}{i.origen_item_id ? <small>Venía a medias del turno anterior</small> : null}{e.cls === "medias" && (mediasDe(i) ? <MediasPartes p={mediasDe(i)} /> : <small>A medias · queda: “{i.justificacion}”</small>)}{paqTarea(i)}{e.cls === "noproc" && <small>No procedía</small>}{e.cls === "no" && i.justificacion && <small>“{i.justificacion}”</small>}{obsTarea(i)}{verifTarea(info[c.id], i)}{ab && <PartesTarea inf={info[c.id]} i={i} fotos={fotosInc} verGrande={setFotoGrande} />}</div></li>; })}
+                            {it.map((i, k) => { const e = EST[estDe(i)]; const nMal = nMalDe(info[c.id], i); const ab = tareaAb === `${c.id}-${i.id}`; return <li key={k} className={`${e.cls} tarea-desp${ab ? " ab" : ""}`} role="button" tabIndex={0} aria-expanded={ab} onClick={() => abrirTarea(c, i)} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrirTarea(c, i); } }}><span>{e.ico}</span><div>{i.tarea_texto}{horaTareaDe(i) && ` · hecha · ${horaTareaDe(i)}`}{nMal > 0 && <em className="partes-mal-n">{nMal === 1 ? "1 parte mal" : `${nMal} partes mal`}</em>}{i.origen_item_id ? <small>Venía a medias del turno anterior</small> : null}{e.cls === "medias" && (mediasDe(i) ? <MediasPartes p={mediasDe(i)} /> : <small>A medias · queda: “{i.justificacion}”</small>)}{paqTarea(i)}{caducTarea(caduc[c.id], i)}{e.cls === "noproc" && <small>No procedía</small>}{e.cls === "no" && i.justificacion && <small>“{i.justificacion}”</small>}{obsTarea(i)}{verifTarea(info[c.id], i)}{ab && <PartesTarea inf={info[c.id]} i={i} fotos={fotosInc} verGrande={setFotoGrande} />}</div></li>; })}
                           </ul>
                         )}
                         {it.length > 0 && <p className="sub resumen-cierre">{hechas} hechas · {est.a_medias} a medias · {est.no_hecha} no hechas · {est.no_procedia} no procedía{ex.length ? ` · +${ex.length} extra` : ""}</p>}
