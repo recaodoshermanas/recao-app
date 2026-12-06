@@ -36,6 +36,7 @@ const DESTINO = {
   formacion_nueva: "formacion", formacion_recordatorio: "formacion", formacion_21d: "formacion_admin",
   candidata_respuesta: "candidatos", // #212: respuesta de una candidata al WhatsApp → su ficha en Selección
   acogida_creada: "candidatos", acogida_repaso: "candidatos", // #230: la ficha de la acogida en Selección → Acogida (panel)
+  caducidad_turno: "turno", // #273: producto a punto de caducar → «Mi turno»
   tec_te_toca: "solicitudes_tec", tec_estado: "solicitudes_tec", tec_comentario: "solicitudes_tec", tec_nueva: "solicitudes_tec",
 };
 

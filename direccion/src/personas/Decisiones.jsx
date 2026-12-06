@@ -198,7 +198,7 @@ function Tarjeta({ x, busy, acciones, verFotos }) {
     <div className="card dec-card">
       {cab(x.tarea)}
       {x.caducado /* #259: producto caducado sin pegatina; el turno es el de la revisión anterior de esa zona */
-        ? <p className="dec-linea">Revisión anterior de la zona: {turnoTxt.toLowerCase()} · la cerró <b>{x.quien || "—"}</b> · lo encontró <b>{x.reporta || "—"}</b>{x.fotos ? `, con ${x.fotos === 1 ? "1 foto" : `${x.fotos} fotos`}` : ""}</p>
+        ? <p className="dec-linea">Revisión de la zona que cuenta: {turnoTxt.toLowerCase()} · responsable <b>{x.quien || "—"}</b> · lo encontró <b>{x.reporta || "—"}</b>{x.fotos ? `, con ${x.fotos === 1 ? "1 foto" : `${x.fotos} fotos`}` : ""}</p>
         : <p className="dec-linea">{turnoTxt} · lo dejó sin hacer <b>{x.quien || "—"}</b> · lo reportó <b>{x.reporta || "—"}</b>{x.fotos ? `, con ${x.fotos === 1 ? "1 foto" : `${x.fotos} fotos`}` : ""}</p>}
       {x.comentario && <p className="dec-cita" style={{ whiteSpace: "pre-line" }}>“{x.comentario}”</p>}
       <Pruebas x={x} conFotos verFotos={verFotos} />

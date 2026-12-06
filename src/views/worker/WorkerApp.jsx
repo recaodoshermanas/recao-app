@@ -27,6 +27,7 @@ import { NovedadesEquipo } from "../../components/Novedades.jsx"; // NOVEDADES
 import { TarjetaFormacion, FormacionView } from "../eventual/Formacion.jsx"; // #101 formación en vídeo
 import { resumenFormacion } from "../../lib/formacion.js"; // #101
 import { AcogidaHoy } from "../../components/AcogidaHoy.jsx"; // #242
+import { CaducidadesHoy } from "../../components/CaducidadesReporte.jsx"; // #273
 import { RosconesTienda, ROSCONES_HASTA } from "../roscones/RosconesTienda.jsx"; // ROSCONES
 
 // Inicio de la plantilla (solicitud #10): «Mi turno», «Pendiente», novedades, «En la tienda» (diario) y «Lo tuyo» (de vez en cuando).
@@ -76,7 +77,8 @@ const TITULOS = { roscones: "Roscones de Reyes", pedido: "Hacer pedido", caja: "
 
 // A dónde lleva cada destino de la campana o del correo (?ir=…) en la organización nueva: [pantalla, pestaña]
 const DESTINOS = {
-  avisos: ["seguimiento", "avisos"], seguimiento: ["seguimiento", null], fichajes: ["horarios", "fichajes"], horario: ["horarios", "horarios"],
+  avisos: ["seguimiento", "avisos"], seguimiento: ["seguimiento", null], turno: ["cerrar"], // #273: aviso «Producto a punto de caducar» → Mi turno
+  fichajes: ["horarios", "fichajes"], horario: ["horarios", "horarios"],
   roscones: ["roscones"], vacaciones: ["vacaciones"], cambio: ["cambio"], horasextra: ["horasextra"], recepcion: ["recepcion"], tareas_apoyo: ["apoyo"], documentos: ["documentos"], cuenta: ["cuenta"], formacion: ["formacion"],
   ...(BOLSA_ACTIVA ? { cubrir: ["cubrir"] } : {}),
 };
@@ -167,6 +169,8 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
         </button>
 
         <AcogidaHoy />{/* #242: solo si hoy lleva a una trabajadora nueva en formación */}
+
+        <CaducidadesHoy onAbrirTurno={() => abrir("cerrar")} />{/* #273: revisión de caducidades del día y «Reportar producto» */}
 
         {pendiente.length > 0 && (
           <div style={{ ...caja, marginTop: 12 }}>
