@@ -19,6 +19,21 @@ const sinTienda = (u) => u.rol === "admin" || u.rol === "colaborador";
 const tipoDe = (u) => (u.rol === "admin" ? "Dirección" : u.rol === "colaborador" ? "Sin puesto en tienda" : u.eventual ? "Eventual" : (u.tipo_turno || u.jornada) === "principal" ? "Principal" : (u.tipo_turno || u.jornada) === "apoyo" ? "Apoyo" : "Equipo");
 const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD" };
 const ultimoDia = (a, m) => new Date(a, m, 0).getDate();
+// #274: los refuerzos (horas extra de la bolsa o puestos por dirección) se ven como un turno más
+const REF_ESTILO = { background: "color-mix(in srgb, #2E8C8C 22%, transparent)", color: "#0a5757" };
+const REF_ANILLO = "inset 0 0 0 2px #2E8C8C";
+const cargarRefuerzos = (desde, hasta) => sb.rpc("refuerzo_horarios", { p_desde: desde, p_hasta: hasta }).then((l) => {
+  const m = {}; (Array.isArray(l) ? l : []).forEach((x) => { ((m[x.usuario_id] ||= {})[x.fecha] ||= []).push(x); }); return m;
+}).catch(() => ({}));
+const refTxt = (rs) => (rs || []).map((x) => `Refuerzo ${x.ini}–${x.fin}`).join(" · ");
+// Casilla de la tira de días: turno y/o refuerzo
+const casilla = (f, t, rs) => {
+  const inf = t && TURNOS[t]; const hayR = rs && rs.length > 0;
+  const txt = t ? (hayR ? `${ABREV[t] || t}+R` : ABREV[t]) : hayR ? "R" : "·";
+  const style = inf ? { background: inf.bg, color: inf.fg, ...(hayR ? { boxShadow: REF_ANILLO } : {}) } : hayR ? REF_ESTILO : undefined;
+  const title = `${fechaCorta(f)}: ${[t, hayR ? refTxt(rs) : ""].filter(Boolean).join(" + ") || "sin turno"}`;
+  return { txt, style, title };
+};
 const pctTxt = (v) => (v == null ? "–" : `${Math.round(n0(v) * 100)} %`);
 
 // extra puede ser "formacion" o "formacion:<id de la persona>" (desde el aviso de 21 días)
@@ -53,11 +68,12 @@ export function Equipo({ user, extra }) {
 const finMes = (ym) => `${ym}-${String(ultimoDia(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)))).padStart(2, "0")}`;
 const sumaMes = (ym, d) => { const t = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1 + d; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
 const esTrabajo = (t) => { const k = TURNOS[t]?.tipo; return k === "completo" || k === "apoyo"; };
-function MesPersona({ uid, hoy, turnos, pedir }) {
+function MesPersona({ uid, hoy, turnos, refs, pedir }) {
   const [ym, setYm] = useState(hoy.slice(0, 7));
   useEffect(() => { pedir(ym); }, [ym, pedir]);
   const datos = turnos[ym];
   const mapa = datos?.[uid] || {};
+  const rmapa = refs?.[ym]?.[uid] || {};
   const n = Object.values(mapa).filter(esTrabajo).length;
   const a = Number(ym.slice(0, 4)); const m = Number(ym.slice(5, 7));
   const vacios = (new Date(a, m - 1, 1).getDay() + 6) % 7;
@@ -73,10 +89,11 @@ function MesPersona({ uid, hoy, turnos, pedir }) {
         {["L", "M", "X", "J", "V", "S", "D"].map((d, i) => <i key={i} className="te-mes-dow">{d}</i>)}
         {Array.from({ length: vacios }, (_, i) => <i key={"v" + i} />)}
         {Array.from({ length: ultimoDia(a, m) }, (_, i) => {
-          const f = `${ym}-${String(i + 1).padStart(2, "0")}`; const t = mapa[f]; const inf = t && TURNOS[t];
+          const f = `${ym}-${String(i + 1).padStart(2, "0")}`; const t = mapa[f]; const inf = t && TURNOS[t]; const rs = rmapa[f];
           const colorea = inf && (esTrabajo(t) || t === "Vacaciones");
-          return <button type="button" key={f} className={`te-mes-d ${f === hoy ? "hoy" : ""}`} style={colorea ? { background: inf.bg, color: inf.fg } : undefined}
-            title={`${fechaCorta(f)}: ${t || "sin turno"}`} onClick={() => ir(`personas/horarios/${f}:${uid}`)}>{i + 1}</button>;
+          const style = colorea ? { background: inf.bg, color: inf.fg, ...(rs ? { boxShadow: REF_ANILLO } : {}) } : rs ? REF_ESTILO : undefined;
+          return <button type="button" key={f} className={`te-mes-d ${f === hoy ? "hoy" : ""}`} style={style}
+            title={`${fechaCorta(f)}: ${[t, rs ? refTxt(rs) : ""].filter(Boolean).join(" + ") || "sin turno"}`} onClick={() => ir(`personas/horarios/${f}:${uid}`)}>{i + 1}{rs ? "·R" : ""}</button>;
         })}
       </div>
     </div>
@@ -87,6 +104,8 @@ function Directorio({ equipo, onFicha }) {
   const hoy = hoyStr();
   const [hor, setHor] = useState({});
   const [turnos, setTurnos] = useState({}); // "AAAA-MM" → { usuario_id: { fecha: turno } }
+  const [refs, setRefs] = useState({}); // #274: "AAAA-MM" → { usuario_id: { fecha: [refuerzos] } }
+  const [refSem, setRefSem] = useState({}); // #274: próximos 7 días
   const pedidos = useRef(new Set());
   const pedirMes = useCallback((ym) => {
     if (pedidos.current.has(ym)) return;
@@ -96,11 +115,13 @@ function Directorio({ equipo, onFicha }) {
       const m = {}; rs.flat().forEach((h) => { (m[h.usuario_id] ||= {})[h.fecha] = h.turno; });
       setTurnos((t) => ({ ...t, [ym]: m }));
     }).catch(() => { pedidos.current.delete(ym); setTurnos((t) => ({ ...t, [ym]: {} })); });
+    cargarRefuerzos(`${ym}-01`, finMes(ym)).then((m) => setRefs((r) => ({ ...r, [ym]: m })));
   }, []);
   const [verInactivos, setVerInactivos] = useState(false);
   useEffect(() => {
     sb.select("horarios", `select=usuario_id,fecha,turno&fecha=gte.${hoy}&fecha=lte.${masDias(hoy, 6)}`)
       .then((r) => { const m = {}; r.forEach((h) => { (m[h.usuario_id] ||= {})[h.fecha] = h.turno; }); setHor(m); }).catch(() => {});
+    cargarRefuerzos(hoy, masDias(hoy, 6)).then(setRefSem);
   }, [hoy]);
   const grupos = [
     { id: "Principal", t: "Principales" }, { id: "Apoyo", t: "Apoyos" }, { id: "Equipo", t: "Equipo" }, { id: "Eventual", t: "Eventuales" }, { id: "Dirección", t: "Dirección" }, { id: "Sin puesto en tienda", t: "Sin puesto en tienda" },
@@ -123,11 +144,11 @@ function Directorio({ equipo, onFicha }) {
                     <div className="te-cab"><Avatar nombre={u.nombre} size={40} /><div><b>{u.nombre}</b><span>{u.activo ? (u.rol === "colaborador" ? resumenAccesos(u) : u.rol === "admin" ? "Dirección" : u.eventual ? `Eventual · ${u.auth_id ? "con acceso a la app" : "sin acceso a la app"}` : tipoDe(u)) : "Desactivada"}</span></div></div>
                     {!sinTienda(u) && (
                       <div className="te-sem" aria-label="Turnos de los próximos 7 días">
-                        {dias.map((f) => { const tt = hor[u.id]?.[f]; const inf = tt && TURNOS[tt]; return <span key={f} className={`ts ${f === hoy ? "hoy" : ""}`} style={inf ? { background: inf.bg, color: inf.fg } : undefined} title={`${fechaCorta(f)}: ${tt || "sin turno"}`}>{tt ? ABREV[tt] : "·"}</span>; })}
+                        {dias.map((f) => { const c = casilla(f, hor[u.id]?.[f], refSem[u.id]?.[f]); return <span key={f} className={`ts ${f === hoy ? "hoy" : ""}`} style={c.style} title={c.title}>{c.txt}</span>; })}
                       </div>
                     )}
-                    {!sinTienda(u) && <p className="te-hoy">{t ? `Hoy: ${t}${TURNOS[t]?.horas ? " · " + horasTurno(t, hoy) : ""}` : "Hoy no trabaja"}</p>}
-                    {!sinTienda(u) && <MesPersona uid={u.id} hoy={hoy} turnos={turnos} pedir={pedirMes} />}
+                    {!sinTienda(u) && <p className="te-hoy">{t ? `Hoy: ${t}${TURNOS[t]?.horas ? " · " + horasTurno(t, hoy) : ""}${refSem[u.id]?.[hoy] ? " + " + refTxt(refSem[u.id][hoy]) : ""}` : refSem[u.id]?.[hoy] ? `Hoy: ${refTxt(refSem[u.id][hoy])}` : "Hoy no trabaja"}</p>}
+                    {!sinTienda(u) && <MesPersona uid={u.id} hoy={hoy} turnos={turnos} refs={refs} pedir={pedirMes} />}
                   </div>
                 );
               })}
@@ -153,7 +174,7 @@ function Ficha({ persona, yo, onClose, onCambio }) {
   const cargar = useCallback(async () => {
     if (!persona) return;
     const uid = persona.id;
-    const [hor, vac, sal, sols, horas, f30, s90, plus, deb] = await Promise.all([
+    const [hor, vac, sal, sols, horas, f30, s90, plus, deb, refz] = await Promise.all([
       sb.select("horarios", `select=fecha,turno&usuario_id=eq.${uid}&fecha=gte.${hoy}&fecha=lte.${masDias(hoy, 13)}&order=fecha.asc`).catch(() => []),
       sb.select("horarios", `select=fecha&usuario_id=eq.${uid}&turno=eq.Vacaciones&fecha=gte.${anio}-01-01&fecha=lte.${anio}-12-31`).catch(() => []),
       sb.select("vacaciones_saldo", `select=dias_totales&usuario_id=eq.${uid}&anio=eq.${anio}`).catch(() => []),
@@ -163,8 +184,9 @@ function Ficha({ persona, yo, onClose, onCambio }) {
       persona.eventual || sinTienda(persona) ? null : sb.rpc("disc_falsedades_90", { p_uid: uid }).catch(() => null),
       persona.eventual || sinTienda(persona) ? null : sb.rpc("plus_calculo", { p_uid: uid, p_anio: anio, p_mes: mes }).catch(() => null),
       persona.eventual || sinTienda(persona) ? null : sb.rpc("dias_debidos_resumen", { p_desde: hoy, p_hasta: hoy }).catch(() => null), // #197
+      sinTienda(persona) ? {} : cargarRefuerzos(hoy, masDias(hoy, 13)), // #274
     ]);
-    setD({ hor, vac: resumenCalendario(sal[0]?.dias_totales ?? totalDefecto(anio), vac.map((x) => x.fecha), sols, hoy), horas, f30, s90, plus: Array.isArray(plus) ? plus[0] : plus, sueltos: [anio, anio + 1].map((a) => ({ anio: a, usados: sols.filter((s) => s.clase === "suelto" && s.estado !== "rechazado" && Number(String(s.fecha_inicio).slice(0, 4)) === a).reduce((t, s) => t + (s.dias || 0), 0), pend: sols.filter((s) => s.clase === "suelto" && s.estado === "pendiente" && Number(String(s.fecha_inicio).slice(0, 4)) === a).reduce((t, s) => t + (s.dias || 0), 0) })), proxVac: sols.filter((s) => s.estado === "aceptado" && s.fecha_fin >= hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0] , debe: deb && (deb.nomina || []).includes(uid) ? Number((deb.saldos || {})[uid] || 0) : null });
+    setD({ hor, refz: refz?.[uid] || {}, vac: resumenCalendario(sal[0]?.dias_totales ?? totalDefecto(anio), vac.map((x) => x.fecha), sols, hoy), horas, f30, s90, plus: Array.isArray(plus) ? plus[0] : plus, sueltos: [anio, anio + 1].map((a) => ({ anio: a, usados: sols.filter((s) => s.clase === "suelto" && s.estado !== "rechazado" && Number(String(s.fecha_inicio).slice(0, 4)) === a).reduce((t, s) => t + (s.dias || 0), 0), pend: sols.filter((s) => s.clase === "suelto" && s.estado === "pendiente" && Number(String(s.fecha_inicio).slice(0, 4)) === a).reduce((t, s) => t + (s.dias || 0), 0) })), proxVac: sols.filter((s) => s.estado === "aceptado" && s.fecha_fin >= hoy).sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0] , debe: deb && (deb.nomina || []).includes(uid) ? Number((deb.saldos || {})[uid] || 0) : null });
   }, [persona, hoy, anio, mes]);
   useEffect(() => { setD(null); cargar(); }, [cargar]);
   if (!persona) return null;
@@ -191,8 +213,8 @@ function Ficha({ persona, yo, onClose, onCambio }) {
               <h3>Próximos 14 días</h3>
               <div className="te-sem grande">
                 {Array.from({ length: 14 }, (_, i) => masDias(hoy, i)).map((f) => {
-                  const t = d.hor.find((h) => h.fecha === f)?.turno; const inf = t && TURNOS[t];
-                  return <span key={f} className={`ts ${f === hoy ? "hoy" : ""}`} style={inf ? { background: inf.bg, color: inf.fg } : undefined} title={`${fechaCorta(f)}: ${t || "sin turno"}`}><small>{fechaCorta(f).split(" ")[0]}</small>{t ? ABREV[t] : "·"}</span>;
+                  const c = casilla(f, d.hor.find((h) => h.fecha === f)?.turno, d.refz[f]);
+                  return <button type="button" key={f} className={`ts ${f === hoy ? "hoy" : ""}`} style={{ border: 0, cursor: "pointer", fontFamily: "inherit", ...(c.style || {}) }} title={c.title} onClick={() => ir(`personas/horarios/${f}:${persona.id}`)}><small>{fechaCorta(f).split(" ")[0]}</small>{c.txt}</button>;
                 })}
               </div>
             </section>
