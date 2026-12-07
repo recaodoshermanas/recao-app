@@ -1,7 +1,7 @@
 // Personas · Horarios: cuadrante semanal con la cobertura integrada.
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { sb } from "../../../src/lib/supabase.js";
-import { TURNOS, TURNO_OPCIONES, horasTurno, NOTA_FINDE, HORAS_FORMACION, HORAS_FORMACION_ANTIGUA, PRECIO_HORA_FORMACION, HORAS_TIENDA, horarioFormacion } from "../../../src/lib/turnos.js";
+import { TURNOS, TURNO_OPCIONES, horasTurno, NOTA_FINDE, NOTA_TURNO, HORAS_FORMACION, HORAS_FORMACION_ANTIGUA, PRECIO_HORA_FORMACION, HORAS_TIENDA, horarioFormacion } from "../../../src/lib/turnos.js";
 import { requeridosDe, TURNOS_TRABAJO, REGLA_COBERTURA } from "../../../src/lib/cobertura.js";
 import { Panel, useEquipo, avisar, hoyStr, masDias, lunesDe, fechaCorta, Cargando, Avatar } from "../ui.jsx";
 import { BOLSA_ACTIVA, DIAS_ANTELACION, destinoDe, diasHasta } from "../../../src/lib/bolsa.js"; // BOLSA
@@ -235,7 +235,7 @@ export function Horarios({ extra }) {
           </table>
         </div>
         <ul className="leyenda-turnos">
-          {TURNO_OPCIONES.map((t) => <li key={t}><span className="tchip" style={{ background: TURNOS[t].bg, color: TURNOS[t].fg }}>{ABREV[t]}</span>{t}{TURNOS[t].horas && <small> {TURNOS[t].horas}</small>}</li>)}
+          {TURNO_OPCIONES.map((t) => <li key={t}><span className="tchip" style={{ background: TURNOS[t].bg, color: TURNOS[t].fg }}>{ABREV[t]}</span>{t}{TURNOS[t].horas && <small> {TURNOS[t].horas}{NOTA_TURNO[t] ? ` ${NOTA_TURNO[t]}` : ""}</small>}</li>)}
           <li><small>{NOTA_FINDE}</small></li>
           {dias.some((f) => festivos[f]) && <li><span className="tchip fest-t">F</span><small>{dias.filter((f) => festivos[f]).map((f) => `${festivos[f].nombre} (${Number(f.slice(8))})`).join(" · ")}: plus festivo para quien trabaje</small></li>}
         </ul>

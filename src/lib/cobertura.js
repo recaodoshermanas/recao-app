@@ -2,7 +2,7 @@
 export const TURNOS_REQUERIDOS = ["Mañana", "Tarde", "Apoyo 1", "Apoyo 2"];
 
 // Turnos que se piden además según el día de la semana (0 = domingo … 6 = sábado).
-// Domingos: también un Apoyo 3 (17:00–22:00).
+// Domingos: también un Apoyo 3 (17:00–23:00).
 export const TURNOS_REQUERIDOS_POR_DIA = { 0: ["Apoyo 3"] };
 
 // Turnos de trabajo (quien tiene uno de estos ese día no está libre para cubrir otro).
