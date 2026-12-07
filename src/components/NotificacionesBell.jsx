@@ -17,6 +17,7 @@ const DESTINO = {
   aviso_incidencia: "avisos", resolucion: "avisos", plazo_alegacion: "avisos", acuse_pendiente: "avisos", sancion: "avisos",
   tarea_extra_repetida: "tareas_extra", incidencia_reportada: "incidencias", alegacion_presentada: "disciplina", umbral_cerca: "disciplina", prescripcion_proxima: "disciplina", acuse_5d: "disciplina", cierre_incompleto: "cierres", tareas_apoyo_sin_cerrar: "cierres", tareas_apoyo: "tareas_apoyo", /* #199 */
   vacaciones_pendiente: "vacaciones", vacaciones_resuelto: "vacaciones", vacaciones_conflicto: "vacaciones",
+  asuntos_propios_pendiente: "vacaciones", asuntos_propios_resuelto: "vacaciones", asuntos_propios_cancelado: "vacaciones", // #276
   // Recepción de pedidos: la trabajadora vuelve a «Recepcionar pedido»; dirección, a Producto → Recepción
   fichaje_resuelto: "fichajes", fichaje_solicitud: "fichajes_admin",
   documento_nuevo: "documentos", norma_nueva: "documentos", documento_firmado: "documentos_admin", // #179: normas y protocolos

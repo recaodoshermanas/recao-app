@@ -82,7 +82,7 @@ export function useEquipo() {
     try {
       const [r, extra] = await Promise.all([
         sb.fn("gestion-usuarios", { action: "listar" }),
-        sb.select("usuarios", "select=id,tipo_turno,jornada,telefono").catch(() => []),
+        sb.select("usuarios", "select=id,tipo_turno,jornada,telefono,fecha_alta").catch(() => []),
       ]);
       const ex = Object.fromEntries((extra || []).map((u) => [u.id, u]));
       cacheEquipo = (r.usuarios || []).map((u) => ({ ...ex[u.id], ...u, tipo_turno: u.tipo_turno ?? ex[u.id]?.tipo_turno, jornada: u.jornada ?? ex[u.id]?.jornada, telefono: u.telefono ?? ex[u.id]?.telefono }))

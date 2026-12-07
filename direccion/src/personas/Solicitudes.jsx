@@ -7,6 +7,7 @@ import { VacacionesPicker } from "../../../src/components/VacacionesPicker.jsx";
 import { FechasCerradas } from "../../../src/components/FechasCerradas.jsx";
 import { VacacionesNormas } from "../../../src/components/VacacionesNormas.jsx";
 import { VentanasVacaciones } from "./VentanasVacaciones.jsx";
+import { AsuntosPropios } from "./AsuntosPropios.jsx"; // #276
 import { Panel, Pestanas, useEquipo, avisar, hoyStr, fechaCorta, fechaDia, Cargando, Avatar, hace } from "../ui.jsx";
 
 const ESTADOS = { pendiente: "Pendiente", aceptado: "Aceptada", rechazado: "Rechazada" };
@@ -34,6 +35,9 @@ export function Solicitudes() {
   const [hist, setHist] = useState(null);
   const [normas, setNormas] = useState(false);
   const [busy, setBusy] = useState(null);
+  const [apPend, setApPend] = useState(0); // #276: peticiones de asuntos propios por decidir
+  const contarAP = useCallback(() => { const a = Math.max(2027, Number(hoyStr().slice(0, 4))); Promise.all([a, a + 1].map((x) => sb.rpc("ap_admin_datos", { p_anio: x }).catch(() => null))).then((l) => setApPend(l.reduce((t, d) => t + ((d && d.solicitudes) || []).filter((s) => s.estado === "pendiente").length, 0))); }, []);
+  useEffect(() => { contarAP(); }, [contarAP]);
 
   const trab = useMemo(() => (equipo || []).filter((u) => u.rol === "trabajadora"), [equipo]);
   const trabReg = useMemo(() => trab.filter((u) => !u.eventual && u.activo), [trab]);
@@ -150,6 +154,7 @@ export function Solicitudes() {
           { id: "ventanas", label: "Ventanas" },
           { id: "saldos", label: `Saldos ${ANIO}` },
           { id: "cambios", label: "Cambios de turno" },
+          { id: "asuntos", label: "Asuntos propios", n: apPend },
         ]} />
         <div className="acciones">
           <button className="btn-l" onClick={() => setNormas(true)}>Normas</button>
@@ -218,6 +223,8 @@ export function Solicitudes() {
             : cambios.map((c) => <TarjetaCambio key={c.id} c={c} busy={busy === `k${c.id}`} onResolver={(e) => resolverCambio(c, e)} onEliminar={() => eliminarCambio(c)} />)}
         </div>
       )}
+
+      {vista === "asuntos" && <AsuntosPropios trabReg={trabReg} onCambio={contarAP} />}
 
       {nuevo && <NuevoPeriodo trabReg={trabReg} resumen={resumen} onClose={() => setNuevo(false)} onCrear={async (uid, estado, fechas) => {
         await accion("nuevo", async () => {

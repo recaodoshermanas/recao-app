@@ -6,6 +6,7 @@ import { VacacionesPicker } from "../../components/VacacionesPicker.jsx";
 import { VacacionesNormas } from "../../components/VacacionesNormas.jsx";
 import { VacacionesVentana } from "../../components/VacacionesVentana.jsx";
 import { VeranoSorteo } from "../../components/VeranoSorteo.jsx"; // #184
+import { AsuntosPropios } from "../../components/AsuntosPropios.jsx"; // #276
 
 function fmtF(s) { if (!s) return ""; const p = s.split("-"); return `${p[2]}/${p[1]}`; }
 function ymd(d) { const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0"); return `${y}-${m}-${day}`; }
@@ -141,6 +142,8 @@ export function MisVacacionesView({ user }) {
           <VacacionesPicker usuarioId={user.id} anio={ANIO} maxDias={Math.max(0, esV2 ? Math.min(r.restantes, sueltosQuedan) : r.restantes)} submitLabel="Enviar" onSubmit={solicitar} onCancel={() => { setAbierto(false); setErrs([]); }} />
         </div>
       )}
+
+      <AsuntosPropios anio={ANIO} />{/* #276: solo plantilla, desde 2027 */}
 
       <div style={secLbl}>Mis solicitudes {ANIO}</div>
       {solsAnio.length === 0 ? <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 16 }}>Aún no has solicitado vacaciones</div>

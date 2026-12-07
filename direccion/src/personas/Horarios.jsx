@@ -9,8 +9,8 @@ import "./bolsa.css"; // BOLSA
 import { cargarFestivos } from "../../../src/lib/festivos.js"; // FESTIVOS
 import { FestivosPanel } from "./Festivos.jsx"; // FESTIVOS
 
-const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD" };
-const LIBRES = new Set(["Descanso", "Vacaciones", "Baja", "Permiso", "Formación", "Libre (debe)"]);
+const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD", "Asuntos propios": "AP" };
+const LIBRES = new Set(["Descanso", "Vacaciones", "Baja", "Permiso", "Formación", "Libre (debe)", "Asuntos propios"]);
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 // #197: «vie 20 nov, 13:00» en hora de España
 // #274: mensaje de error de una función de la base de datos

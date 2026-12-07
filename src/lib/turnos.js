@@ -13,6 +13,8 @@ export const TURNOS = {
   "Formación":  { label: "Formación",  horas: "",            tipo: "libre",    bg: "#D7E8FB", fg: "#16406e" },
   // #197: día libre que debe (le cubrieron el turno desde la bolsa y cobra nómina). Lo pone la bolsa sola, no se elige a mano.
   "Libre (debe)": { label: "Libre (debe)", horas: "",        tipo: "libre",    bg: "#EDE3F5", fg: "#4a2f6e" },
+  // #276: día de asuntos propios aprobado (lo pone la app al aprobarlo; no se elige a mano). Se paga por nómina, no en el sobre.
+  "Asuntos propios": { label: "Asuntos propios", horas: "", tipo: "libre",  bg: "#D9D2F0", fg: "#3d2f7a" },
 };
 
 // Horarios que cambian según el día de la semana. Cada regla vale desde su fecha (y hasta la siguiente).

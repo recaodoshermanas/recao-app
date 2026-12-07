@@ -4,6 +4,7 @@ import { sb } from "../../../src/lib/supabase.js";
 import { TURNOS, horasTurno } from "../../../src/lib/turnos.js";
 import { resumenCalendario, totalDefecto } from "../../../src/lib/vacaciones.js";
 import { Panel, Pestanas, useEquipo, avisar, hoyStr, masDias, fechaCorta, Cargando, Avatar, n0, ir } from "../ui.jsx";
+import { FechaAlta } from "./AsuntosPropios.jsx"; // #276
 import { eur } from "../fmt.js";
 import { telNormalizado, TEL_AYUDA } from "../../../src/views/owner/UsuariosView.jsx";
 import { Novedades } from "./Novedades.jsx";
@@ -17,7 +18,7 @@ const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
 // ACCESOS: «colaborador» = sin puesto en tienda (solo panel). sinTienda = no hace turnos (dirección o sin puesto)
 const sinTienda = (u) => u.rol === "admin" || u.rol === "colaborador";
 const tipoDe = (u) => (u.rol === "admin" ? "Dirección" : u.rol === "colaborador" ? "Sin puesto en tienda" : u.eventual ? "Eventual" : (u.tipo_turno || u.jornada) === "principal" ? "Principal" : (u.tipo_turno || u.jornada) === "apoyo" ? "Apoyo" : "Equipo");
-const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD" };
+const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD", "Asuntos propios": "AP" };
 const ultimoDia = (a, m) => new Date(a, m, 0).getDate();
 // #274: los refuerzos (horas extra de la bolsa o puestos por dirección) se ven como un turno más
 // Pablo 07/12: casilla rellena como un turno, con su color propio. Si ese día también tiene turno, salen las dos casillas.
@@ -231,6 +232,7 @@ function Ficha({ persona, yo, onClose, onCambio }) {
                 <div key={x.anio}><span>Días sueltos {x.anio}</span>{x.anio >= 2027 ? <><b>{Math.max(0, 3 - x.usados)}<small>/3</small></b><small>le quedan · {x.usados} usados{x.pend ? ` (${x.pend} pendientes)` : ""}</small></> : <><b>–</b><small>en {x.anio} no hay tope de sueltos (se piden como siempre)</small></>}</div>
               ))}
               <div className={n0(d.f30) >= 3 ? "mal" : ""}><span>Fallos · 30 días</span><b>{d.f30 ?? "–"}<small>/4</small></b><small>{n0(d.s90)} de 3 falsedades en 90 días</small></div>
+              <div className={persona.fecha_alta ? "" : "mal"}><span>Fecha de alta</span><b style={{ fontSize: 15 }}><FechaAlta valor={persona.fecha_alta} busy={busy} onGuardar={async (f) => { setBusy(true); try { const r = await sb.rpc("ap_fijar_fecha_alta", { p_uid: persona.id, p_fecha: f || null }); if (r && r.ok === false) throw new Error(r.motivo); avisar("Fecha de alta guardada"); await onCambio(); } catch (e) { avisar(e.message || "No se ha podido", "mal"); } setBusy(false); }} /></b><small>{persona.fecha_alta ? "de asuntos propios: 1 día el año del alta si es desde el 1 de julio; si no, 2" : "Falta: mientras tanto se le cuentan 2 días de asuntos propios"}</small></div>{/* #276 */}
               {d.debe != null && <div className={d.debe > 0 ? "mal" : ""}><span>Días que debe</span><b>{d.debe}</b><small>turnos cubiertos desde la bolsa, menos devoluciones</small></div>}
               <div><span>Plus de {MESES[mes - 1]}</span><b>{d.plus ? eur(d.plus.total, 2) : "–"}</b><small>{d.plus ? `mensual ${pctTxt(d.plus.pct_mensual)} · trayectoria ${pctTxt(d.plus.pct_tray)}` : ""}</small></div>
             </div>
