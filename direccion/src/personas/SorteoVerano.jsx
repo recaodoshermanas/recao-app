@@ -9,8 +9,8 @@ const errMsg = (e) => { const t = String(e?.message || e || ""); const i = t.ind
 export const VIA = {
   principal: "Su principal, sin empate", principal_sorteo: "Su principal, ganó el sorteo", principal_prioridad: "Su principal, por prioridad del año anterior",
   secundario: "Su secundario", secundario_sorteo: "Su secundario, ganó el sorteo", secundario_prioridad: "Su secundario, por prioridad",
-  libre: "Bloque libre (sin principal ni secundario)", libre_sin_presentar: "Bloque libre (no presentó)", intercambio: "Intercambio acordado", sin_bloque: "Sin bloque",
-  pendiente: "No presentó: pendiente de asignar", eleccion_reabierta: "Elegido entre los libres (elección reabierta)", asignado_direccion: "Asignado por dirección", // #260
+  libre: "Bloque libre (sin principal ni secundario)", libre_sin_presentar: "Bloque libre (no presentó)", intercambio: "Intercambio acordado",
+  pendiente: "No presentó: pendiente de asignar", eleccion_reabierta: "Elegido entre los libres (elección reabierta)", asignado_direccion: "Asignado por dirección", sin_bloque: "Sin bloque: pendiente de asignar", // #260
 };
 
 export function SorteoVerano({ ventanaId, onCambio }) {
@@ -45,6 +45,7 @@ export function SorteoVerano({ ventanaId, onCambio }) {
   const resultadoVis = (s.resultado || []).filter((x) => !d.activos || activos.has(x.usuario_id));
   const pasadoTope = d.hoy > d.tope;
   const reabrir = (u) => { const h = pend[u]?.hasta || d.tope; hacer(() => sb.rpc("vac_verano_reabrir_pendiente", { p_ventana: ventanaId, p_usuario: u, p_hasta: h }), "Elección reabierta: ya puede elegir en la app entre los bloques libres"); };
+  const quitarEleccion = (u, nombre) => { if (window.confirm(`${nombre} dejará de poder elegir bloque en la app. ¿Seguir?`)) hacer(() => sb.rpc("vac_verano_cerrar_eleccion", { p_ventana: ventanaId, p_usuario: u }), "Elección cerrada"); };
   const asignar = (u, nombre) => {
     const b = Number(pend[u]?.bloque); if (!b) { avisar("Elige el bloque", "mal"); return; }
     if (window.confirm(`Se asigna el bloque ${b} a ${nombre}, se pone en el calendario como vacaciones aprobadas (14 días) y se le avisa. ¿Seguir?`)) hacer(() => sb.rpc("vac_verano_asignar_mano", { p_ventana: ventanaId, p_usuario: u, p_bloque: b }), "Bloque asignado y puesto en el calendario");
@@ -115,16 +116,18 @@ export function SorteoVerano({ ventanaId, onCambio }) {
               <h4 style={{ margin: "0 0 4px", fontSize: 14 }}>Pendientes de asignar {(d.pendientes || []).length ? `(${d.pendientes.length})` : ""}</h4>
               {(d.pendientes || []).length === 0 ? <p className="sub" style={{ margin: 0 }}>Nadie: todas las personas de plantilla tienen bloque.</p> : (
                 <>
-                  <p className="sub" style={{ margin: "0 0 6px" }}>Quien no presentó sus dos bloques no entra en el reparto. Reábrele la elección y elige ella entre los bloques libres (como tarde el {fechaCorta(d.tope)}); pasado ese día, asígnaselo a mano. Bloques libres ahora: <b>{(d.libres || []).length ? d.libres.map((b) => `B${b}`).join(", ") : "ninguno"}</b>.</p>
+                  <p className="sub" style={{ margin: "0 0 6px" }}>Quien no tiene bloque (no presentó a tiempo o se ha quedado sin él, por ejemplo por la baja de una compañera) puede elegir ella entre los bloques libres si le abres la elección (como tarde el {fechaCorta(d.tope)}); pasado ese día, asígnaselo a mano. Bloques libres ahora: <b>{(d.libres || []).length ? d.libres.map((b) => `B${b}`).join(", ") : "ninguno"}</b>.</p>
                   {d.pendientes.map((p) => (
                     <div key={p.id} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", padding: "8px 0", borderTop: "1px solid var(--line)" }}>
                       <span style={{ flex: "1 1 200px" }}><b>{p.nombre}</b><span className="pf">Pendiente desde el {fechaCorta(p.desde)}{p.elegir_hasta ? ` · elección abierta hasta el ${fechaCorta(p.elegir_hasta)}` : ""}{p.presento ? " · sí presentó" : ""}</span></span>
                       {!pasadoTope && (d.libres || []).length > 0 && (
                         <>
                           <label className="campo" style={{ marginBottom: 0 }}>Puede elegir hasta<input type="date" max={d.tope} value={pend[p.id]?.hasta || d.tope} onChange={(e) => setPend({ ...pend, [p.id]: { ...pend[p.id], hasta: e.target.value } })} /></label>
-                          <button className="btn-l" disabled={busy} onClick={() => reabrir(p.id)}>{p.elegir_hasta ? "Cambiar plazo" : "Reabrir con los bloques libres"}</button>
+                          <button className="btn-l" disabled={busy} onClick={() => reabrir(p.id)}>{p.elegir_hasta ? "Cambiar plazo" : "Abrir la elección"}</button>
+                          {p.elegir_hasta && <button className="btn-l" disabled={busy} onClick={() => quitarEleccion(p.id, p.nombre)}>Quitar la elección</button>}
                         </>
                       )}
+                      {(d.libres || []).length === 0 && <span className="sub" style={{ flex: "1 1 200px" }}>No queda ningún bloque libre: no se le puede abrir la elección. Recolócala con un intercambio.</span>}
                       {(d.libres || []).length > 0 && (
                         <>
                           <select value={pend[p.id]?.bloque || ""} onChange={(e) => setPend({ ...pend, [p.id]: { ...pend[p.id], bloque: e.target.value } })} aria-label={`Bloque para ${p.nombre}`}>

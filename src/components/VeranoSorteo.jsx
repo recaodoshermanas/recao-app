@@ -38,7 +38,7 @@ export function VeranoSorteo() {
             ? <div style={{ fontFamily: SF, fontSize: 22, color: C.char, margin: "4px 0 2px" }}>Bloque {x.mio.bloque}: {dm(x.mio.ini)} – {dm(x.mio.fin)}</div>
             : x.libres && x.libres.length ? (
               <div style={{ margin: "4px 0 8px" }}>
-                <div style={{ fontFamily: F, fontSize: 14, color: C.char, lineHeight: 1.4 }}>No presentaste tus bloques a tiempo. Dirección te ha abierto la elección hasta el <b>{dm(x.elegir_hasta)}</b>: elige uno de los bloques que siguen libres.</div>
+                <div style={{ fontFamily: F, fontSize: 14, color: C.char, lineHeight: 1.4 }}>Dirección te ha abierto la elección de tu bloque de verano hasta el <b>{dm(x.elegir_hasta)}</b>. Elige uno de los bloques que siguen libres.</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
                   {x.libres.map((b) => <button key={b.n} disabled={busy} onClick={() => elegir(x, b)} style={{ textAlign: "left", background: "#fff", border: `1.5px solid ${C.brd}`, borderRadius: 12, padding: "11px 13px", fontFamily: F, fontSize: 14, fontWeight: 600, color: C.char, cursor: "pointer", opacity: busy ? 0.5 : 1 }}>Bloque {b.n}: {dm(b.ini)} – {dm(b.fin)}</button>)}
                 </div>
