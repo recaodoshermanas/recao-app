@@ -348,7 +348,7 @@ export function Horarios({ extra }) {
           onAsignar={async (uid) => { await guardar(uid, hueco.fecha, hueco.turno); setHueco(null); avisar("Turno asignado"); }} />
       )}
 
-      {refSel && <RefuerzoPanel sel={refSel} trab={trab} onClose={() => setRefSel(null)} onHecho={() => { setRefSel(null); cargarSemana().catch(() => {}); }} />}
+      {refSel && <RefuerzoPanel sel={refSel} trab={trab} onTurno={mapa?.[`${refSel.persona.id}|${refSel.ref.fecha}`] ? null : () => { setCelda({ persona: refSel.persona, fecha: refSel.ref.fecha }); setRefSel(null); }} onClose={() => setRefSel(null)} onHecho={() => { setRefSel(null); cargarSemana().catch(() => {}); }} />}
 
       {verFestivos && <FestivosPanel onClose={() => setVerFestivos(false)} onCambio={cargarFest} />}
     </>
@@ -402,7 +402,7 @@ function NuevoRefuerzo({ persona, fecha, onHecho }) {
 }
 
 // #274: pulsar un refuerzo en Horarios → cambiar horas, cambiar persona o quitar a la persona
-function RefuerzoPanel({ sel, trab, onClose, onHecho }) {
+function RefuerzoPanel({ sel, trab, onTurno, onClose, onHecho }) {
   const { ref: x, persona } = sel;
   const [ini, setIni] = useState(x.ini);
   const [fin, setFin] = useState(x.fin);
@@ -457,6 +457,7 @@ function RefuerzoPanel({ sel, trab, onClose, onHecho }) {
           {!x.horas_apuntadas && <p className="sub">Si la quitas, {x.en_plazo ? "el refuerzo vuelve a la bolsa con sus avisos (hasta 2 horas antes de empezar)." : "queda «sin cubrir»: ya no hay plazo para la bolsa."}</p>}
         </>
       )}
+      {onTurno && <div className="hueco-acc"><span>Ese día no tiene otro turno.</span><button className="btn-l" onClick={onTurno}>Poner un turno ese día</button></div>}
     </Panel>
   );
 }
@@ -472,15 +473,15 @@ function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}
             const info = t && TURNOS[t];
             return (
               <td key={f} className={`${f === hoy ? "hoy" : ""}${f < hoy ? " pasado" : ""}`}>
-                <button className={`celda ${t ? "" : "vacia"}${pendiente[`${p.id}|${f}`] ? " pend" : ""}${sinQuitar[`${p.id}|${f}`] ? " sq" : ""}${devol[`${p.id}|${f}`] ? " dev" : ""}`} onClick={() => onCelda({ persona: p, fecha: f })}
+                {(t || !(refz[`${p.id}|${f}`] || []).length) && <button className={`celda ${t ? "" : "vacia"}${pendiente[`${p.id}|${f}`] ? " pend" : ""}${sinQuitar[`${p.id}|${f}`] ? " sq" : ""}${devol[`${p.id}|${f}`] ? " dev" : ""}`} onClick={() => onCelda({ persona: p, fecha: f })}
                   style={info ? { background: info.bg, color: info.fg } : undefined}
                   aria-label={`${p.nombre}, ${fechaCorta(f)}: ${t || "sin turno"}${sinQuitar[`${p.id}|${f}`] ? " (en bolsa)" : ""}${devol[`${p.id}|${f}`] ? " (devolución)" : ""}`} title={t ? `${t}${info?.horas ? " · " + horasTurno(t, f) : ""}${t === "Formación" ? `${horFor[`${p.id}|${f}`] ? " · " + horarioFormacion(horFor[`${p.id}|${f}`].ini, horFor[`${p.id}|${f}`].fin) : ""} · ${String(horasFor[`${p.id}|${f}`] ?? HORAS_FORMACION_ANTIGUA).replace(".", ",")} h` : ""}${sinQuitar[`${p.id}|${f}`] ? " · en bolsa" : ""}${devol[`${p.id}|${f}`] ? " · devolución" : ""}` : "Sin turno"}>
                   {t ? (t === "Formación" ? (horFor[`${p.id}|${f}`] ? `F ${horarioFormacion(horFor[`${p.id}|${f}`].ini, horFor[`${p.id}|${f}`].fin).replace(/:00/g, "")}` : `F ${horasFor[`${p.id}|${f}`] ?? HORAS_FORMACION_ANTIGUA}h`) : ABREV[t] || t) : "+"}
                   {sinQuitar[`${p.id}|${f}`] && <small className="celda-tag">en bolsa</small>}
                   {devol[`${p.id}|${f}`] && <small className="celda-tag">devolución</small>}
-                </button>
+                </button>}
                 {/* #274: el refuerzo sale como un turno más y se puede pulsar */}
-                {(refz[`${p.id}|${f}`] || []).map((x) => <button key={x.id} type="button" className="ref-turno" onClick={() => onRef && onRef(x, p)} title={`Refuerzo ${x.ini}–${x.fin}${x.nota ? " · " + x.nota : ""} (horas extra). Pulsa para cambiarlo o quitarlo`} aria-label={`${p.nombre}, ${fechaCorta(f)}: refuerzo ${x.ini}–${x.fin}`}>{refTxt(x)}</button>)}
+                {(refz[`${p.id}|${f}`] || []).map((x) => <button key={x.id} type="button" className="ref-turno" onClick={() => onRef && onRef(x, p)} title={`Refuerzo ${x.ini}–${x.fin}${x.nota ? " · " + x.nota : ""} (horas extra). Pulsa para cambiarlo o quitarlo`} aria-label={`${p.nombre}, ${fechaCorta(f)}: refuerzo ${x.ini}–${x.fin}`}><span>Refuerzo</span><small>{x.ini}–{x.fin}</small></button>)}
               </td>
             );
           })}

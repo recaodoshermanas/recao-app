@@ -98,7 +98,8 @@ export function MiHorarioView({ user, dia }) {
               {def && mapa[f] === "Formación" && horFor[f] && <span style={{ fontFamily: F, fontSize: 8.5, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{horFor[f].replace(/:00/g, "")}</span>}
               {def && mapa[f] === "Formación" && <span style={{ fontFamily: F, fontSize: 8.5, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{String(horasFor[f] ?? HORAS_FORMACION_ANTIGUA).replace(".", ",")} h</span>}
               {def && def.horas && <span style={{ fontFamily: F, fontSize: 8.5, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center" }}>{horaCorta(horasTurno(mapa[f], f))}</span>}
-              {rf.map((r) => <span key={r.id} style={{ fontFamily: F, fontSize: 8, fontWeight: 700, lineHeight: 1, marginTop: 2, textAlign: "center", color: REF_FG, background: def ? REF_BG : undefined, borderRadius: 4, padding: def ? "1px 2px" : 0 }}>Ref. {horaCorta(refHorario(r).replace("–", "-"))}</span>)}
+              {soloRef && <span style={{ fontFamily: F, fontSize: 8.5, lineHeight: 1, marginTop: 2, textAlign: "center" }}>Refuerzo</span>}
+              {rf.map((r) => <span key={r.id} style={{ fontFamily: F, fontSize: 8, fontWeight: 700, lineHeight: 1.1, marginTop: 2, textAlign: "center", color: REF_FG, background: def ? REF_BG : undefined, borderRadius: 6, padding: def ? "2px 3px" : 0, alignSelf: def ? "stretch" : undefined }}>{def ? "Ref. " : ""}{horaCorta(refHorario(r).replace("–", "-"))}</span>)}
               {esPend && <span style={{ fontFamily: F, fontSize: 7.5, fontWeight: 700, lineHeight: 1, marginTop: 2, color: "#8A6410" }}>desc. pend.</span>}
               {esBolsa && <span style={{ fontFamily: F, fontSize: 7.5, fontWeight: 700, lineHeight: 1, marginTop: 2, color: "#1F4F85", textAlign: "center" }}>en bolsa</span>}
             </div>
@@ -119,7 +120,7 @@ export function MiHorarioView({ user, dia }) {
 
       {Object.keys(refs).length > 0 && ( // #274: refuerzos del mes, como un turno más
         <div style={{ marginTop: 14, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "10px 12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, fontFamily: F, fontSize: 12.5, fontWeight: 700, color: C.char }}><span style={{ width: 8, height: 8, borderRadius: 999, background: REF_FG }} />Tus refuerzos</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, fontFamily: F, fontSize: 12.5, fontWeight: 700, color: C.char }}><span style={{ width: 8, height: 8, borderRadius: 999, background: REF_BG }} />Tus refuerzos</div>
           {Object.keys(refs).sort().flatMap((x) => refs[x].map((r) => (
             <div key={r.id} style={{ fontFamily: F, fontSize: 12.5, color: C.char, marginTop: 5 }}>
               <strong>{Number(x.slice(8))}</strong> · Refuerzo {refHorario(r)} · {hTxtRef(refHoras(r))} h extra{r.nota ? <span style={{ color: C.mut }}> · {r.nota}</span> : ""}

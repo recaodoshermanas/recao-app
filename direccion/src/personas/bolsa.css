@@ -100,5 +100,9 @@
 .b-dest.ref { background: color-mix(in srgb, #C27C0E 18%, transparent); color: #7a4e08; }
 
 /* #274: refuerzo como un turno más en la celda de Horarios */
-.ref-turno { display: block; width: 100%; min-width: 64px; margin-top: 3px; border: 0; border-radius: 8px; padding: 4px 3px; font-size: 10.5px; font-weight: 800; line-height: 1.15; cursor: pointer; background: color-mix(in srgb, #2E8C8C 18%, transparent); color: #0a5757; }
-.ref-turno:hover { box-shadow: inset 0 0 0 2px rgba(10, 87, 87, .35); }
+/* Pablo 07/12: misma casilla rellena que un turno (forma, tamaño y borde de «A2»), con su color propio */
+.ref-turno { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-width: 64px; min-height: 36px; margin: 0; border: 0; border-radius: 10px; padding: 2px 3px; font-size: 10.5px; font-weight: 800; line-height: 1.1; cursor: pointer; background: #2E8C8C; color: #fff; }
+.ref-turno small { font-size: 10.5px; font-weight: 800; }
+.celda + .ref-turno, .ref-turno + .ref-turno { margin-top: 3px; }
+.ref-turno:hover { filter: brightness(.96); box-shadow: inset 0 0 0 2px rgba(30,39,46,.18); }
+.cuadrante td.pasado .ref-turno { opacity: .55; }

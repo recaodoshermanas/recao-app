@@ -2,8 +2,9 @@
 // Se usan en «Mi horario», «Mis turnos» (eventuales) y «Horas extra» para que el refuerzo salga como un turno más.
 import { sb } from "./supabase.js";
 
-export const REF_BG = "#D9EFEF";
-export const REF_FG = "#0a5757";
+// Pablo 07/12: el refuerzo se ve como un turno más, con su color propio (verde azulado)
+export const REF_BG = "#2E8C8C";
+export const REF_FG = "#FFFFFF";
 export const hm = (t) => String(t || "").slice(0, 5);
 export const refHorario = (r) => `${hm(r.ini)}–${hm(r.fin)}`;
 export const refHoras = (r) => {

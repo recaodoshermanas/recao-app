@@ -20,8 +20,10 @@ const tipoDe = (u) => (u.rol === "admin" ? "Dirección" : u.rol === "colaborador
 const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD" };
 const ultimoDia = (a, m) => new Date(a, m, 0).getDate();
 // #274: los refuerzos (horas extra de la bolsa o puestos por dirección) se ven como un turno más
-const REF_ESTILO = { background: "color-mix(in srgb, #2E8C8C 22%, transparent)", color: "#0a5757" };
-const REF_ANILLO = "inset 0 0 0 2px #2E8C8C";
+// Pablo 07/12: casilla rellena como un turno, con su color propio. Si ese día también tiene turno, salen las dos casillas.
+const REF_ESTILO = { background: "#2E8C8C", color: "#fff" };
+const DOS = { display: "flex", flexDirection: "column", alignItems: "stretch", justifyContent: "stretch", gap: 2, padding: 0, background: "transparent", overflow: "hidden" };
+const MITAD = { flex: 1, display: "grid", placeItems: "center", borderRadius: 5, fontStyle: "normal", lineHeight: 1 };
 const cargarRefuerzos = (desde, hasta) => sb.rpc("refuerzo_horarios", { p_desde: desde, p_hasta: hasta }).then((l) => {
   const m = {}; (Array.isArray(l) ? l : []).forEach((x) => { ((m[x.usuario_id] ||= {})[x.fecha] ||= []).push(x); }); return m;
 }).catch(() => ({}));
@@ -29,10 +31,11 @@ const refTxt = (rs) => (rs || []).map((x) => `Refuerzo ${x.ini}–${x.fin}`).joi
 // Casilla de la tira de días: turno y/o refuerzo
 const casilla = (f, t, rs) => {
   const inf = t && TURNOS[t]; const hayR = rs && rs.length > 0;
-  const txt = t ? (hayR ? `${ABREV[t] || t}+R` : ABREV[t]) : hayR ? "R" : "·";
-  const style = inf ? { background: inf.bg, color: inf.fg, ...(hayR ? { boxShadow: REF_ANILLO } : {}) } : hayR ? REF_ESTILO : undefined;
+  const dos = !!(inf && hayR);
+  const txt = dos ? <><i style={{ ...MITAD, background: inf.bg, color: inf.fg }}>{ABREV[t] || t}</i><i style={{ ...MITAD, ...REF_ESTILO }}>R</i></> : t ? ABREV[t] : hayR ? "R" : "·";
+  const style = dos ? DOS : inf ? { background: inf.bg, color: inf.fg } : hayR ? REF_ESTILO : undefined;
   const title = `${fechaCorta(f)}: ${[t, hayR ? refTxt(rs) : ""].filter(Boolean).join(" + ") || "sin turno"}`;
-  return { txt, style, title };
+  return { txt, style, title, dos };
 };
 const pctTxt = (v) => (v == null ? "–" : `${Math.round(n0(v) * 100)} %`);
 
@@ -91,9 +94,11 @@ function MesPersona({ uid, hoy, turnos, refs, pedir }) {
         {Array.from({ length: ultimoDia(a, m) }, (_, i) => {
           const f = `${ym}-${String(i + 1).padStart(2, "0")}`; const t = mapa[f]; const inf = t && TURNOS[t]; const rs = rmapa[f];
           const colorea = inf && (esTrabajo(t) || t === "Vacaciones");
-          const style = colorea ? { background: inf.bg, color: inf.fg, ...(rs ? { boxShadow: REF_ANILLO } : {}) } : rs ? REF_ESTILO : undefined;
+          const dos = colorea && rs;
+          const style = dos ? { ...DOS, border: 0 } : colorea ? { background: inf.bg, color: inf.fg } : rs ? { ...REF_ESTILO, border: 0 } : undefined;
           return <button type="button" key={f} className={`te-mes-d ${f === hoy ? "hoy" : ""}`} style={style}
-            title={`${fechaCorta(f)}: ${[t, rs ? refTxt(rs) : ""].filter(Boolean).join(" + ") || "sin turno"}`} onClick={() => ir(`personas/horarios/${f}:${uid}`)}>{i + 1}{rs ? "·R" : ""}</button>;
+            title={`${fechaCorta(f)}: ${[t, rs ? refTxt(rs) : ""].filter(Boolean).join(" + ") || "sin turno"}`} onClick={() => ir(`personas/horarios/${f}:${uid}`)}>
+            {dos ? <><i style={{ ...MITAD, background: inf.bg, color: inf.fg }}>{i + 1}</i><i style={{ ...MITAD, ...REF_ESTILO, fontSize: 9 }}>R</i></> : <>{i + 1}{rs ? "·R" : ""}</>}</button>;
         })}
       </div>
     </div>
@@ -214,7 +219,7 @@ function Ficha({ persona, yo, onClose, onCambio }) {
               <div className="te-sem grande">
                 {Array.from({ length: 14 }, (_, i) => masDias(hoy, i)).map((f) => {
                   const c = casilla(f, d.hor.find((h) => h.fecha === f)?.turno, d.refz[f]);
-                  return <button type="button" key={f} className={`ts ${f === hoy ? "hoy" : ""}`} style={{ border: 0, cursor: "pointer", fontFamily: "inherit", ...(c.style || {}) }} title={c.title} onClick={() => ir(`personas/horarios/${f}:${persona.id}`)}><small>{fechaCorta(f).split(" ")[0]}</small>{c.txt}</button>;
+                  return <button type="button" key={f} className={`ts ${f === hoy ? "hoy" : ""}`} style={{ border: 0, cursor: "pointer", fontFamily: "inherit", ...(c.style || {}) }} title={c.title} onClick={() => ir(`personas/horarios/${f}:${persona.id}`)}><small style={c.dos ? { textAlign: "center" } : undefined}>{fechaCorta(f).split(" ")[0]}</small>{c.txt}</button>;
                 })}
               </div>
             </section>
