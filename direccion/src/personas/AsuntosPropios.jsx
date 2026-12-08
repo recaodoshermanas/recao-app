@@ -1,4 +1,5 @@
 // #276 · Personas → Vacaciones y cambios → Asuntos propios: peticiones (aprobar / rechazar en 48 h), tabla del año y apuntar días.
+// #279 (cambios): dirección también puede apuntar días de 2026 (2 por persona); la app de trabajadoras sigue desde 2027.
 // Las reglas viven en la base de datos (ap_comprobar, ap_admin_*): aquí se enseñan y se decide.
 import { useEffect, useState, useCallback } from "react";
 import { sb } from "../../../src/lib/supabase.js";
@@ -44,7 +45,7 @@ export function AsuntosPropios({ trabReg, onCambio }) {
       <div className="filtros-linea" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <Pestanas valor={vista} onChange={setVista} etiqueta="Asuntos propios" opciones={[{ id: "peticiones", label: "Peticiones", n: pend.length }, { id: "tabla", label: `Días ${anio}` }]} />
         <span style={{ display: "inline-flex", gap: 6 }}>
-          {[2027, 2028].filter((a) => a <= Number(hoy.slice(0, 4)) + 1).map((a) => <button key={a} className={a === anio ? "btn-p" : "btn-l"} onClick={() => setAnio(a)}>{a}</button>)}
+          {[2026, 2027, 2028].filter((a) => a <= Number(hoy.slice(0, 4)) + 1).map((a) => <button key={a} className={a === anio ? "btn-p" : "btn-l"} onClick={() => setAnio(a)}>{a}</button>)}
         </span>
         <button className="btn-p" style={{ marginLeft: "auto" }} onClick={() => setNuevo(true)}>+ Añadir asuntos propios</button>
       </div>
@@ -65,7 +66,7 @@ export function AsuntosPropios({ trabReg, onCambio }) {
           if (await accion(`a${rechazar.id}`, () => sb.rpc("ap_admin_resolver", { p_id: rechazar.id, p_estado: "rechazado", p_motivo: m }), "Rechazado: se le ha avisado con el motivo")) setRechazar(null);
         }} />
       )}
-      {nuevo && <Nuevo trabReg={trabReg} tabla={d.tabla} onClose={() => setNuevo(false)} onCrear={async (uid, f, nota) => {
+      {nuevo && <Nuevo trabReg={trabReg} tabla={d.tabla} anio={anio} onClose={() => setNuevo(false)} onCrear={async (uid, f, nota) => {
         if (await accion("nuevo", () => sb.rpc("ap_admin_anadir", { p_uid: uid, p_fecha: f, p_nota: nota || null }), "Día apuntado y puesto en el horario")) setNuevo(false);
       }} />}
     </>
@@ -138,7 +139,7 @@ function Tabla({ anio, tabla, busy, onAlta }) {
   return (
     <div className="card">
       <h2 style={{ margin: 0 }}>Días de asuntos propios · {anio}</h2>
-      <p className="sub">2 días por trabajadora de plantilla; quien entra de alta desde el 1 de julio, 1 ese año. Cuentan los aprobados y los pendientes. Sin fecha de alta se cuentan 2.</p>
+      <p className="sub">{anio === 2026 ? "2026: 2 días por trabajadora de plantilla, solo los apunta dirección (desde Horarios o «+ Añadir asuntos propios»). Caducan el 31-12-2026." : "2 días por trabajadora de plantilla; quien entra de alta desde el 1 de julio, 1 ese año. Cuentan los aprobados y los pendientes. Sin fecha de alta se cuentan 2."}</p>
       <div className="tabla-scroll">
         <table className="ranking saldos">
           <thead><tr><th>Persona</th><th>Fecha de alta</th><th className="r">Tiene</th><th className="r">Cogidos</th><th className="r">Pendientes</th><th className="r">Quedan</th></tr></thead>
@@ -172,7 +173,7 @@ export function FechaAlta({ valor, busy, onGuardar }) {
   );
 }
 
-function Nuevo({ trabReg, tabla, onClose, onCrear }) {
+function Nuevo({ trabReg, tabla, anio, onClose, onCrear }) {
   const [uid, setUid] = useState(trabReg[0]?.id || "");
   const [f, setF] = useState("");
   const [nota, setNota] = useState("");
@@ -180,8 +181,8 @@ function Nuevo({ trabReg, tabla, onClose, onCrear }) {
   return (
     <Panel titulo="Añadir asuntos propios" sub="Un día que se pidió fuera de la app: queda aprobado, sale en Horarios y cuenta igual" onClose={onClose} ancho="460px"
       pie={<button className="btn-p" disabled={!uid || !f} onClick={() => onCrear(uid, f, nota.trim())}>Añadir</button>}>
-      <label className="campo">Persona<select value={uid} onChange={(e) => setUid(e.target.value)}>{trabReg.map((t) => <option key={t.id} value={t.id}>{t.nombre}{quedan[t.id] != null ? ` · le quedan ${quedan[t.id]}` : ""}</option>)}</select></label>
-      <label className="campo">Día<input type="date" min="2027-01-01" value={f} onChange={(e) => setF(e.target.value)} /></label>
+      <label className="campo">Persona<select value={uid} onChange={(e) => setUid(e.target.value)}>{trabReg.map((t) => <option key={t.id} value={t.id}>{t.nombre}{quedan[t.id] != null ? ` · le quedan ${quedan[t.id]} en ${anio}` : ""}</option>)}</select></label>
+      <label className="campo">Día<input type="date" min="2026-01-01" value={f} onChange={(e) => setF(e.target.value)} /></label>
       <label className="campo">Nota (opcional)<input value={nota} maxLength={160} onChange={(e) => setNota(e.target.value)} placeholder="Lo pidió por WhatsApp el…" /></label>
       <p className="sub">Tiene que tener turno ese día y que nadie más tenga asuntos propios ese día.</p>
     </Panel>
