@@ -46,6 +46,7 @@ export function Horarios({ extra }) {
   const [sacando, setSacando] = useState(false);
   const [refz, setRefz] = useState({}); // #271: refuerzos cogidos de la semana ("uid|fecha" → [{ini, fin}])
   const [refSel, setRefSel] = useState(null); // #274: refuerzo pulsado en una celda ({ ref, persona })
+  const [a3Cerrados, setA3Cerrados] = useState({}); // #277: A3 extra que nadie cogió (fecha → oferta cerrada)
 
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => masDias(lunes, i)), [lunes]);
   const abierto = useRef(false);
@@ -86,10 +87,17 @@ export function Horarios({ extra }) {
   // BOLSA: turnos abiertos en la bolsa (huecos publicados y descansos compensatorios pendientes)
   const cargarBolsa = useCallback(async () => {
     if (!BOLSA_ACTIVA) return;
-    const r = await sb.select("bolsa_turnos", `select=id,fecha,turno,origen,descanso_de,publicado_en,sin_quitar,limite_en&estado=eq.abierto&fecha=gte.${hoy}&fecha=lte.${masDias(hoy, 60)}`);
+    const r = await sb.select("bolsa_turnos", `select=id,fecha,turno,origen,descanso_de,publicado_en,sin_quitar,limite_en,extra&estado=eq.abierto&fecha=gte.${hoy}&fecha=lte.${masDias(hoy, 60)}`);
     setBolsa(Object.fromEntries(r.map((b) => [`${b.fecha}|${b.turno}`, b])));
   }, [hoy]);
   useEffect(() => { cargarBolsa().catch(() => setBolsa({})); }, [cargarBolsa]);
+  // #277: A3 extra cuya oferta se cerró sin que nadie lo cogiera (se ve «A3 sin cubrir»)
+  const cargarA3Cerrados = useCallback(async () => {
+    if (!BOLSA_ACTIVA) return;
+    const r = await sb.select("bolsa_turnos", `select=id,fecha,turno,limite_en&extra=is.true&estado=eq.retirado&cerrado_motivo=eq.nadie_lo_cogio&fecha=gte.${lunes}&fecha=lte.${masDias(lunes, 6)}`);
+    setA3Cerrados(Object.fromEntries((r || []).map((b) => [b.fecha, b])));
+  }, [lunes]);
+  useEffect(() => { cargarA3Cerrados().catch(() => setA3Cerrados({})); }, [cargarA3Cerrados]);
   const pendiente = useMemo(() => { const m = {}; Object.values(bolsa).forEach((b) => { if (b.origen === "descanso_comp" && b.descanso_de && !b.sin_quitar) m[`${b.descanso_de}|${b.fecha}`] = true; }); return m; }, [bolsa]);
   // #197: turnos sacados a la bolsa sin quitar a la titular ("uid|fecha" → oferta)
   const sinQuitar = useMemo(() => { const m = {}; Object.values(bolsa).forEach((b) => { if (b.sin_quitar && b.descanso_de) m[`${b.descanso_de}|${b.fecha}`] = b; }); return m; }, [bolsa]);
@@ -176,6 +184,28 @@ export function Horarios({ extra }) {
       else avisar(r?.motivo === "no_debe" ? "No debe ningún día" : r?.motivo === "no_trabaja" ? "Ese día no tiene un turno de trabajo" : "No se ha podido guardar", "mal");
     } catch (e) { avisar("No se ha podido guardar", "mal"); }
   };
+  // #277: sacar un Apoyo 3 de más a la bolsa (días en que el A3 no es obligatorio y nadie lo tiene)
+  const sacarA3 = async (fecha) => {
+    if (!window.confirm(`¿Sacar un Apoyo 3 (${horasTurno("Apoyo 3", fecha)}) a la bolsa el ${fechaCorta(fecha)}?\n\nLo verán las principales y apoyos que libran ese día y las eventuales. Se puede coger hasta 2 horas antes de empezar; si nadie lo coge, se cierra y te avisamos.`)) return;
+    try {
+      await sb.insert("bolsa_turnos", { fecha, turno: "Apoyo 3", extra: true });
+      avisar("A3 en la bolsa: se avisa a quien pueda cogerlo en el próximo aviso de la bolsa (cada hora)");
+      await cargarBolsa();
+    } catch (e) {
+      const m = String(e.message || "");
+      avisar(/409|23505|duplicate/.test(m) ? "Ese A3 ya estaba en la bolsa" : /da tiempo/.test(m) ? "Ya no da tiempo: se cierra 2 horas antes de empezar" : /ya hay alguien/.test(m) ? "Ese día ya hay alguien con A3" : /obligatorio/.test(m) ? "Ese día (domingo o festivo) el A3 ya es obligatorio: publícalo desde «Falta A3»" : "No se ha podido sacar a la bolsa", "mal");
+      cargarBolsa().catch(() => {});
+    }
+  };
+  const a3Hoy = (f) => Object.entries(mapa || {}).some(([k, t]) => t === "Apoyo 3" && k.endsWith(`|${f}`));
+  const extraA3 = (f) => {
+    if (!BOLSA_ACTIVA || requeridosDe(f).includes("Apoyo 3") || a3Hoy(f)) return null;
+    const b = bolsa[`${f}|Apoyo 3`];
+    if (b) return <button className="en-bolsa" onClick={() => setHueco({ fecha: f, turno: "Apoyo 3", extra: !!b.extra })} title="A3 en la bolsa: asignar a mano o retirar">A3 · En la bolsa</button>;
+    if (a3Cerrados[f]) return <button className="falta" onClick={() => setHueco({ fecha: f, turno: "Apoyo 3", extra: true, cerrado: true })} title="Nadie lo cogió: pónselo a alguien a mano">A3 sin cubrir</button>;
+    if (f < hoy || new Date(`${f}T15:00:00`) <= new Date()) return null;
+    return <button className="mas-a3" onClick={() => sacarA3(f)} title="Sacar un Apoyo 3 de más a la bolsa">+ Sacar A3 a la bolsa</button>;
+  };
   const tocaPublicar = (fecha, turno) => BOLSA_ACTIVA && !bolsa[`${fecha}|${turno}`] && diasHasta(fecha) <= DIAS_ANTELACION;
 
   if (!equipo || !mapa) return <Cargando />;
@@ -189,7 +219,7 @@ export function Horarios({ extra }) {
         <div className="head">
           <div>
             <h2>Semana del {fechaCorta(lunes)}</h2>
-            <p className="sub">Pulsa una casilla para poner o cambiar el turno.{BOLSA_ACTIVA ? " En la fila Cobertura, pulsa un hueco para asignarlo o publicarlo en la bolsa." : ""}</p>
+            <p className="sub">Pulsa una casilla para poner o cambiar el turno.{BOLSA_ACTIVA ? " En la fila Cobertura, pulsa un hueco para asignarlo o publicarlo en la bolsa, o «+ Sacar A3 a la bolsa» para pedir un Apoyo 3 de más ese día." : ""}</p>
           </div>
           <div className="nav-sem">
             <button className="btn-l" onClick={() => setLunes(masDias(lunes, -7))} aria-label="Semana anterior">‹</button>
@@ -227,6 +257,7 @@ export function Horarios({ extra }) {
                         ? <button key={t} className="en-bolsa" onClick={() => setHueco({ fecha: f, turno: t })} title="Publicado en la bolsa: asignar a mano o retirar">En bolsa · {ABREV[t]}</button>
                         : <button key={t} className={`falta${tocaPublicar(f, t) ? " publicar" : ""}`} onClick={() => setHueco({ fecha: f, turno: t })} title={tocaPublicar(f, t) ? "Toca publicarlo en la bolsa" : "Asignar a alguien"}>Falta {ABREV[t]}</button>)
                         : <span className="ok" title={`${turnosDia(f)} personas trabajando`}>✓ {turnosDia(f)}</span>}
+                      {extraA3(f)}
                     </td>
                   );
                 })}
@@ -345,7 +376,7 @@ export function Horarios({ extra }) {
           onPublicar={async () => { await publicar(hueco.fecha, hueco.turno); setHueco(null); }}
           onRetirar={async () => { await retirar(hueco.fecha, hueco.turno); setHueco(null); }}
           onClose={() => setHueco(null)}
-          onAsignar={async (uid) => { await guardar(uid, hueco.fecha, hueco.turno); setHueco(null); avisar("Turno asignado"); }} />
+          onAsignar={async (uid) => { await guardar(uid, hueco.fecha, hueco.turno); setHueco(null); avisar("Turno asignado"); if (hueco.extra) cargarA3Cerrados().catch(() => {}); }} />
       )}
 
       {refSel && <RefuerzoPanel sel={refSel} trab={trab} onTurno={mapa?.[`${refSel.persona.id}|${refSel.ref.fecha}`] ? null : () => { setCelda({ persona: refSel.persona, fecha: refSel.ref.fecha }); setRefSel(null); }} onClose={() => setRefSel(null)} onHecho={() => { setRefSel(null); cargarSemana().catch(() => {}); }} />}
@@ -498,9 +529,13 @@ function AsignarHueco({ hueco, trab, prox, mapa, enBolsa, onPublicar, onRetirar,
   const libres = trab.filter((u) => { const t = turnoDe[`${u.id}|${hueco.fecha}`]; return !(t && (TURNOS_TRABAJO.includes(t) || t === "Vacaciones")); });
   return (
     <Panel titulo={`Cubrir ${hueco.turno}`} sub={`${fechaCorta(hueco.fecha)} · ${horasTurno(hueco.turno, hueco.fecha)}`} onClose={onClose}>
-      {BOLSA_ACTIVA && (enBolsa ? (
+      {BOLSA_ACTIVA && hueco.cerrado && !enBolsa ? (
         <div className="hueco-acc">
-          <span><b>Está en la bolsa</b>{enBolsa.origen === "descanso_comp" ? " como descanso compensatorio" : enBolsa.origen === "cadena" ? " por un cambio de día" : ""}. Si se lo asignas a alguien aquí, se retira de la bolsa solo.</span>
+          <span><b>A3 sin cubrir.</b> Nadie lo cogió de la bolsa y la oferta se cerró 2 horas antes de empezar. Si hace falta, pónselo a alguien abajo (en la nota de cobertura cuenta −100, igual que si no se hace).</span>
+        </div>
+      ) : BOLSA_ACTIVA && (enBolsa ? (
+        <div className="hueco-acc">
+          <span><b>Está en la bolsa</b>{enBolsa.origen === "descanso_comp" ? " como descanso compensatorio" : enBolsa.origen === "cadena" ? " por un cambio de día" : ""}{enBolsa.extra ? " como A3 de más: lo ven principales y apoyos que libran y eventuales, y se cierra 2 horas antes de empezar" : ""}. Si se lo asignas a alguien aquí, se retira de la bolsa solo{enBolsa.extra ? " (en la nota de cobertura cuenta −100, como cubierto a mano)" : ""}.</span>
           <button className="btn-l" onClick={onRetirar}>Retirar de la bolsa</button>
         </div>
       ) : (

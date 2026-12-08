@@ -106,3 +106,6 @@
 .celda + .ref-turno, .ref-turno + .ref-turno { margin-top: 3px; }
 .ref-turno:hover { filter: brightness(.96); box-shadow: inset 0 0 0 2px rgba(30,39,46,.18); }
 .cuadrante td.pasado .ref-turno { opacity: .55; }
+/* #277: sacar un A3 de más desde la fila Cobertura */
+.cuadrante .mas-a3 { display: block; width: 100%; margin-top: 4px; border: 1px dashed var(--grid, #ccc); border-radius: 8px; padding: 3px 6px; background: transparent; color: var(--muted, #777); font-weight: 700; font-size: 10.5px; cursor: pointer; line-height: 1.2; }
+.cuadrante .mas-a3:hover { border-color: currentColor; color: var(--text, #222); }

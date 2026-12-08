@@ -10,6 +10,7 @@ export const NIVELES = [
   { k: "tarde", t: "Tarde", d: "cubierto con menos de 10 días" },
   { k: "sin_cubrir", t: "Sin cubrir", d: "sin nadie a 10 días o menos" },
   { k: "urgencia", t: "Urgencia de dirección", d: "cubierto a mano con menos de 7 días" },
+  { k: "extra_tarde", t: "A3 de más, tarde", d: "A3 sacado desde Horarios y cogido más de 7 días después" },
 ];
 const DONDE = { bolsa: "en la bolsa", bolsa_plantilla: "en la bolsa de plantilla", sin_publicar: "sin publicar" };
 const dia = (f) => new Date(`${String(f).slice(0, 10)}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
@@ -94,6 +95,7 @@ export function Desglose({ m, cfg, turnos }) {
           })}
         </tbody>
       </table>
+      <p className="cb-sub">A3 de más (sacado desde Horarios): cuenta desde el día en que se publica. Cogido ese mismo día, «Muy bien» (+100); de 1 a 7 días, «A tiempo» (+60); más tarde, 0; si nadie lo coge (lo cubra o no dirección a mano), «Urgencia de dirección» (−100).</p>
     </div>
   );
 }

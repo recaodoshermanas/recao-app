@@ -19,7 +19,7 @@ const corto = (n) => {
 const lista = (xs) => (xs && xs.length ? xs.map(corto).join(", ") : null);
 
 const Turno = ({ t }) => <span className="tchip" style={{ background: TURNOS[t]?.bg, color: TURNOS[t]?.fg }}>{t}</span>;
-const Destino = ({ t }) => { const pl = destinoDe(t) === "plantilla"; return <span className={`b-dest ${pl ? "pl" : "ev"}`}>{pl ? "Plantilla" : "Eventuales"}</span>; };
+const Destino = ({ t, extra }) => { if (extra) return <span className="b-dest neutro" title="A3 de más sacado desde Horarios: principales y apoyos que libran y eventuales">Todas</span>; const pl = destinoDe(t) === "plantilla"; return <span className={`b-dest ${pl ? "pl" : "ev"}`}>{pl ? "Plantilla" : "Eventuales"}</span>; };
 function Plazo({ f }) {
   const p = plazo(f);
   return <span className={`b-plazo${p.urgente ? " urg" : ""}`}>{p.dias <= 0 ? "Es hoy" : p.dias === 1 ? "Es mañana" : `Faltan ${p.dias} días`}</span>;
@@ -189,7 +189,7 @@ export function Bolsa() {
                   <header>
                     <div>
                       <b className="b-f">{fechaLarga(o.fecha)}</b>
-                      <div className="b-chips"><Turno t={o.turno} /><small>{horarioDe(o.turno, o.fecha)}</small><Destino t={o.turno} /></div>
+                      <div className="b-chips"><Turno t={o.turno} /><small>{horarioDe(o.turno, o.fecha)}</small><Destino t={o.turno} extra={o.extra} /></div>
                     </div>
                     <Plazo f={o.fecha} />
                   </header>
