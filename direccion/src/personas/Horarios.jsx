@@ -10,6 +10,8 @@ import { cargarFestivos } from "../../../src/lib/festivos.js"; // FESTIVOS
 import { FestivosPanel } from "./Festivos.jsx"; // FESTIVOS
 
 const ABREV = { "Mañana": "M", "Tarde": "T", "Apoyo 1": "A1", "Apoyo 2": "A2", "Apoyo 3": "A3", "Descanso": "D", "Vacaciones": "V", "Baja": "B", "Permiso": "P", "Formación": "F", "Libre (debe)": "LD", "Asuntos propios": "AP" };
+// #279: en el panel también se puede marcar «Asuntos propios» a mano (solo plantilla). Se apunta en la tabla de asuntos propios para que cuente.
+const OPC_PANEL = [...TURNO_OPCIONES, "Asuntos propios"];
 const LIBRES = new Set(["Descanso", "Vacaciones", "Baja", "Permiso", "Formación", "Libre (debe)", "Asuntos propios"]);
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 // #197: «vie 20 nov, 13:00» en hora de España
@@ -126,9 +128,27 @@ export function Horarios({ extra }) {
     return Object.keys(h).sort().flatMap((f) => h[f].map((t) => ({ fecha: f, turno: t })));
   }, [prox]);
 
+  // #279: marcar «Asuntos propios» desde la casilla: lo apunta la base de datos (cuenta en los días del año, avisa y mueve los huecos)
+  const ponerAP = async (uid, fecha) => {
+    const k = `${uid}|${fecha}`;
+    if (mapa[k] === "Asuntos propios") return;
+    try {
+      const r = await sb.rpc("ap_admin_anadir", { p_uid: uid, p_fecha: fecha, p_nota: "Marcado en Horarios" });
+      if (r && r.ok === false) { avisar(r.motivo || "No se ha podido marcar", "mal"); return; }
+      setMapa((m) => ({ ...m, [k]: "Asuntos propios" }));
+      avisar("Asuntos propios apuntados: cuenta en sus días del año");
+      cargarProx();
+      if (BOLSA_ACTIVA) setTimeout(() => cargarBolsa().catch(() => {}), 400);
+    } catch (e) { avisar("No se ha podido marcar asuntos propios", "mal"); cargarSemana(); }
+  };
+
   const guardar = async (uid, fecha, turno, horas, hor) => {
     const k = `${uid}|${fecha}`;
     const esF = turno === "Formación";
+    if (mapa[k] === "Asuntos propios" && turno !== "Asuntos propios") { // #279: deja de contar como día de asuntos propios
+      try { const r = await sb.rpc("ap_admin_quitar_dia", { p_uid: uid, p_fecha: fecha }); if (r && r.ok === false) throw new Error(r.motivo); }
+      catch (e) { avisar("No se ha podido quitar el día de asuntos propios", "mal"); return; }
+    }
     setMapa((m) => { const n = { ...m }; if (turno) n[k] = turno; else delete n[k]; return n; });
     setHorasFor((m) => { const n = { ...m }; if (esF) n[k] = horas; else delete n[k]; return n; });
     setHorFor((m) => { const n = { ...m }; if (esF && hor) n[k] = hor; else delete n[k]; return n; }); // #217
@@ -266,7 +286,7 @@ export function Horarios({ extra }) {
           </table>
         </div>
         <ul className="leyenda-turnos">
-          {TURNO_OPCIONES.map((t) => <li key={t}><span className="tchip" style={{ background: TURNOS[t].bg, color: TURNOS[t].fg }}>{ABREV[t]}</span>{t}{TURNOS[t].horas && <small> {TURNOS[t].horas}{NOTA_TURNO[t] ? ` ${NOTA_TURNO[t]}` : ""}</small>}</li>)}
+          {OPC_PANEL.map((t) => <li key={t}><span className="tchip" style={{ background: TURNOS[t].bg, color: TURNOS[t].fg }}>{ABREV[t]}</span>{t}{TURNOS[t].horas && <small> {TURNOS[t].horas}{NOTA_TURNO[t] ? ` ${NOTA_TURNO[t]}` : ""}</small>}</li>)}
           <li><small>{NOTA_FINDE}</small></li>
           {dias.some((f) => festivos[f]) && <li><span className="tchip fest-t">F</span><small>{dias.filter((f) => festivos[f]).map((f) => `${festivos[f].nombre} (${Number(f.slice(8))})`).join(" · ")}: plus festivo para quien trabaje</small></li>}
         </ul>
@@ -294,11 +314,11 @@ export function Horarios({ extra }) {
         <Panel titulo={celda.persona.nombre} sub={(() => { const k = `${celda.persona.id}|${celda.fecha}`; if (mapa[k] !== "Formación") return fechaCorta(celda.fecha); const hor = horFor[k]; return `${fechaCorta(celda.fecha)} · Formación${hor ? " " + horarioFormacion(hor.ini, hor.fin) : ""} · ${String(horasFor[k] ?? HORAS_FORMACION_ANTIGUA).replace(".", ",")} h`; })()} onClose={() => { setCelda(null); setFormando(null); }}>
           {pendiente[`${celda.persona.id}|${celda.fecha}`] && <p className="b-leyenda-pend">Este día es su descanso compensatorio pendiente. Si le cambias el turno a mano, la oferta se retira de la bolsa.</p>}
           <div className="opciones-turno">
-            {TURNO_OPCIONES.map((t) => {
+            {OPC_PANEL.filter((t) => t !== "Asuntos propios" || !celda.persona.eventual).map((t) => {
               const sel = mapa[`${celda.persona.id}|${celda.fecha}`] === t;
               return (
                 <button key={t} className={sel ? "sel" : ""} style={{ background: TURNOS[t].bg, color: TURNOS[t].fg }}
-                  onClick={() => { if (t === "Formación") { const k = `${celda.persona.id}|${celda.fecha}`; const hor = horFor[k]; setFormando(hor ? { ...hor } : { ini: "", fin: "", horas: horasFor[k], antigua: mapa[k] === "Formación" }); return; } guardar(celda.persona.id, celda.fecha, t); setCelda(null); }}>
+                  onClick={() => { if (t === "Formación") { const k = `${celda.persona.id}|${celda.fecha}`; const hor = horFor[k]; setFormando(hor ? { ...hor } : { ini: "", fin: "", horas: horasFor[k], antigua: mapa[k] === "Formación" }); return; } if (t === "Asuntos propios") { ponerAP(celda.persona.id, celda.fecha); setCelda(null); return; } guardar(celda.persona.id, celda.fecha, t); setCelda(null); }}>
                   <b>{t}</b>{TURNOS[t].horas && <small>{horasTurno(t, celda.fecha)}</small>}
                 </button>
               );
