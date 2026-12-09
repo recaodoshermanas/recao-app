@@ -353,19 +353,21 @@ function Metricas({ m, temporada }) {
   const t = m.totales, rep = m.repeticion || {}, c = m.canibalizacion, sf = SEMAFORO[m.semaforo];
   const maxDia = Math.max(1, ...(m.por_dia || []).map((d) => Number(d.venta)));
   const pico = (m.por_dia || []).reduce((a, d) => (!a || Number(d.venta) > Number(a.venta) ? d : a), null);
+  const hayWeb = Number(t.web?.unidades) > 0; // encargos web pagados (roscones) que no pasan por caja
   return (
     <>
       <h3>Métricas · {fcorta(m.desde)} → {fcorta(m.hasta)}</h3>
       {!temporada && sf && <p><span className="chip-mal" style={{ background: sf[1] + "22", color: sf[1] }}>Semáforo sugerido: {sf[0]}</span> <small className="pf">margen medio {eur(m.margen_semana, 0)}/semana · orienta, no decide</small></p>}
       <div className="grid sin-margen">
-        <div className="card c3"><h2>Venta sin IVA</h2><p className="num">{eur(t.venta, 0)}</p></div>
+        <div className="card c3"><h2>Venta sin IVA</h2><p className="num">{eur(t.venta, 0)}</p>{hayWeb && <p className="sub">tienda {eur(t.tienda.venta, 0)} · web {eur(t.web.venta, 0)}</p>}</div>
         <div className="card c3"><h2>Margen bruto</h2><p className="num">{eur(t.margen, 0)}</p><p className="sub">{t.margen_pct != null ? `${num(t.margen_pct, 1)} %` : "–"}</p></div>
-        <div className="card c3"><h2>Unidades</h2><p className="num">{num(t.unidades)}</p><p className="sub">{num(t.ud_dia, 1)} al día</p></div>
+        <div className="card c3"><h2>Unidades</h2><p className="num">{num(t.unidades)}</p><p className="sub">{num(t.ud_dia, 1)} al día{hayWeb ? ` · ${num(t.tienda.unidades)} tienda + ${num(t.web.unidades)} web` : ""}</p></div>
         <div className="card c3"><h2>Merma</h2><p className="num">{num(m.merma?.unidades)}</p><p className="sub">{m.merma?.pct != null ? `${num(m.merma.pct, 1)} % de las unidades` : "–"}</p></div>
       </div>
-      <div className="tabla-scroll"><table className="ranking"><thead><tr><th>Semana</th><th className="r">Venta</th><th className="r">Margen</th><th className="r">Margen %</th><th className="r">Uds/día</th></tr></thead>
-        <tbody>{m.semanas.map((s) => <tr key={s.semana}><td>{s.semana} · {fcorta(s.desde)}</td><td className="r">{eur(s.venta, 0)}</td><td className="r">{eur(s.margen, 0)}</td><td className="r">{s.margen_pct != null ? `${num(s.margen_pct, 1)} %` : "–"}</td><td className="r">{num(s.ud_dia, 1)}</td></tr>)}
-          <tr><td><b>Total</b></td><td className="r b">{eur(t.venta, 0)}</td><td className="r b">{eur(t.margen, 0)}</td><td className="r b">{t.margen_pct != null ? `${num(t.margen_pct, 1)} %` : "–"}</td><td className="r b">{num(t.ud_dia, 1)}</td></tr></tbody></table></div>
+      <div className="tabla-scroll"><table className="ranking"><thead><tr><th>Semana</th><th className="r">Venta</th><th className="r">Margen</th><th className="r">Margen %</th><th className="r">Uds/día</th>{hayWeb && <th className="r">De ello web</th>}</tr></thead>
+        <tbody>{m.semanas.map((s) => <tr key={s.semana}><td>{s.semana} · {fcorta(s.desde)}</td><td className="r">{eur(s.venta, 0)}</td><td className="r">{eur(s.margen, 0)}</td><td className="r">{s.margen_pct != null ? `${num(s.margen_pct, 1)} %` : "–"}</td><td className="r">{num(s.ud_dia, 1)}</td>{hayWeb && <td className="r">{Number(s.unidades_web) > 0 ? `${eur(s.venta_web, 0)} · ${num(s.unidades_web)} uds` : "–"}</td>}</tr>)}
+          <tr><td><b>Total</b></td><td className="r b">{eur(t.venta, 0)}</td><td className="r b">{eur(t.margen, 0)}</td><td className="r b">{t.margen_pct != null ? `${num(t.margen_pct, 1)} %` : "–"}</td><td className="r b">{num(t.ud_dia, 1)}</td>{hayWeb && <td className="r b">{eur(t.web.venta, 0)} · {num(t.web.unidades)} uds</td>}</tr></tbody></table></div>
+      {hayWeb && <p className="sub">Incluye los encargos de la web pagados, el día del pago (venta sin el 10 % de IVA; coste del producto en Epos). Los encargos hechos en tienda ya entran por caja.</p>}
       <ul style={{ lineHeight: 1.6 }}>
         <li><b>Sostenimiento:</b> {m.sostenimiento_pct != null ? `${num(m.sostenimiento_pct, 0)} %` : "aún no se puede calcular (hace falta venta en la semana 1 y que haya empezado la semana 3)"} <small className="pf">media semanal de las semanas 3-4 ÷ venta de la semana 1</small></li>
         <li><b>Canibalización:</b> {c ? <>{c.grupo}: {eur(c.venta_dia_antes, 0)}/día antes (4 semanas) → {eur(c.venta_dia_durante, 0)}/día durante{c.variacion_pct != null ? ` (${c.variacion_pct > 0 ? "+" : ""}${num(c.variacion_pct, 0)} %)` : ""} <small className="pf">orientación: la estacionalidad mete ruido</small></> : "sin grupo de comparación"}</li>
@@ -374,13 +376,14 @@ function Metricas({ m, temporada }) {
         {m.anterior && <li><b>Campaña anterior</b> ({m.anterior.nombre}): {eur(m.anterior.venta, 0)} de venta · {eur(m.anterior.margen, 0)} de margen · {num(m.anterior.unidades)} uds</li>}
       </ul>
       <h4>Por producto</h4>
-      <div className="tabla-scroll"><table className="ranking"><thead><tr><th>Producto</th><th className="r">Venta</th><th className="r">Margen</th><th className="r">Uds</th></tr></thead>
-        <tbody>{m.por_producto.map((x) => <tr key={x.product_id}><td>{x.nombre}</td><td className="r">{eur(x.venta, 0)}</td><td className="r">{eur(x.margen, 0)}</td><td className="r">{num(x.unidades)}</td></tr>)}</tbody></table></div>
+      <div className="tabla-scroll"><table className="ranking"><thead><tr><th>Producto</th><th className="r">Venta</th><th className="r">Margen</th><th className="r">Uds</th>{hayWeb && <th className="r">Tienda / web</th>}</tr></thead>
+        <tbody>{m.por_producto.map((x) => <tr key={x.product_id}><td>{x.nombre}</td><td className="r">{eur(x.venta, 0)}</td><td className="r">{eur(x.margen, 0)}</td><td className="r">{num(x.unidades)}</td>{hayWeb && <td className="r">{num(Number(x.unidades) - Number(x.unidades_web || 0))} / {num(x.unidades_web || 0)}</td>}</tr>)}</tbody></table></div>
       {temporada && m.por_dia?.length > 0 && (
         <>
           <h4>Venta por día{pico ? ` · pico el ${fdia(pico.fecha)} (${eur(pico.venta, 0)})` : ""}</h4>
+          {hayWeb && <p className="sub"><span style={{ color: "#D9822B" }}>■</span> tienda · <span style={{ color: "#2B7BD9" }}>■</span> web</p>}
           <svg viewBox={`0 0 ${Math.max(300, m.por_dia.length * 8)} 70`} className="chart" role="img" aria-label="Venta por día">
-            {m.por_dia.map((d, i) => <rect key={d.fecha} x={i * 8} width={6} y={66 - (Number(d.venta) / maxDia) * 62} height={(Number(d.venta) / maxDia) * 62} fill="#D9822B"><title>{fdia(d.fecha)}: {eur(d.venta, 0)}</title></rect>)}
+            {m.por_dia.map((d, i) => { const h = (Number(d.venta) / maxDia) * 62, hw = (Number(d.venta_web || 0) / maxDia) * 62; return <g key={d.fecha}><title>{fdia(d.fecha)}: {eur(d.venta, 0)}{Number(d.venta_web) > 0 ? ` (web ${eur(d.venta_web, 0)})` : ""}</title><rect x={i * 8} width={6} y={66 - h} height={h - hw} fill="#D9822B" />{hw > 0 && <rect x={i * 8} width={6} y={66 - hw} height={hw} fill="#2B7BD9" />}</g>; })}
           </svg>
         </>
       )}
