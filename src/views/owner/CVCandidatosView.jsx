@@ -4,6 +4,7 @@ import { sb, supabase } from "../../lib/supabase.js";
 import { EvaluacionSheet } from "./EvaluacionSheet.jsx";
 import { RankingView } from "./RankingView.jsx";
 import { resultadoGuardado } from "../../lib/evaluacionCandidatas.js";
+import { PestanaWhatsApp, ConversacionWa, RatosWa, PreguntasWa } from "./SeleccionWhatsApp.jsx";
 
 const CRIT = [["c_experiencia", "Experiencia", "Exp."], ["c_cercania", "Cercanía", "Cerca"], ["c_turnos", "Turnos", "Turnos"], ["c_incorporacion", "Incorporación", "Ya"]];
 const TABS = [["revisar", "Por revisar"], ["interesa", "Interesan"], ["entrevista", "Entrevista"], ["descartada", "Descartadas"]];
@@ -29,7 +30,7 @@ function fmtDia(f) { if (!f) return ""; return new Date(f).toLocaleDateString("e
 // Resumen del WhatsApp de una candidata: último envío, respuesta (botón) posterior y mensajes recibidos
 function resumenWa(msgs) {
   if (!msgs || !msgs.length) return null;
-  const envios = msgs.filter((m) => m.sentido === "salida" && m.tipo === "plantilla");
+  const envios = msgs.filter((m) => m.sentido === "salida" && m.tipo === "plantilla" && m.clase !== "llamada");
   const ultEnvio = envios[envios.length - 1] || null;
   const ultError = [...msgs].reverse().find((m) => m.sentido === "salida") || null;
   const entradas = msgs.filter((m) => m.sentido === "entrada");
@@ -53,11 +54,15 @@ function Foto({ c, size }) {
   return <span style={{ width: size, height: size, borderRadius: size > 60 ? 12 : "999px", background: a.bg, color: a.fg, fontFamily: SF, fontSize: Math.round(size * 0.38), display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{a.inicial}</span>;
 }
 
-function Crit({ c }) {
+// #282: resp = respuestas del cuestionario de WhatsApp. Si una rellena el criterio, sale en azul con la respuesta
+// (se distingue de lo que salió del currículum y no cambia el ranking).
+function Crit({ c, resp }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
       {CRIT.map(([k, , sh]) => {
         const v = c[k];
+        const wa = Array.isArray(resp) ? [...resp].reverse().find((r) => r.criterio === k) : null;
+        if (wa) return <span key={k} title={`Del cuestionario de WhatsApp: ${wa.respuesta}${v === "Sí" || v === "No" ? ` · Currículum: ${v}` : ""}`} style={{ fontFamily: F, fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: "#E6EEF8", color: "#2F5E9E" }}>{sh} ✓ <span style={{ fontWeight: 500 }}>· {wa.respuesta}</span></span>;
         const bg = v === "Sí" ? "#E7F3EC" : v === "No" ? "#FBEAE7" : "#F0EADF";
         const fg = v === "Sí" ? "#1E7A46" : v === "No" ? "#B23A2C" : C.mut;
         return <span key={k} style={{ fontFamily: F, fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: bg, color: fg }}>{sh}{v === "Sí" ? " ✓" : v === "No" ? " ✕" : " ?"}</span>;
@@ -110,12 +115,27 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
   const [waInfo, setWaInfo] = useState(null);
   const [waElegir, setWaElegir] = useState(null); // { c, puesto }
   const [waErr, setWaErr] = useState("");
+  // #282: conversaciones, ratos para llamar y preguntas del cuestionario
+  const [convs, setConvs] = useState([]);
+  const [ratos, setRatos] = useState([]);
+  const [preguntas, setPreguntas] = useState([]);
+  const [convAbierta, setConvAbierta] = useState(null); // candidato_id
+  const [hojaWa, setHojaWa] = useState(null); // "ratos" | "preguntas"
   const loadWa = useCallback(async () => {
     try { setWa(await sb.select("candidatos_whatsapp", "select=*&order=creado_en.asc")); } catch (e) { /* tabla sin acceso: no se muestra */ }
+    try {
+      const [v, r, p] = await Promise.all([
+        sb.select("candidatos_conversacion", "select=*"),
+        sb.select("seleccion_ratos", "select=*&order=dia.asc"),
+        sb.select("seleccion_preguntas", "select=*&order=orden.asc"),
+      ]);
+      setConvs(v || []); setRatos(r || []); setPreguntas(p || []);
+    } catch (e) { /* sin acceso: no se muestra */ }
   }, []);
   useEffect(() => { loadWa(); sb.fn("whatsapp-candidatas", { action: "estado" }).then(setWaInfo).catch(() => setWaInfo({ recepcion_activa: false })); }, [loadWa]);
   const waPor = useMemo(() => { const m = {}; wa.forEach((x) => { (m[x.candidato_id] = m[x.candidato_id] || []).push(x); }); return m; }, [wa]);
   const waRes = (c) => resumenWa(waPor[c.id]);
+  const convPor = useMemo(() => Object.fromEntries(convs.map((v) => [v.candidato_id, v])), [convs]);
   const abrirWa = (c) => {
     setWaErr("");
     const r = waRes(c);
@@ -145,7 +165,13 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
   useEffect(() => {
     if (!abrirId || !rows.length) return;
     const c = rows.find((x) => String(x.id) === String(abrirId));
-    if (c) { setPantalla("candidatas"); setTab(c.estado); abrir(c); loadWa(); }
+    if (!c) return;
+    setPantalla("candidatas");
+    // #282: si tiene conversación de WhatsApp, se abre la conversación en la pestaña WhatsApp
+    sb.select("candidatos_conversacion", `select=candidato_id&candidato_id=eq.${c.id}`).then((v) => {
+      if (v?.length) { setTab("whatsapp"); setConvAbierta(c.id); } else { setTab(c.estado); abrir(c); }
+    }).catch(() => { setTab(c.estado); abrir(c); });
+    loadWa();
   }, [abrirId, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (pestanaExtra?.abrir) setPantalla(pestanaExtra.id); }, [pestanaExtra?.abrir]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -158,7 +184,12 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
     setBusy(true);
     setRows(prev => prev.map(x => x.id === c.id ? { ...x, estado } : x));
     setAbierto(a => a && a.id === c.id ? { ...a, estado } : a);
-    try { await sb.update("candidatos", `id=eq.${c.id}`, { estado, actualizado_en: new Date().toISOString() }); flash(ESTADO_L[estado]); } catch (e) { flash(e.message || "Error"); load(); }
+    try {
+      // #282: si tiene conversación de WhatsApp, al descartar también se cierra la conversación y se libera su rato
+      if (estado === "descartada" && convPor[c.id]) { await sb.rpc("seleccion_conversacion_marcar", { p_candidato: c.id, p_accion: "descartar" }); loadWa(); }
+      else await sb.update("candidatos", `id=eq.${c.id}`, { estado, actualizado_en: new Date().toISOString() });
+      flash(ESTADO_L[estado]);
+    } catch (e) { flash(e.message || "Error"); load(); }
     setBusy(false);
   };
   const guardarNota = async (c) => {
@@ -170,6 +201,11 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
   const abrir = (c) => { setAbierto(c); setNota(c.nota || ""); };
 
   const conteo = useMemo(() => { const m = {}; TABS.forEach(([k]) => m[k] = rows.filter(r => r.estado === k).length); return m; }, [rows]);
+  // #282: pestaña WhatsApp al lado de «Interesan»: número de conversaciones y, en rojo, cuántas esperan tu decisión
+  const idsRows = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
+  const nConv = convs.filter((v) => idsRows.has(v.candidato_id)).length;
+  const nDecidir = convs.filter((v) => idsRows.has(v.candidato_id) && (v.estado === "decidir" || v.estado === "esperando_hueco")).length;
+  const TABS_V = [TABS[0], TABS[1], ["whatsapp", "WhatsApp"], ...TABS.slice(2)];
   const cualificadas = useMemo(() => rows.filter(r => r.estado !== "descartada" && puntos(r) >= 2).length, [rows]);
 
   const lista = useMemo(() => {
@@ -189,7 +225,14 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
   const acciones = (c, full) => {
     const b = (bg, fg, est, txt) => <button key={est} onClick={() => mover(c, est)} disabled={busy} style={{ flex: full ? 1 : "none", background: bg, color: fg, border: "none", borderRadius: 10, padding: full ? "11px 10px" : "8px 12px", fontFamily: F, fontSize: full ? 13.5 : 12.5, fontWeight: 700, cursor: "pointer" }}>{txt}</button>;
     if (c.estado === "descartada") return <div style={{ display: "flex", gap: 8 }}>{b("#fff", C.mut, "revisar", "Devolver a revisar")}</div>;
-    return <div style={{ display: "flex", gap: 8 }}>
+    const v = convPor[c.id];
+    const tel = telWa(c.telefono);
+    const okWa = !!tel && !!waInfo?.recepcion_activa;
+    const bWa = c.estado === "interesa" ? (v
+      ? <button key="wa" onClick={(e) => { e.stopPropagation(); setConvAbierta(c.id); }} style={{ flex: full ? 1 : "none", background: "#1E7A46", color: "#fff", border: "none", borderRadius: 10, padding: full ? "11px 10px" : "8px 12px", fontFamily: F, fontSize: full ? 13.5 : 12.5, fontWeight: 700, cursor: "pointer" }}>Ver WhatsApp</button>
+      : <button key="wa" onClick={(e) => { e.stopPropagation(); if (okWa) abrirWa(c); }} disabled={busy || !okWa} title={!tel ? "Sin teléfono válido" : !waInfo?.recepcion_activa ? "Falta activar la recepción de respuestas" : ""} style={{ flex: full ? 1 : "none", background: okWa ? "#1E7A46" : "#E5DFD3", color: okWa ? "#fff" : C.mut, border: "none", borderRadius: 10, padding: full ? "11px 10px" : "8px 12px", fontFamily: F, fontSize: full ? 13.5 : 12.5, fontWeight: 700, cursor: okWa ? "pointer" : "default" }}>{!tel ? "Sin teléfono" : "WhatsApp"}</button>) : null;
+    return <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      {bWa}
       {c.estado !== "interesa" && b("#E7F3EC", "#1E7A46", "interesa", "Interesa")}
       {c.estado !== "entrevista" && b("#FBF0DA", "#8a6a1e", "entrevista", "Entrevista")}
       {b("#FBEAE7", "#B23A2C", "descartada", "Descartar")}
@@ -222,11 +265,14 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
       ) : (
       <>
       <div style={{ display: "flex", gap: 3, background: "#EFE9DD", borderRadius: 11, padding: 3, marginBottom: 12, overflowX: "auto" }}>
-        {TABS.map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} style={{ flex: 1, whiteSpace: "nowrap", padding: "8px 8px", borderRadius: 8, border: "none", background: tab === k ? "#fff" : "transparent", color: tab === k ? C.char : C.mut, fontFamily: F, fontSize: 12, fontWeight: 700, cursor: "pointer", boxShadow: tab === k ? SHADOW.card : "none" }}>{l} <span style={{ color: tab === k ? C.goldDark : C.mutL }}>{conteo[k] || 0}</span></button>
+        {TABS_V.map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} style={{ flex: 1, whiteSpace: "nowrap", padding: "8px 8px", borderRadius: 8, border: "none", background: tab === k ? "#fff" : "transparent", color: tab === k ? C.char : C.mut, fontFamily: F, fontSize: 12, fontWeight: 700, cursor: "pointer", boxShadow: tab === k ? SHADOW.card : "none" }}>{l} <span style={{ color: tab === k ? C.goldDark : C.mutL }}>{k === "whatsapp" ? nConv : (conteo[k] || 0)}</span>{k === "whatsapp" && nDecidir > 0 && <span style={{ marginLeft: 5, fontSize: 10.5, background: "#B23A2C", color: "#fff", borderRadius: 999, padding: "1px 6px" }}>{nDecidir}</span>}</button>
         ))}
       </div>
 
+      {tab === "whatsapp" ? (
+        <PestanaWhatsApp rows={rows} convs={convs} ratos={ratos} preguntas={preguntas} Foto={Foto} onAbrir={(id) => setConvAbierta(id)} onRatos={() => setHojaWa("ratos")} onPreguntas={() => setHojaWa("preguntas")} />
+      ) : (<>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, población, experiencia…" style={{ flex: 1, boxSizing: "border-box", border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "9px 12px", fontFamily: F, fontSize: 13.5, color: C.char, outline: "none" }} />
         <div style={{ display: "flex", background: "#EFE9DD", borderRadius: 10, padding: 3 }}>
@@ -266,7 +312,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
                       </span>
                     </div>
                     <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 1 }}>{c.poblacion || "Población no indicada"}{c.fecha_correo ? ` · ${fmtF(c.fecha_correo)}` : ""}</div>
-                    <Crit c={c} />
+                    <Crit c={c} resp={convPor[c.id]?.respuestas} />
                   </div>
                 </div>
                 <div style={{ fontFamily: F, fontSize: 13, color: C.char, lineHeight: 1.45, marginTop: 10 }}>{c.resumen}</div>
@@ -284,6 +330,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
               </div>
             ); })
           )}
+      </>)}
       </>
       )}
 
@@ -332,12 +379,8 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
                       {r?.ultEnvio ? <>WhatsApp enviado · {PUESTO_L[r.ultEnvio.puesto] || ""} · {fmtDiaHora(r.ultEnvio.creado_en)}</> : <span style={{ color: C.mut }}>Sin WhatsApp enviado</span>}
                       {r?.ultEnvio && <div style={{ marginTop: 4 }}><EtiquetaWa r={r} />{r.respuesta && <span style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginLeft: 6 }}>{fmtDiaHora(r.respuesta.creado_en)}</span>}</div>}
                     </div>
-                    {puedeEnviar && (
-                      <button onClick={() => abrirWa(abierto)} disabled={busy || !tel || !waInfo?.recepcion_activa}
-                        title={!tel ? "Sin teléfono válido" : !waInfo?.recepcion_activa ? "Falta activar la recepción de respuestas" : ""}
-                        style={{ background: tel && waInfo?.recepcion_activa ? "#1E7A46" : "#E5DFD3", color: tel && waInfo?.recepcion_activa ? "#fff" : C.mut, border: "none", borderRadius: 10, padding: "9px 14px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: tel && waInfo?.recepcion_activa ? "pointer" : "default" }}>
-                        {!tel ? "Sin teléfono válido" : "WhatsApp"}
-                      </button>
+                    {convPor[abierto.id] && (
+                      <button onClick={() => { setConvAbierta(abierto.id); setAbierto(null); }} style={{ background: "#fff", color: C.char, border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "8px 12px", fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Ver conversación</button>
                     )}
                   </div>
                   {puedeEnviar && tel && waInfo && !waInfo.recepcion_activa && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 6 }}>Aún no se puede enviar: falta activar la recepción de respuestas.</div>}
@@ -359,7 +402,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
               );
             })()}
 
-            <Crit c={abierto} />
+            <Crit c={abierto} resp={convPor[abierto.id]?.respuestas} />
 
             {abierto.resumen && <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.5, marginTop: 12, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "12px 14px" }}>{abierto.resumen}</div>}
 
@@ -409,6 +452,14 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
           </div>
         </div>
       )}
+
+      {convAbierta && convPor[convAbierta] && rows.find((x) => x.id === convAbierta) && (
+        <ConversacionWa c={rows.find((x) => x.id === convAbierta)} conv={convPor[convAbierta]} msgs={waPor[convAbierta] || []} preguntas={preguntas} ratos={ratos} convs={convs} Crit={Crit}
+          onClose={() => setConvAbierta(null)} onCambio={async () => { await loadWa(); await load(); }} flash={flash}
+          onReenviar={(c) => { setConvAbierta(null); abrirWa(c); }} puedeReenviar={!!waInfo?.recepcion_activa && !!telWa(rows.find((x) => x.id === convAbierta)?.telefono)} />
+      )}
+      {hojaWa === "ratos" && <RatosWa ratos={ratos} convs={convs} rows={rows} usuarioId={currentUser?.id} onClose={() => setHojaWa(null)} onCambio={loadWa} flash={flash} />}
+      {hojaWa === "preguntas" && <PreguntasWa preguntas={preguntas} usuarioId={currentUser?.id} onClose={() => setHojaWa(null)} onCambio={loadWa} flash={flash} />}
 
       {evaluando && (
         <EvaluacionSheet
