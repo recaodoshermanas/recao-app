@@ -20,8 +20,9 @@ export const n0 = (v) => Number(v) || 0;
 export const r0 = (v) => Math.round(n0(v));
 export const margenPct = (vs, c) => (n0(vs) > 0 ? ((n0(vs) - n0(c)) / n0(vs)) * 100 : null);
 export const varPct = (a, b) => (n0(b) > 0 ? ((n0(a) - n0(b)) / n0(b)) * 100 : null);
-// margen unitario a partir de precio con IVA y coste sin IVA
-export const margenUnit = (pvp, coste, iva) => { const s = n0(pvp) / (1 + n0(iva) / 100); return s > 0 && n0(coste) > 0 ? ((s - n0(coste)) / s) * 100 : null; };
+// margen unitario a partir de precio con IVA y coste sin IVA (el de Epos)
+// cm (#232): multiplicador del coste para tener el coste pagado frente a la venta sin IVA (recargo si el proveedor lo cobra; si no cobra IVA, el albarán ya es el total). Hasta el 31/12/2026.
+export const margenUnit = (pvp, coste, iva, cm) => { const s = n0(pvp) / (1 + n0(iva) / 100); const c = n0(coste) * (n0(cm) > 0 ? n0(cm) : 1); return s > 0 && c > 0 ? ((s - c) / s) * 100 : null; };
 
 // ---------- almacén compartido ----------
 const FN = { resumen: "dash_producto", catalogo: "dash_catalogo" };

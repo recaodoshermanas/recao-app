@@ -144,13 +144,13 @@ function Lista({ S, lista: lista0, C, onFicha }) {
                   </div></td>}
                   {sec === "sincoste" && <td className="arreglo"><div className="arr">
                     <input className="mini-in" inputMode="decimal" value={valorFila(p, "coste", "")} onChange={(e) => editar(p, "coste", e.target.value)} placeholder={sg ? `≈ ${num(sg.coste, 2)}` : "Coste €"} aria-label={`Coste de ${p.n}`} onKeyDown={(e) => { if (e.key === "Enter" && dec(valorFila(p, "coste", "")) > 0) guardarFila(p, { coste: dec(valorFila(p, "coste", "")) }); }} />
-                    <small className="por">PVP {eur(p.pvp, 2)}{p.iva == null ? " · sin IVA" : ""}{dec(valorFila(p, "coste", "")) > 0 ? ` → margen ${num(margenUnit(p.pvp, dec(valorFila(p, "coste", "")), p.iva ?? 0), 0)} %` : sg ? ` · estimado con margen ${num(sg.margen, 0)} %` : ""}</small>
+                    <small className="por">PVP {eur(p.pvp, 2)}{p.iva == null ? " · sin IVA" : ""}{dec(valorFila(p, "coste", "")) > 0 ? ` → margen ${num(margenUnit(p.pvp, dec(valorFila(p, "coste", "")), p.iva ?? 0, p.cm), 0)} %` : sg ? ` · estimado con margen ${num(sg.margen, 0)} %` : ""}</small>
                     {sg && !valorFila(p, "coste", "") && <button className="btn-txt" onClick={() => editar(p, "coste", String(sg.coste).replace(".", ","))}>Usar estimado</button>}
                     <button className="btn-p" disabled={!(dec(valorFila(p, "coste", "")) > 0) || guardando === p.id} onClick={() => guardarFila(p, { coste: dec(valorFila(p, "coste", "")) })}>Guardar</button>
                   </div></td>}
                   {(sec === "negativo" || sec === "margen") && (() => {
                     const co = valorFila(p, "coste", String(p.cost ?? "").replace(".", ",")), pv = valorFila(p, "pvp", String(p.pvp ?? "").replace(".", ","));
-                    const m = margenUnit(dec(pv), dec(co), p.iva ?? 0), m30 = margenPct(p.vs, p.c);
+                    const m = margenUnit(dec(pv), dec(co), p.iva ?? 0, p.cm), m30 = margenPct(p.vs, p.c);
                     const campos = {}; if (dec(co) !== n0(p.cost)) campos.coste = dec(co); if (dec(pv) !== n0(p.pvp)) campos.pvp = dec(pv);
                     return <td className="arreglo"><div className="arr">
                       <label className="mini-l">Coste<input className="mini-in" inputMode="decimal" value={co} onChange={(e) => editar(p, "coste", e.target.value)} /></label>

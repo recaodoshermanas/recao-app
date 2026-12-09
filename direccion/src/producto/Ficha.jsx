@@ -183,7 +183,7 @@ function Editar({ p, C, onClose }) {
   const S = sugeridor(C);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v && v.target ? v.target.value : v }));
   const ivaPct = (C?.iva || []).find((t) => t.id === f.iva_id)?.pct;
-  const m = margenUnit(dec(f.pvp), dec(f.coste), ivaPct ?? 0);
+  const m = margenUnit(dec(f.pvp), dec(f.coste), ivaPct ?? 0, p.cm);
   const costeCaja = f.uc && f.cc ? dec(f.cc) / Number(f.uc) : null;
   const codRepetido = f.codigo && C?.productos.find((q) => q.id !== p.id && q.cod === f.codigo.trim());
   const sug = S && { prov: !f.proveedor_id && S.prov(p), cat: !f.categoria_id && S.cat(p), iva: !f.iva_id && S.iva(p), coste: !dec(f.coste) && S.coste({ ...p, iva: ivaPct ?? p.iva }) };

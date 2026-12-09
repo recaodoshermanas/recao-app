@@ -202,7 +202,7 @@ function SecCoste({ lista, otras, onListo }) {
   const decidir = async (c, decision) => {
     setBusy(c.id);
     try {
-      if (decision === "aplicado") await guardarCambios([{ id: c.product_id, campos: { coste: Number(c.coste_completo_nuevo), coste_imp_inc: true } }], `Coste de «${c.nombre}» actualizado`);
+      if (decision === "aplicado") await guardarCambios([{ id: c.product_id, campos: { coste: Number(c.coste_ex_nuevo), coste_imp_inc: false } } /* #193: Epos guarda el coste base */], `Coste de «${c.nombre}» actualizado`);
       const r = await sb.rpc("revisar_decidir", { p: { tipo: "coste", id: c.id, decision } });
       onListo(r);
       avisar(decision === "error" ? "Marcado como error: no se aplica" : r.nuevo_aviso_precio ? "Coste guardado en Epos. El margen no llega al objetivo: tienes el precio en «Precio»" : "Coste guardado en Epos");
