@@ -25,10 +25,56 @@ const llano = (s) => {
 const hora = (f) => (f ? new Date(f).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const ultimas3 = (t) => { const d = String(t || "").replace(/\D/g, ""); return d ? `···${d.slice(-3)}` : ""; };
 
+// Apartado para acabar de conectar: pegar la clave secreta de la app de Meta. Nunca se lee de vuelta;
+// solo se sabe si está puesta o no. La edge function whatsapp-conectar la guarda y da de alta la URL.
+function Conectar({ onHecho }) {
+  const [est, setEst] = useState(null);
+  const [clave, setClave] = useState("");
+  const [yendo, setYendo] = useState(false);
+  const [msg, setMsg] = useState(null);
+  useEffect(() => { sb.fn("whatsapp-conectar", { accion: "estado" }).then(setEst).catch(() => setEst({ error: true })); }, []);
+  if (!est || est.error) return null;
+  if (est.app_secret) return null; // ya está conectado: no se enseña nada
+
+  const enviar = async () => {
+    setYendo(true); setMsg(null);
+    try {
+      const r = await sb.fn("whatsapp-conectar", { app_secret: clave.trim() });
+      setClave("");
+      setMsg({ mal: false, txt: r.confirmado ? "Conectado. En cuanto escriba alguien, los mensajes aparecerán aquí." : "Alta aceptada. Meta tarda un momento en confirmarla; vuelve a entrar en un rato." });
+      setEst((e) => ({ ...e, app_secret: true }));
+      onHecho?.();
+    } catch (e) { setMsg({ mal: true, txt: e.message }); }
+    setYendo(false);
+  };
+
+  return (
+    <div style={{ marginTop: 10, borderTop: "1px solid var(--line, #E5DFD3)", paddingTop: 10 }}>
+      <b style={{ fontSize: 13.5 }}>Falta un paso para recibir mensajes</b>
+      <p style={{ fontSize: 13, margin: "4px 0 8px", color: "var(--muted, #8a8073)" }}>
+        Hace falta la clave secreta de la app de Meta. Está en developers.facebook.com → tu app «Recao» →
+        Configuración de la app → Básica → Clave secreta de la app (hay que pulsar «Mostrar»). Pégala aquí y
+        el resto se hace solo: no hay que tocar nada más en Meta.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input type="password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="32 letras y números"
+          autoComplete="off" spellCheck={false}
+          style={{ flex: "1 1 220px", minWidth: 0, padding: "9px 10px", border: "1px solid var(--line, #E5DFD3)", borderRadius: 9, fontSize: 14, fontFamily: "ui-monospace, monospace" }} />
+        <button onClick={enviar} disabled={yendo || clave.trim().length < 32}
+          style={{ padding: "9px 16px", borderRadius: 9, border: "none", fontWeight: 700, fontSize: 14, cursor: yendo || clave.trim().length < 32 ? "default" : "pointer", background: clave.trim().length < 32 ? "rgba(0,0,0,.08)" : "#2b2620", color: clave.trim().length < 32 ? "var(--muted, #8a8073)" : "#fff" }}>
+          {yendo ? "Conectando…" : "Conectar"}
+        </button>
+      </div>
+      {msg && <div style={{ marginTop: 8, fontSize: 13, color: msg.mal ? "#B23A2C" : "#1E7A46", fontWeight: 600 }}>{msg.txt}</div>}
+    </div>
+  );
+}
+
 export function SaludWa() {
   const [filas, setFilas] = useState(null);
   const [abierta, setAbierta] = useState(false);
-  useEffect(() => { sb.select("wa_salud", "select=clave,estado,detalle,actualizado_en").then(setFilas).catch(() => setFilas([])); }, []);
+  const recargar = useCallback(() => { sb.select("wa_salud", "select=clave,estado,detalle,actualizado_en").then(setFilas).catch(() => setFilas([])); }, []);
+  useEffect(() => { recargar(); }, [recargar]);
   if (!filas || !filas.length) return null;
   const por = Object.fromEntries(filas.map((f) => [f.clave, f]));
   const mal = INDICADORES.filter(([k]) => por[k] && por[k].estado !== "ok").length;
@@ -64,6 +110,7 @@ export function SaludWa() {
           })}
         </ul>
       )}
+      <Conectar onHecho={recargar} />
     </section>
   );
 }
