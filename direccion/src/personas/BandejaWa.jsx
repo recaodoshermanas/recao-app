@@ -6,10 +6,10 @@ import { sb } from "../../../src/lib/supabase.js";
 import { ir } from "../ui.jsx";
 
 const INDICADORES = [
-  ["recepcion", "Recepción", "Los mensajes que nos escriben llegan al panel."],
-  ["conexion", "Conexión", "El número de Recao está conectado con Meta."],
-  ["plantillas", "Plantillas", "Los mensajes de primer contacto están aprobados."],
-  ["calidad", "Calidad del número", "Meta no nos ha limitado por quejas."],
+  ["recepcion", "Recepción", "Mide si los mensajes que nos escriben llegan al panel."],
+  ["conexion", "Conexión", "Mide si el número de Recao está conectado con Meta."],
+  ["plantillas", "Plantillas", "Mide si los mensajes de primer contacto están aprobados por Meta."],
+  ["calidad", "Calidad del número", "Mide si Meta nos ha limitado por quejas o bloqueos."],
 ];
 const COL = {
   ok: { bg: "rgba(30,122,70,.10)", fg: "#1E7A46", punto: "#2E9B5B", txt: "Bien" },
