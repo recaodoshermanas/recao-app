@@ -142,7 +142,9 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
     setWaErr("");
     const r = waRes(c);
     if (r?.ultEnvio && !window.confirm(`Ya se le envió el ${fmtDia(r.ultEnvio.creado_en)}. ¿Enviar otra vez?`)) return;
-    setWaElegir({ c, puesto: null });
+    // Viene marcado «Apoyo» porque es la vacante abierta (decisión de dirección, 10-12-2026).
+    // Se puede cambiar a Principal antes de enviar; el texto de la previa cambia con el puesto.
+    setWaElegir({ c, puesto: "apoyo" });
   };
   const enviarWa = async () => {
     const { c, puesto } = waElegir || {};
