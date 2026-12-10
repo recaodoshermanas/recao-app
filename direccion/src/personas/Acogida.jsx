@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { sb } from "../../../src/lib/supabase.js";
 import { CVCandidatosView } from "../../../src/views/owner/CVCandidatosView.jsx";
 import { NuevaCuenta } from "./Equipo.jsx";
+import { SaludWa, BandejaWa, useMensajesWa } from "./BandejaWa.jsx"; // #287
 import { avisar, confirmar, fechaCorta, masDias, useEquipo, Cargando, ir } from "../ui.jsx";
 import "./acogida.css";
 
@@ -97,13 +98,17 @@ export function Seleccion({ user, extra }) {
   const [contratando, setContratando] = useState(null);
   const [foco, setFoco] = useState(() => (String(extra || "").startsWith("acogida:") ? String(extra).slice(8) : null));
   const abrirAcogida = String(extra || "").startsWith("acogida");
+  const abrirMensajes = String(extra || "") === "mensajes"; // #287: #/personas/seleccion/mensajes
+  const bandeja = useMensajesWa();
   const [forzar, setForzar] = useState(0);
   useEffect(() => { if (String(extra || "").startsWith("acogida:")) setFoco(String(extra).slice(8)); }, [extra]);
   const enCurso = (ac.datos?.acogidas || []).filter((a) => a.estado === "en_curso" || a.estado === "borrador").length;
   return (
     <>
-      <CVCandidatosView currentUser={user} abrirId={abrirAcogida ? null : extra}
+      <CVCandidatosView currentUser={user} abrirId={abrirAcogida || abrirMensajes ? null : extra}
         pestanaExtra={{ id: "acogida", label: "Acogida", n: enCurso, abrir: abrirAcogida ? extra : forzar, el: <Acogida ac={ac} foco={foco} setFoco={setFoco} /> }}
+        cabecera={<SaludWa />}
+        pestanasExtra={[{ id: "mensajes", label: "Mensajes", n: bandeja.sinLeer, abrir: abrirMensajes ? extra : 0, el: <BandejaWa user={user} bandeja={bandeja} /> }]}
         onContratar={(c) => setContratando(c)} />
       {contratando && (
         <NuevaCuenta inicial={{ nombre: contratando.nombre || "", email: contratando.email || "", tel: contratando.telefono || "", tipo: "apoyo" }}

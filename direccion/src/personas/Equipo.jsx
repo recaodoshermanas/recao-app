@@ -45,7 +45,9 @@ export function Equipo({ user, extra }) {
   const [vista, setVista] = useState(String(extra || "").startsWith("formacion") ? "formacion" : "personas");
   const personaFoco = String(extra || "").startsWith("formacion:") ? String(extra).slice("formacion:".length) : null;
   const { equipo, recargarEquipo } = useEquipo();
-  const [ficha, setFicha] = useState(null);
+  // #287: «ficha:<id>» abre directamente la ficha de esa persona (enlace desde la bandeja de WhatsApp)
+  const [ficha, setFicha] = useState(() => (String(extra || "").startsWith("ficha:") ? String(extra).slice(6) : null));
+  useEffect(() => { if (String(extra || "").startsWith("ficha:")) { setVista("personas"); setFicha(String(extra).slice(6)); } }, [extra]);
   const [nueva, setNueva] = useState(false);
   const { lista: porConfirmar, recargar: recargarHoras } = usePorConfirmar(); // #39
   if (!equipo) return <Cargando />;

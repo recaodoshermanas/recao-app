@@ -95,7 +95,9 @@ function CvArchivo({ c }) {
 }
 
 // #230: pestanaExtra = { id, label, n, abrir, el } (Acogida, solo en el panel) · onContratar(c) = botón en la ficha de Ranking
-export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContratar }) {
+// #287: pestanasExtra = más pestañas con la misma forma (Mensajes de WhatsApp, solo en el panel) · cabecera = lo que va encima
+export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasExtra, cabecera, onContratar }) {
+  const extras = [pestanaExtra, ...(pestanasExtra || [])].filter(Boolean);
   const [rows, setRows] = useState([]);
   const [evals, setEvals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -175,6 +177,8 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
   }, [abrirId, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (pestanaExtra?.abrir) setPantalla(pestanaExtra.id); }, [pestanaExtra?.abrir]); // eslint-disable-line react-hooks/exhaustive-deps
+  const abrirOtras = (pestanasExtra || []).map((p) => p.abrir).join("|");
+  useEffect(() => { const p = (pestanasExtra || []).find((x) => x.abrir); if (p) setPantalla(p.id); }, [abrirOtras]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const evalsById = useMemo(() => { const m = {}; evals.forEach(e => { m[e.candidato_id] = e; }); return m; }, [evals]);
 
@@ -253,14 +257,15 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, onContrat
     <div style={{ padding: "14px 14px 24px", maxWidth: 680, margin: "0 auto" }}>
       {msg && <div style={{ position: "sticky", top: 96, zIndex: 12, fontFamily: F, fontSize: 13, color: C.char, background: C.gold, padding: "8px 12px", borderRadius: 10, marginBottom: 12, textAlign: "center" }}>{msg}</div>}
 
+      {cabecera}
       {/* Toggle Candidatas / Ranking */}
-      <div style={{ display: "flex", gap: 3, background: "#EFE9DD", borderRadius: 11, padding: 3, marginBottom: 12 }}>
-        {[["candidatas", "Candidatas"], ["ranking", "Ranking"], ...(pestanaExtra ? [[pestanaExtra.id, pestanaExtra.label, pestanaExtra.n]] : [])].map(([k, l, n]) => (
-          <button key={k} onClick={() => setPantalla(k)} style={{ flex: 1, padding: "9px 8px", borderRadius: 8, border: "none", background: pantalla === k ? "#fff" : "transparent", color: pantalla === k ? C.char : C.mut, fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer", boxShadow: pantalla === k ? SHADOW.card : "none" }}>{l}{n ? <span style={{ marginLeft: 6, fontSize: 11, background: "#B23A2C", color: "#fff", borderRadius: 999, padding: "1px 6px" }}>{n}</span> : null}</button>
+      <div style={{ display: "flex", gap: 3, background: "#EFE9DD", borderRadius: 11, padding: 3, marginBottom: 12, overflowX: "auto" }}>
+        {[["candidatas", "Candidatas"], ["ranking", "Ranking"], ...extras.map((p) => [p.id, p.label, p.n])].map(([k, l, n]) => (
+          <button key={k} onClick={() => setPantalla(k)} style={{ flex: 1, whiteSpace: "nowrap", padding: "9px 8px", borderRadius: 8, border: "none", background: pantalla === k ? "#fff" : "transparent", color: pantalla === k ? C.char : C.mut, fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer", boxShadow: pantalla === k ? SHADOW.card : "none" }}>{l}{n ? <span style={{ marginLeft: 6, fontSize: 11, background: "#B23A2C", color: "#fff", borderRadius: 999, padding: "1px 6px" }}>{n}</span> : null}</button>
         ))}
       </div>
 
-      {pestanaExtra && pantalla === pestanaExtra.id ? pestanaExtra.el : pantalla === "ranking" ? (
+      {extras.find((p) => p.id === pantalla) ? extras.find((p) => p.id === pantalla).el : pantalla === "ranking" ? (
         <RankingView candidatos={rows} evaluaciones={evals} onOpen={abrirEval} />
       ) : (
       <>
