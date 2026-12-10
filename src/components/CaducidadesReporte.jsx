@@ -1,6 +1,7 @@
 // #273 Revisión de caducidades: «Reportar producto» con 4 casos (sustituye a «Añadir producto caducado» de la #259).
 // Cada producto se envía al momento (caducidades_reportar): casos 1 y 2 van a Decisiones; 1 y 3 se apuntan como merma en Epos;
 // el 4 crea el aviso para la principal del turno siguiente. También: «Caducidades de hoy» del inicio y los avisos del caso 4.
+// #289: caso 5 (le quedan de 3 a 7 días, no tenía pegatina y se la ha puesto). Los casos 4 y 5 salen el día que caducan a la principal de mañana.
 import { useState, useEffect, useRef, useCallback } from "react";
 import { F, SF, C, btnDark, inp } from "../lib/styles.js";
 import { sb } from "../lib/supabase.js";
@@ -12,7 +13,8 @@ export const CASOS = [
   { id: 1, titulo: "Caducado, sin pegatina", sub: "Se retira y va a merma. Llega a Decisiones.", col: ROJO },
   { id: 2, titulo: "Le quedan 2 días o menos y no tiene pegatina", sub: "Se retira de la venta. Llega a Decisiones.", col: ROJO },
   { id: 3, titulo: "Caducado, con pegatina", sub: "Se retira y va a merma.", col: AMBAR },
-  { id: 4, titulo: "Tiene pegatina y le quedan 2 días o menos", sub: "No se retira todavía: se avisa al turno siguiente.", col: C.blu },
+  { id: 4, titulo: "Tiene pegatina y le quedan 2 días o menos", sub: "No se retira todavía: el día que caduca le sale a la principal de mañana para retirarlo.", col: C.blu },
+  { id: 5, titulo: "Le quedan 7 días o menos, no tenía pegatina y se la he puesto", sub: "Sigue a la venta. El día que caduca le sale a la principal de mañana para retirarlo.", col: C.grn },
 ];
 const casoDe = (id) => CASOS.find((c) => c.id === Number(id));
 const errTxt = (e) => { const m = String((e && e.message) || ""); const mm = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); try { if (mm) return JSON.parse('"' + mm[1] + '"'); } catch (x) { /* noop */ } return m; };
@@ -157,12 +159,17 @@ export function ReportarProducto({ zonas, zonaDia, onHecho, nota, abrirDirecto }
     if (!form.foto) return setErr("Falta la foto del producto");
     if (!form.caso) return setErr("Elige qué has encontrado");
     if ((form.caso === 1 || form.caso === 3) && form.fecha >= hoy) return setErr("Con esa fecha no está caducado: elige «2 días o menos»");
-    if ((form.caso === 2 || form.caso === 4) && form.fecha < hoy) return setErr("Esa fecha ya ha pasado: está caducado");
+    if ((form.caso === 2 || form.caso === 4 || form.caso === 5) && form.fecha < hoy) return setErr("Esa fecha ya ha pasado: está caducado");
+    const dias = Math.round((new Date(form.fecha + "T12:00:00") - new Date(hoy + "T12:00:00")) / 86400000); // #289
+    if (form.caso === 5 && dias <= 2) return setErr("Le quedan 2 días o menos: elige «Le quedan 2 días o menos y no tiene pegatina»");
+    if (form.caso === 5 && dias > 7) return setErr("Le quedan más de 7 días: todavía no lleva pegatina");
+    if (form.caso === 2 && dias > 2) return setErr(dias > 7 ? "Le quedan más de 7 días: todavía no se reporta" : "Le quedan más de 2 días: ponle la pegatina y elige «Le quedan 7 días o menos, no tenía pegatina y se la he puesto»");
+    if (form.caso === 4 && dias > 2) return setErr("Le quedan más de 2 días y ya tiene pegatina: no se reporta");
     setEnviando(true); setErr("");
     try {
       const r = await sb.rpc("caducidades_reportar", { p: { product_id: form.prod.product_id, producto_nombre: form.prod.nombre, zona: form.zona, cantidad: cant, fecha_caducidad: form.fecha, caso: form.caso, foto: form.foto } });
       const c = form.caso;
-      setOk(c === 1 || c === 3 ? (form.prod.product_id ? "Enviado. Se apunta la merma en Epos: no hace falta meterla en la caja." : "Enviado. No está en Epos: dirección mete la merma a mano.") : c === 2 ? "Enviado. Retíralo de la venta." : "Enviado. Se avisa al turno siguiente.");
+      setOk(c === 1 || c === 3 ? (form.prod.product_id ? "Enviado. Se apunta la merma en Epos: no hace falta meterla en la caja." : "Enviado. No está en Epos: dirección mete la merma a mano.") : c === 2 ? "Enviado. Retíralo de la venta." : "Enviado. El día que caduca le sale a la principal de mañana para retirarlo.");
       setForm(null);
       onHecho && onHecho(r);
     } catch (e) { setErr(errTxt(e) || "No se ha podido enviar. Prueba otra vez."); }
@@ -207,7 +214,8 @@ export function ReportarProducto({ zonas, zonaDia, onHecho, nota, abrirDirecto }
       <div role="radiogroup" aria-label="Qué has encontrado" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {CASOS.map((c) => {
           const on = form.caso === c.id;
-          const raro = form.fecha && (((c.id === 1 || c.id === 3) && form.fecha >= hoy) || ((c.id === 2 || c.id === 4) && form.fecha < hoy));
+          const dd = form.fecha ? Math.round((new Date(form.fecha + "T12:00:00") - new Date(hoy + "T12:00:00")) / 86400000) : null; // #289
+          const raro = form.fecha && (((c.id === 1 || c.id === 3) && dd >= 0) || ((c.id === 2 || c.id === 4) && (dd < 0 || dd > 2)) || (c.id === 5 && (dd <= 2 || dd > 7)));
           return (
             <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => set("caso", c.id)} style={{ textAlign: "left", padding: "9px 11px", borderRadius: 11, cursor: "pointer", border: `1.5px solid ${on ? c.col : C.brd}`, background: on ? "#fff" : "#FDFCFA", opacity: raro && !on ? 0.55 : 1 }}>
               <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -219,7 +227,7 @@ export function ReportarProducto({ zonas, zonaDia, onHecho, nota, abrirDirecto }
           );
         })}
       </div>
-      <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 8 }}>Con pegatina y más de 2 días: no se reporta.</div>
+      <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 8 }}>Con pegatina y más de 2 días, o con más de 7 días: no se reporta.</div>
       {err && <div role="alert" style={{ fontFamily: F, fontSize: 12.5, color: ROJO, marginTop: 8 }}>{err}</div>}
       <button type="button" onClick={enviar} disabled={enviando} style={{ ...btnDark, fontSize: 15, padding: 12, marginTop: 12, opacity: enviando ? 0.5 : 1 }}>{enviando ? "Enviando…" : "Enviar"}</button>
       <button type="button" onClick={() => { setForm(null); setErr(""); }} style={{ width: "100%", marginTop: 6, background: "none", border: "none", color: C.mut, fontFamily: F, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancelar</button>
@@ -242,7 +250,7 @@ export function ListaReportes({ reportes }) {
               <div style={{ fontFamily: F, fontSize: 13, color: C.char, overflowWrap: "anywhere" }}>{p.caso ? <><b>{p.producto}</b> · {num(p.cantidad)} ud · caduca el {fechaCorta(p.fecha_caducidad)}</> : p.producto}</div>
               <div style={{ fontFamily: F, fontSize: 11.5, fontWeight: 700, color: c ? c.col : p.con_pegatina ? C.grn : ROJO, marginTop: 2 }}>
                 {c ? c.titulo : p.con_pegatina ? "Llevaba pegatina" : "Sin pegatina"}
-                <span style={{ color: C.mut, fontWeight: 500 }}> · {p.zona} · {p.hora}{p.quien ? ` · ${p.quien}` : ""}{p.merma_estado ? ` · ${MERMA[p.merma_estado] || p.merma_estado}` : ""}{p.caso === 4 ? (p.aviso_estado === "retirado" ? " · ya retirado y en merma" : " · avisado al turno siguiente") : ""}</span>
+                <span style={{ color: C.mut, fontWeight: 500 }}> · {p.zona} · {p.hora}{p.quien ? ` · ${p.quien}` : ""}{p.merma_estado ? ` · ${MERMA[p.merma_estado] || p.merma_estado}` : ""}{p.caso === 4 || p.caso === 5 ? (p.aviso_estado === "retirado" ? " · ya retirado y en merma" : " · se retira el día que caduca") : ""}</span>
               </div>
             </div>
           </div>
@@ -252,7 +260,7 @@ export function ListaReportes({ reportes }) {
   );
 }
 
-// Tareas del caso 4 para la principal del turno siguiente: «Retirado y en merma» / «No hecho» con motivo
+// #289: tareas de los casos 4 y 5 el día que caducan (principal de mañana; si la marca «No hecho», principal de tarde): «Retirado y en merma» / «No hecho» con motivo
 export function AvisosCaducidad({ avisos, onCambio }) {
   const [abierto, setAbierto] = useState(null); // id con «No hecho» abierto
   const [motivo, setMotivo] = useState("");
@@ -268,7 +276,7 @@ export function AvisosCaducidad({ avisos, onCambio }) {
   };
   return (
     <div style={{ marginBottom: 16 }}>
-      <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: ROJO, margin: "2px 2px 10px" }}>Productos a punto de caducar</div>
+      <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: ROJO, margin: "2px 2px 10px" }}>Productos que caducan hoy: retíralos</div>
       {avisos.map((a) => {
         const hecho = a.marcado && a.marcado.estado === "no_hecho";
         return (
@@ -276,13 +284,11 @@ export function AvisosCaducidad({ avisos, onCambio }) {
             <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
               {a.foto && <img src={a.foto} alt={`Foto de ${a.producto}`} style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />}
               <div style={{ flex: 1, minWidth: 0, fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.4 }}>
-                {a.caducado ? <b style={{ color: ROJO }}>Producto caducado por retirar: </b> : <b>Producto a punto de caducar: </b>}
-                {a.producto} · {num(a.cantidad)} ud · caduca el {fechaCorta(a.fecha_caducidad)} · {a.zona}.{" "}
-                <span style={{ color: C.mut }}>Revísalo: retíralo y mételo en merma.</span>
-                <div style={{ fontSize: 11.5, color: C.mutL, marginTop: 2 }}>Lo avisó {a.quien || "—"} ({a.turno} del {fechaCorta(a.fecha)}){Number(a.no_hechos) ? ` · ${a.no_hechos} ${Number(a.no_hechos) === 1 ? "vez" : "veces"} sin hacer` : ""}</div>
+                <b>Retira {a.producto}</b> · {num(a.cantidad)} ud. · zona {a.zona} · {a.caducado ? <b style={{ color: ROJO }}>caducó el {fechaCorta(a.fecha_caducidad)}</b> : <b style={{ color: ROJO }}>caduca hoy</b>}
+                <div style={{ fontSize: 11.5, color: C.mutL, marginTop: 2 }}>Lo reportó {a.quien || "—"} ({a.turno} del {fechaCorta(a.fecha)}){a.caso === 5 ? " · le puso la pegatina" : ""}{Number(a.no_hechos) ? ` · ${a.no_hechos} ${Number(a.no_hechos) === 1 ? "vez" : "veces"} sin hacer` : ""}</div>
               </div>
             </div>
-            {hecho ? <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 8 }}>Marcado como no hecho en este turno («{a.marcado.motivo}»). Pasa al turno siguiente.</div>
+            {hecho ? <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 8 }}>Marcado como no hecho en este turno («{a.marcado.motivo}»). {a.mi_turno === "mañana" ? "Pasa a la principal de tarde." : "Pasa al turno siguiente."}</div>
               : abierto === a.id ? (
                 <div style={{ marginTop: 8 }}>
                   <input value={motivo} autoFocus maxLength={300} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo (por qué no se ha hecho)" aria-label="Motivo" style={{ ...campo }} />
@@ -304,7 +310,7 @@ export function AvisosCaducidad({ avisos, onCambio }) {
     </div>
   );
 }
-// Avisos del caso 4 aún sin marcar en este turno (para no dejar cerrar sin marcarlos)
+// Avisos de los casos 4 y 5 aún sin marcar en este turno (para no dejar cerrar sin marcarlos)
 export const avisosSinMarcar = (avisos) => (avisos || []).filter((a) => !(a.marcado && a.marcado.estado));
 
 // Inicio: «Caducidades de hoy» (siempre), con la revisión del día y el botón «Reportar producto»
@@ -318,17 +324,17 @@ export function CaducidadesHoy({ onAbrirTurno }) {
       <div style={{ fontFamily: F, fontSize: 12.5, color: d.envio ? C.grn : C.mut, fontWeight: d.envio ? 700 : 500, marginTop: 3 }}>{d.envio ? `✓ Enviada a las ${d.envio.hora}${d.envio.quien ? ` por ${d.envio.quien}` : ""}` : "La revisión de esta mañana aún no se ha enviado."}</div>
       {(d.avisos || []).length > 0 && onAbrirTurno && (
         <button type="button" onClick={onAbrirTurno} style={{ width: "100%", textAlign: "left", marginTop: 10, padding: "10px 12px", borderRadius: 11, border: `1.5px solid ${AMBAR}`, background: "#FDF6EA", cursor: "pointer", fontFamily: F, fontSize: 13, color: C.char }}>
-          <b>{d.avisos.length === 1 ? "1 producto a punto de caducar" : `${d.avisos.length} productos a punto de caducar`}</b> que te ha avisado el turno anterior. Revísalo en «Mi turno» →
+          <b>{d.avisos.length === 1 ? "1 producto caduca hoy" : `${d.avisos.length} productos caducan hoy`}</b> y te toca retirarlos. Míralo en «Mi turno» →
         </button>
       )}
       <ListaReportes reportes={d.reportes} />
-      <ReportarProducto zonas={d.zonas} zonaDia={d.zona_dia} onHecho={(r) => r && setD(r)} nota="Si encuentras un producto caducado o que caduca en 2 días o menos, repórtalo aquí: se envía al momento y queda unido a la revisión de hoy." />
+      <ReportarProducto zonas={d.zonas} zonaDia={d.zona_dia} onHecho={(r) => r && setD(r)} nota="Si encuentras un producto caducado o que caduca en 7 días o menos sin pegatina, repórtalo aquí: se envía al momento y queda unido a la revisión de hoy." />
     </div>
   );
 }
 
 // #273 (cambio de Pablo): pantalla «Reportar producto» que se abre desde «En la tienda» en el inicio.
-// Arriba, la revisión del día (zona y si ya se ha enviado); debajo, el formulario con los cuatro casos y lo reportado hoy.
+// Arriba, la revisión del día (zona y si ya se ha enviado); debajo, el formulario con los cinco casos y lo reportado hoy.
 export function ReportarProductoPantalla({ onAbrirTurno }) {
   const { d, setD } = useCaducidadesHoy(true);
   if (!d) return <div style={{ fontFamily: F, fontSize: 13, color: C.mut, textAlign: "center", padding: 30 }}>Cargando…</div>;
@@ -344,12 +350,12 @@ export function ReportarProductoPantalla({ onAbrirTurno }) {
         ) : <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 4 }}>Hoy no hay revisión de caducidades programada.</div>}
         {(d.avisos || []).length > 0 && onAbrirTurno && (
           <button type="button" onClick={onAbrirTurno} style={{ width: "100%", textAlign: "left", marginTop: 10, padding: "10px 12px", borderRadius: 11, border: `1.5px solid ${AMBAR}`, background: "#FDF6EA", cursor: "pointer", fontFamily: F, fontSize: 13, color: C.char }}>
-            <b>{d.avisos.length === 1 ? "1 producto a punto de caducar" : `${d.avisos.length} productos a punto de caducar`}</b> que te ha avisado el turno anterior. Revísalo en «Mi turno» →
+            <b>{d.avisos.length === 1 ? "1 producto caduca hoy" : `${d.avisos.length} productos caducan hoy`}</b> y te toca retirarlos. Míralo en «Mi turno» →
           </button>
         )}
       </div>
       <div style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 16, padding: "4px 16px 14px", marginTop: 12 }}>
-        <ReportarProducto abrirDirecto zonas={d.zonas} zonaDia={d.zona_dia} onHecho={(r) => r && setD(r)} nota="Si encuentras un producto caducado o que caduca en 2 días o menos, repórtalo aquí: se envía al momento y queda unido a la revisión de hoy." />
+        <ReportarProducto abrirDirecto zonas={d.zonas} zonaDia={d.zona_dia} onHecho={(r) => r && setD(r)} nota="Si encuentras un producto caducado o que caduca en 7 días o menos sin pegatina, repórtalo aquí: se envía al momento y queda unido a la revisión de hoy." />
         <ListaReportes reportes={d.reportes} />
       </div>
     </div>

@@ -246,7 +246,7 @@ export function CerrarTurnoView({ user }) {
     const conHora = tareas.filter(t => estado[t.id].estado === "hecha" && pideHoraDe(t));
     if (conHora.some(t => !(estado[t.id].hora || "").trim())) { setMsg("Pon la hora a la que se limpió"); return; }
     if (conHora.some(t => estado[t.id].hora < "07:00" || estado[t.id].hora > "23:00")) { setMsg("La hora tiene que estar entre las 7:00 y las 23:00"); return; }
-    if (fecha === fechaHoy && cad.d && avisosSinMarcar(cad.d.avisos).length) { setMsg("Antes de cerrar, marca arriba los productos a punto de caducar: «Retirado y en merma» o «No hecho»"); window.scrollTo({ top: 0, behavior: "smooth" }); return; } // #273
+    if (fecha === fechaHoy && cad.d && avisosSinMarcar(cad.d.avisos).length) { setMsg("Antes de cerrar, marca arriba los productos que caducan hoy: «Retirado y en merma» o «No hecho»"); window.scrollTo({ top: 0, behavior: "smooth" }); return; } // #273
     const sinParte = faltaParte(acoCierre, partes); // #242
     if (sinParte) { setFaltaAco(true); setMsg(`Apunta qué NO ha entendido hoy ${String(sinParte.nombre || "").split(" ")[0]}`); return; }
     setMsg("");
@@ -302,7 +302,7 @@ export function CerrarTurnoView({ user }) {
     : (revCad && !revCad.cerrada_en_cierre && modo === "ver") ? <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 6 }}>Hazla y envíala arriba, en «Ahora».</div>
     : (fecha === fechaHoy && cad.d) ? <ReportarProducto zonas={cad.d.zonas} zonaDia={cad.d.zona_dia} onHecho={(r) => r && cad.setD(r)} nota="Cada producto se envía en cuanto pulsas «Enviar». Si no has encontrado nada, no hace falta reportar." /> // #273
     : <CaducadosTarea lista={caducados} onChange={setCaducados} />;
-  // #273: tareas del caso 4 (productos a punto de caducar avisados por el turno anterior)
+  // #273/#289: tareas de los casos 4 y 5 (productos que caducan hoy, a la principal de mañana)
   const bloqueAvisos = () => (fecha === fechaHoy && cad.d && (cad.d.avisos || []).length) ? <AvisosCaducidad avisos={cad.d.avisos} onCambio={(r) => r && cad.setD(r)} /> : null;
   // #272: bloque «Ahora» con la revisión de caducidades del día (turno de mañana de hoy)
   const bloqueAhora = () => {

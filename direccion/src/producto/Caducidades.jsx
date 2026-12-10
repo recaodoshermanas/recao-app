@@ -1,5 +1,5 @@
 // #273 Producto → Control → Mermas por caducidad: lo que se retira en la revisión de caducidades.
-// Casos 1 (caducado sin pegatina), 3 (caducado con pegatina) y 4 (con pegatina y 2 días o menos, cuando se retira).
+// Casos 1 (caducado sin pegatina), 3 (caducado con pegatina), 4 (con pegatina y 2 días o menos) y 5 (#289: pegatina puesta, 7 días o menos); los dos últimos cuando se retiran.
 // Cada merma se apunta sola en Epos desde la app; si Epos no la acepta o el producto no está en Epos, se ve aquí.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sb } from "../../../src/lib/supabase.js";
@@ -8,7 +8,7 @@ import { eur, num } from "../fmt.js";
 
 const mesActual = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date()).slice(0, 7);
 const fc = (f) => (f ? new Date(f + "T12:00:00").toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" }) : "—");
-const CASO = { 1: "Caducado sin pegatina", 3: "Caducado con pegatina", 4: "Con pegatina, 2 días o menos" };
+const CASO = { 1: "Caducado sin pegatina", 3: "Caducado con pegatina", 4: "Con pegatina, 2 días o menos", 5: "Pegatina puesta, 7 días o menos" };
 const ESTADO = { ok: ["En Epos", "up"], pendiente: ["Enviando a Epos…", ""], enviando: ["Enviando a Epos…", ""], error: ["Epos no la aceptó", "down"], manual: ["No está en Epos: meter en el TPV", "down"], tpv: ["Metida a mano en el TPV", "up"] };
 
 export function MermasCaducidad() {
@@ -53,11 +53,11 @@ export function MermasCaducidad() {
 
       {(d?.pendientes || []).length > 0 && (
         <div className="card">
-          <div className="head"><div><h2>Avisados y aún sin retirar</h2><p className="sub">Productos con pegatina y 2 días o menos (caso 4). Le salen como tarea a la principal de cada turno hasta que alguien los retira.</p></div></div>
+          <div className="head"><div><h2>Con pegatina, pendientes de retirar</h2><p className="sub">Productos con pegatina reportados (casos 4 y 5). El día que caducan le salen como tarea a la principal de mañana; si la marca «No hecho», a la de tarde. Siguen saliendo hasta que alguien los retira.</p></div></div>
           <div className="tabla-scroll"><table className="ranking">
-            <thead><tr><th>Producto</th><th className="r">Cant.</th><th>Zona</th><th>Caduca</th><th>Avisó</th><th className="r">Veces sin hacer</th></tr></thead>
+            <thead><tr><th>Producto</th><th className="r">Cant.</th><th>Zona</th><th>Caso</th><th>Caduca</th><th>Reportó</th><th className="r">Veces sin hacer</th></tr></thead>
             <tbody>{d.pendientes.map((p) => (
-              <tr key={p.id}><td>{p.producto}</td><td className="r">{num(p.cantidad)}</td><td>{p.zona}</td><td className={p.fecha_caducidad <= new Date().toISOString().slice(0, 10) ? "down" : ""}>{fc(p.fecha_caducidad)}</td><td>{p.quien || "—"} · {fc(p.reportado)}</td><td className="r">{p.no_hechos}</td></tr>
+              <tr key={p.id}><td>{p.producto}</td><td className="r">{num(p.cantidad)}</td><td>{p.zona}</td><td>{CASO[p.caso] || p.caso_txt}</td><td className={p.fecha_caducidad <= new Date().toISOString().slice(0, 10) ? "down" : ""}>{fc(p.fecha_caducidad)}</td><td>{p.quien || "—"} · {fc(p.reportado)}</td><td className="r">{p.no_hechos}</td></tr>
             ))}</tbody>
           </table></div>
         </div>
@@ -79,7 +79,7 @@ export function MermasCaducidad() {
                 <td>{f.zona}</td>
                 <td>{CASO[f.caso] || f.caso_txt}</td>
                 <td>{fc(f.fecha_caducidad)}</td>
-                <td>{f.caso === 4 && f.retiro ? <>{f.retiro} <small className="pf">(avisó {f.quien || "—"})</small></> : f.quien || "—"}</td>
+                <td>{(f.caso === 4 || f.caso === 5) && f.retiro ? <>{f.retiro} <small className="pf">(reportó {f.quien || "—"})</small></> : f.quien || "—"}</td>
                 <td className={e[1]} title={f.merma_error || undefined}>{e[0]}</td>
                 <td className="r">
                   {f.merma_estado === "error" && f.product_id && <button className="btn-txt" disabled={busy === f.id} onClick={() => accion("caducidades_merma_reintentar", f, "Reintentando en Epos…")}>Reintentar</button>}
