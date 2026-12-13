@@ -5,6 +5,7 @@ import { sb } from "../../lib/supabase.js";
 import { crearLector, abrirCamara, mensajeErrorCamara, MSG_SIN_LECTOR } from "../../lib/lectorCamara.js";
 import { Instrucciones } from "../../components/Instrucciones.jsx";
 import { ChatAyudaRecepcion } from "../../components/ChatAyudaRecepcion.jsx"; // #250
+import { RevisionesPendientes } from "../../components/RevisionesPendientes.jsx"; // #284
 
 // Recepción de pedidos: la trabajadora confirma lo que ha llegado. El stock sube con lo que ella confirma.
 const fn = (accion, datos = {}) => sb.fn("recepcion", { accion, ...datos });
@@ -1538,8 +1539,10 @@ export function RecepcionView({ onContar }) {
   const [hojas, setHojas] = useState([]); // #213: fotos preparadas antes de leer
   const [msgFotos, setMsgFotos] = useState("");
   const [revKey, setRevKey] = useState(0);
+  const [revisiones, setRevisiones] = useState(0); // #284: preguntas del agente de revisión sobre pedidos ya confirmados
 
   const cargar = useCallback(async () => {
+    sb.rpc("recepcion_revision_contar").then((n) => setRevisiones(Number(n) || 0)).catch(() => {});
     try { const r = await fn("inicio"); setLista(ordenPend(r.pendientes || [])); setProvs(r.proveedores || []); setPrueba(!!r.prueba); setSinCodigo(r.sin_codigo || 0); onContar && onContar((r.pendientes || []).length); }
     catch (e) { setMsg(e.message || "No se han podido cargar los pedidos"); setLista([]); }
   }, [onContar]);
@@ -1597,6 +1600,7 @@ export function RecepcionView({ onContar }) {
     </div>
   );
   if (vista === "fotos") return <div>{input}{pantallaHojas}</div>;
+  if (vista === "revisiones") return <RevisionesPendientes onCambio={setRevisiones} onVolver={() => { setVista("lista"); cargar(); }} />;
   if (vista === "leyendo") return <div>{input}<Cargando texto={textoLeyendo} /></div>;
   if (vista === "sincodigo") return <SinCodigo productos={resultado?.sin_codigo?.length ? resultado.sin_codigo.map((a) => ({ ...a, id: a.alta_id })) : null} onTerminar={() => { if (resultado) setVista("hecho"); else { setVista("lista"); cargar(); } }} />;
   if (vista === "espera" && espera) return <FichaProducto modo="espera" recepcion={espera} proveedor={{ nombre: espera.proveedor, supplier_id: espera.supplier_id }} onCerrar={() => { setEspera(null); setVista("lista"); }}
@@ -1648,6 +1652,15 @@ export function RecepcionView({ onContar }) {
       {prueba && <div style={{ fontFamily: F, fontSize: 12.5, background: "#EAF0F8", color: "#2F5C8F", borderRadius: 12, padding: "8px 12px" }}>Modo prueba hasta el inventario: el stock de la caja aún no cambia. Ojo: los productos nuevos que des de alta sí entran en la caja.</div>}
       <Aviso msg={msg} />
       <Aviso msg={avisoBien} tipo="bien" />
+      {revisiones > 0 && (
+        <button type="button" onClick={() => setVista("revisiones")} style={{ ...card, flexDirection: "row", alignItems: "center", cursor: "pointer", border: "1.5px solid #4A7AB5", background: "#EAF0F8", textAlign: "left" }}>
+          <span style={{ flex: 1 }}>
+            <span style={{ display: "block", fontFamily: F, fontSize: 14, fontWeight: 700, color: "#2F5C8F" }}>Revisiones pendientes ({revisiones})</span>
+            <span style={{ display: "block", fontFamily: F, fontSize: 12.5, color: "#2F5C8F" }}>Hay {revisiones > 1 ? "preguntas" : "una pregunta"} sobre {revisiones > 1 ? "pedidos" : "un pedido"} que ya recepcionaste. Es un momento.</span>
+          </span>
+          <IcoRight size={18} color="#2F5C8F" />
+        </button>
+      )}
       {sinCodigo > 0 && (
         <button type="button" onClick={() => { setResultado(null); setVista("sincodigo"); }} style={{ ...card, flexDirection: "row", alignItems: "center", cursor: "pointer", border: "1.5px solid #E0B94A", background: "#FBF0DA", textAlign: "left" }}>
           <span style={{ flex: 1, fontFamily: F, fontSize: 14, fontWeight: 600, color: "#6B4A0C" }}>Hay {sinCodigo} producto{sinCodigo > 1 ? "s" : ""} nuevo{sinCodigo > 1 ? "s" : ""} sin código de barras: pásale{sinCodigo > 1 ? "s" : ""} la pistola</span>

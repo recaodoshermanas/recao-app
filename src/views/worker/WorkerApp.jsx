@@ -105,6 +105,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
   const [porRecepcionar, setPorRecepcionar] = useState({ n: 0, listos: 0 }); // RECEPCION
   const [puedePedir, setPuedePedir] = useState(false); // #143
   const [sinCodigoN, setSinCodigoN] = useState(0); // #35: altas sin código por escanear
+  const [revisionesN, setRevisionesN] = useState(0); // #284: preguntas del agente sobre pedidos ya recepcionados
   const [marcadoN, setMarcadoN] = useState(0); // #72: productos que dirección manda comprobar
   const [codigoNuevo, setCodigoNuevo] = useState(""); // #35: código escaneado que no existe → «Añadir producto»
   const [avisos, setAvisos] = useState([]); // avisos de incidencia por responder (sin alegación y con plazo abierto)
@@ -132,6 +133,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
     sb.fn("recepcion", { accion: "inicio" }).then(r => { const p = r.pendientes || []; setPorRecepcionar({ n: p.length, listos: p.filter(x => x.estado === "por_revisar" && x.via === "email").length }); }).catch(() => {}); // RECEPCION
     sb.rpc("puede_pedir").then(r => setPuedePedir(r === true)).catch(() => {}); // #143
     sb.fn("recepcion", { accion: "sin_codigo" }).then(r => setSinCodigoN((r.productos || []).length)).catch(() => {}); // #35
+    sb.rpc("recepcion_revision_contar").then(n => setRevisionesN(Number(n) || 0)).catch(() => {}); // #284
     sb.fn("producto-tienda", { accion: "marcado_lista" }).then(r => setMarcadoN((r.productos || []).length)).catch(() => {}); // #72
     sb.fn("disciplina", { action: "mis_avisos" }).then(r => setAvisos((r.avisos || []).filter(a => a.estado === "emitido" && !a.alegacion_en && a.plazo_alegacion && new Date(a.plazo_alegacion) > new Date()))).catch(() => {});
     cargarVideos(); // #101
@@ -152,6 +154,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
       pApoyo && { id: "apoyo", n: pApoyo.n, texto: pApoyo.texto, sub: pApoyo.sub, urgente: true, onClick: () => abrir("apoyo") },
       avisos.length && { id: "avisos", n: avisos.length, texto: avisos.length > 1 ? "Avisos por responder" : "Aviso por responder", sub: `Quedan ${horasQuedan(plazo)} h`, urgente: true, onClick: () => ir("avisos") },
       porRecepcionar.n && { id: "recepcion", n: porRecepcionar.n, texto: `${porRecepcionar.n > 1 ? "Pedidos" : "Pedido"} por recepcionar${porRecepcionar.listos ? ` · ${porRecepcionar.listos} ya ${porRecepcionar.listos > 1 ? "tienen" : "tiene"} su factura` : ""}`, onClick: () => abrir("recepcion") }, // RECEPCION
+      revisionesN > 0 && { id: "recepcion-revisiones", n: revisionesN, texto: `${revisionesN > 1 ? "Preguntas" : "Una pregunta"} sobre ${revisionesN > 1 ? "pedidos" : "un pedido"} que recepcionaste`, onClick: () => abrir("recepcion") }, // #284
       BOLSA_ACTIVA && porCubrir && { id: "cubrir", n: porCubrir, texto: `${porCubrir > 1 ? "Turnos" : "Turno"} por cubrir en tus días libres`, onClick: () => abrir("cubrir") }, // BOLSA
       dudosos.length && { id: "fichajes", n: dudosos.length, texto: `${dudosos.length > 1 ? "Fichajes" : "Fichaje"} que revisar`, onClick: () => { setMesFichajes(dudosos[0].fecha.slice(0, 7)); ir("fichajes"); } }, // FICHAJES (#4)
     ].filter(Boolean);
@@ -193,7 +196,7 @@ export function WorkerApp({ user, facturas, proveedores, onReload }) {
         <div style={seccion}>Producto</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {(puedePedir ? [...PRODUCTO, PEDIDO] : PRODUCTO).map(t => {
-            const n = t.id === "recepcion" ? porRecepcionar.n : t.id === "sincodigo" ? sinCodigoN : t.id === "marcado" ? marcadoN : 0;
+            const n = t.id === "recepcion" ? porRecepcionar.n + revisionesN : t.id === "sincodigo" ? sinCodigoN : t.id === "marcado" ? marcadoN : 0;
             return (
               <button key={t.id} type="button" onClick={() => abrir(t.id)} aria-label={n ? `${t.label}: ${n} pendiente${n > 1 ? "s" : ""}` : t.label} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 92, padding: "12px 6px", background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 15, cursor: "pointer", textAlign: "center", boxShadow: SHADOW.card }}>
                 <span style={{ position: "relative", display: "inline-flex" }}>

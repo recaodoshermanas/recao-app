@@ -109,7 +109,7 @@ export const DESTINOS = {
   cambios: "personas/solicitudes", cierres: "personas/seguimiento/turnos", incidencias: "personas/seguimiento/decisiones:verif",
   disciplina: "personas/seguimiento/decisiones", horas: "personas/equipo", usuarios: "personas/equipo",
   candidatos: "personas/seleccion", plus: "personas/equipo", bolsa: "personas/bolsa",
-  recepcion_admin: "producto/recepcion", fichajes_admin: "personas/fichajes", documentos_admin: "personas/documentos",
+  recepcion_admin: "producto/recepcion", recepcion_agente: "producto/recepcion/agente", /* #284 */ fichajes_admin: "personas/fichajes", documentos_admin: "personas/documentos",
   tareas_extra: "personas/seguimiento/tareas", solicitudes_tec: "tecnologia/solicitudes", formacion_admin: "personas/equipo", caja_fuerte: "finanzas/efectivo/caja", bancos: "finanzas/banco/bancos", pagos: "finanzas/banco/pagos", productos_revisar: "producto/revisar", caducidades_admin: "producto/caducidades", // #273
  
 };

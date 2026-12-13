@@ -6,6 +6,7 @@ import { sb } from "../../../src/lib/supabase.js";
 import { Panel, Pestanas, Cargando, avisar, fechaCorta, hace } from "../ui.jsx";
 import { eur, pct } from "../fmt.js";
 import { ChatAyuda } from "./ChatAyuda.jsx"; // #250
+import { RevisionAgente } from "./RevisionAgente.jsx"; // #284
 
 const fn = (accion, datos = {}) => sb.fn("recepcion", { accion, ...datos });
 const numero = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return isFinite(n) ? n : null; };
@@ -27,9 +28,11 @@ function useGenerados(clave) {
   useEffect(() => { sb.select("recepciones", "select=id&doc_numero_generado=is.true").then((r) => setIds(new Set((r || []).map((x) => x.id)))).catch(() => {}); }, [clave]);
   return ids;
 }
-export function Recepcion() {
+export function Recepcion({ extra }) {
   const [d, setD] = useState(null);
-  const [tab, setTab] = useState("etiquetas");
+  const [tab, setTab] = useState(extra === "agente" ? "agente" : "etiquetas");
+  const [porDecidir, setPorDecidir] = useState(0); // #284: revisiones del agente por decidir
+  useEffect(() => { sb.rpc("recepcion_revision_panel", { p_todas: false }).then((r) => setPorDecidir((r?.filas || []).filter((x) => x.estado === "propuesta" || x.estado === "error").length)).catch(() => {}); }, []);
   const [fallo, setFallo] = useState(false);
   const cargar = useCallback(async () => { try { setD(await fn("panel")); setFallo(false); } catch (e) { setFallo(true); avisar(e.message || "No se ha podido cargar", "mal"); } }, []);
   useEffect(() => { cargar(); }, [cargar]);
@@ -41,6 +44,7 @@ export function Recepcion() {
     { id: "etiquetas", label: "Etiquetas por cambiar", n: d.etiquetas.length },
     { id: "diferencias", label: "Diferencias", n: d.diferencias.length },
     { id: "avisos", label: "Avisos", n: d.avisos.length },
+    { id: "agente", label: "Revisión del agente", n: porDecidir }, // #284
     { id: "pedidos", label: "Pedidos" },
     { id: "proveedores", label: "Proveedores" },
     { id: "chat", label: "Chat de ayuda" },
@@ -58,6 +62,7 @@ export function Recepcion() {
         {tab === "pedidos" && <Pedidos proveedores={d.proveedores} onCambio={cargar} />}
         {tab === "proveedores" && <Fichas fichas={d.fichas} proveedores={d.proveedores} onCambio={cargar} />}
         {tab === "chat" && <ChatAyuda />}
+        {tab === "agente" && <RevisionAgente onContar={setPorDecidir} />}
         {tab === "ajustes" && <Ajustes config={d.config} onCambio={cargar} />}
       </div>
     </>

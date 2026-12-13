@@ -275,7 +275,7 @@ export default function App() {
   else if (area.id === "personas" && sub.id === "equipo") contenido = <Equipo user={user} extra={extra} />;
   else if (area.id === "producto" && sub.id === "resumen") contenido = <><AvisosPedidos /><AvisosLab /><AvisosRadar /><ProductoResumen /></>;
   else if (area.id === "producto" && sub.id === "catalogo") contenido = <Catalogo extra={extra} />;
-  else if (area.id === "producto" && sub.id === "recepcion") contenido = <Recepcion />;
+  else if (area.id === "producto" && sub.id === "recepcion") contenido = <Recepcion extra={extra} />;
   else if (area.id === "producto" && sub.id === "pedidos") contenido = <Pedidos />;
   else if (area.id === "producto" && sub.id === "revisar") contenido = <ProductosRevisar extra={extra} />;
   else if (area.id === "producto" && sub.id === "consumo") contenido = <ConsumoSocios />;
