@@ -152,7 +152,7 @@ const ppDif = (v) => (v == null ? "–" : signo(v, `${num(Math.abs(v), 1)} pp`))
 const mesCortoDe = (m) => mesAnio(`${m}-01`);
 
 const MET = {
-  ventas: ["Venta de Epos (con IVA)", (v) => eur(v, 0)], tickets: ["Tickets", (v) => num(v)], ticket_medio: ["Ticket medio", (v) => eur(v, 2)],
+  ventas: ["Venta de Epos (con IVA)", (v) => eur(v, 0)], roscones_web: ["Roscones web (Stripe, con IVA)", (v) => eur(v, 0)], tickets: ["Tickets", (v) => num(v)], ticket_medio: ["Ticket medio", (v) => eur(v, 2)],
   venta_dia: ["Venta media por día", (v) => eur(v, 0)], margen_pct: ["Margen real de Epos", (v) => pct(v, 1)],
   margen_epos_pct: ["Margen según Epos (costes sin IVA ni recargo)", (v) => pct(v, 1)],
   coste_vendido: ["Coste de lo vendido (Epos)", (v) => eur(v, 0)], compras: ["Compras de mercancía", (v) => eur(v, 0)], dif_compras_coste: ["Compras menos coste de lo vendido", (v) => eur(v, 0)],
@@ -247,7 +247,7 @@ function InformeV2({ inf }) {
       </Apartado>
 
       <Apartado n="2" titulo="Ventas" texto={c.ventas}>
-        <TablaComp d={d} mes={mes} ks={["ventas", "tickets", "ticket_medio", "venta_dia"]} />
+        <TablaComp d={d} mes={mes} ks={["ventas", "roscones_web", "tickets", "ticket_medio", "venta_dia"]} />
       </Apartado>
 
       <Apartado n="3" titulo="Margen" texto={c.margen}>
