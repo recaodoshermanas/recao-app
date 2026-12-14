@@ -26,8 +26,12 @@ const REGLAS = [
   { desde: "2026-10-31", dias: { 6: { "Apoyo 2": "16:00-23:00" }, 0: { "Apoyo 2": "16:00-22:00", "Apoyo 3": "17:00-23:00" } } },
   // #115: desde el 4 de noviembre el Apoyo 2 de lunes a jueves es 16-22 (viernes sigue 17-23)
   { desde: "2026-11-04", dias: { 1: { "Apoyo 2": "16:00-22:00" }, 2: { "Apoyo 2": "16:00-22:00" }, 3: { "Apoyo 2": "16:00-22:00" }, 4: { "Apoyo 2": "16:00-22:00" }, 6: { "Apoyo 2": "16:00-23:00" }, 0: { "Apoyo 2": "16:00-22:00", "Apoyo 3": "17:00-23:00" } } },
+  // #298: desde el sábado 19/12/2026 el Apoyo 2 del sábado es 16-22 (6 h, sin hora extra automática). Los sábados anteriores no cambian.
+  { desde: "2026-12-19", dias: { 1: { "Apoyo 2": "16:00-22:00" }, 2: { "Apoyo 2": "16:00-22:00" }, 3: { "Apoyo 2": "16:00-22:00" }, 4: { "Apoyo 2": "16:00-22:00" }, 6: { "Apoyo 2": "16:00-22:00" }, 0: { "Apoyo 2": "16:00-22:00", "Apoyo 3": "17:00-23:00" } } },
 ];
-export const NOTA_FINDE = "Lunes a jueves (desde el 4/11): Apoyo 2 16:00-22:00 · Sábado: Apoyo 2 16:00-23:00 (1 h extra) · Domingo: Apoyo 2 16:00-22:00";
+// #298: último día (sin incluir) con hora extra automática del Apoyo 2 del sábado
+export const SAB_A2_EXTRA_HASTA = "2026-12-19";
+export const NOTA_FINDE = "Lunes a jueves: Apoyo 2 16:00-22:00 · Viernes: Apoyo 2 17:00-23:00 · Sábado (desde el 19/12): Apoyo 2 16:00-22:00, sin hora extra · Domingo: Apoyo 2 16:00-22:00";
 // #275: el Apoyo 3 es de 17:00 a 23:00 todos los días desde esta fecha. Los anteriores se quedan como estaban.
 export const A3_TODOS_DESDE = "2026-12-07";
 const A3_ANTES = "17:00-22:00";
@@ -61,7 +65,7 @@ export function horasTurno(turno, fecha) {
 }
 // Horas extra que se apuntan solas por hacer ese turno ese día (ya están en la tabla horas_extras)
 export function horasExtraAuto(turno, fecha) {
-  if (!fecha || fecha < "2026-10-31" || turno !== "Apoyo 2") return 0;
+  if (!fecha || fecha < "2026-10-31" || fecha >= SAB_A2_EXTRA_HASTA || turno !== "Apoyo 2") return 0;
   return new Date(`${fecha}T12:00:00`).getDay() === 6 ? 1 : 0;
 }
 
