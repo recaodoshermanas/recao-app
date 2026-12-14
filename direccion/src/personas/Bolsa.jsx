@@ -19,7 +19,7 @@ const corto = (n) => {
 const lista = (xs) => (xs && xs.length ? xs.map(corto).join(", ") : null);
 
 const Turno = ({ t }) => <span className="tchip" style={{ background: TURNOS[t]?.bg, color: TURNOS[t]?.fg }}>{t}</span>;
-const Destino = ({ t, extra }) => { if (extra) return <span className="b-dest neutro" title="A3 de más sacado desde Horarios: principales y apoyos que libran y eventuales">Todas</span>; const pl = destinoDe(t) === "plantilla"; return <span className={`b-dest ${pl ? "pl" : "ev"}`}>{pl ? "Plantilla" : "Eventuales"}</span>; };
+const Destino = ({ t, extra }) => { if (extra) return <span className="b-dest neutro" title="A3 de más sacado desde Horarios: principales y apoyos que libran y eventuales">Todas</span>; const pl = destinoDe(t) === "plantilla"; return <span className={`b-dest ${pl ? "pl" : "ev"}`} title={pl ? undefined : "Eventuales y apoyos de plantilla que descansan ese día (#292)"}>{pl ? "Plantilla" : "Eventuales y apoyos"}</span>; };
 function Plazo({ f }) {
   const p = plazo(f);
   return <span className={`b-plazo${p.urgente ? " urg" : ""}`}>{p.dias <= 0 ? "Es hoy" : p.dias === 1 ? "Es mañana" : `Faltan ${p.dias} días`}</span>;
@@ -140,7 +140,7 @@ export function Bolsa() {
         </div>
         <ul>
           <li><Destino t="Mañana" /><span><b>Mañana y Tarde</b>: quien libra ese día. Las primeras 48 h solo las de apoyo (cambian un día de esa semana, +2 h o +3 h); después, también las principales (+8 h y descanso compensatorio si hace falta).</span></li>
-          <li><Destino t="Apoyo 1" /><span><b>Apoyo 1, 2 y 3</b>: bolsa de eventuales.</span></li>
+          <li><Destino t="Apoyo 1" /><span><b>Apoyo 1, 2 y 3</b>: eventuales y apoyos de plantilla que descansan ese día. La apoyo elige: librar otro de sus apoyos de esa semana (no más largo) o hacerlo como horas complementarias. Con 11 h de descanso entre jornadas solo si lo acepta en la app.</span></li>
           <li><span className="b-dest neutro">Avisos</span><span>A 10 días sin cubrir: recordatorio a quien puede y no ha respondido (WhatsApp y app). Si sigue sin cubrir 2 días después, aviso a dirección. Si 2 turnos llegan a 10 días sin cubrir en 30 días, alerta al encargado.</span></li>
           <li><span className="b-dest neutro">30 días</span><span>La app publica sola los huecos a 30 días (y al momento si se marcan vacaciones, baja o permiso con menos). Un hueco de Mañana o Tarde pasa directamente a su apoyo (Mañana → Apoyo 1, Tarde → Apoyo 2) con las horas complementarias apuntadas, y su apoyo sale a la bolsa de eventuales. Si no se puede (12 h, menos de 3 días, apoyo ausente o eventual), avisa a dirección y sale a la bolsa de la plantilla. Si se anula la ausencia, se deshace todo.</span></li>
           <li><span className="b-dest neutro">12 h</span><span>Nunca se ofrece un turno si no quedan 12 h de descanso con el anterior o el siguiente.</span></li>
@@ -257,7 +257,7 @@ export function Bolsa() {
                       <td className="b-cap">{fechaCorta(o.fecha)}</td>
                       <td><Turno t={o.turno} /></td>
                       <td><span className="b-quien"><Avatar nombre={nombreDe[o.cogido_por] || "?"} size={22} />{corto(nombreDe[o.cogido_por])}</span></td>
-                      <td className="b-como">{o.cogido_como === "apoyo_cambio" && o.cambio_fecha === o.fecha ? `cambio desde su ${o.cambio_turno} · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.fecha)} h` : o.cogido_como === "apoyo_cambio" ? `cambio de día · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.cambio_fecha)} h` : o.cogido_como === "principal_extra" ? `día libre · +${horasDe(o.turno, o.fecha)} h extra` : "eventual"}</td>
+                      <td className="b-como">{o.apoyo_modo === "complementarias" ? `apoyo en su descanso, sin librar otro día · +${horasDe(o.turno, o.fecha)} h complementarias` : o.apoyo_modo === "libra_dia" ? `apoyo: libra su ${o.cambio_turno} del ${fechaCorta(o.cambio_fecha)} · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.cambio_fecha)} h` : o.cogido_como === "apoyo_cambio" && o.cambio_fecha === o.fecha ? `cambio desde su ${o.cambio_turno} · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.fecha)} h` : o.cogido_como === "apoyo_cambio" ? `cambio de día · +${horasDe(o.turno, o.fecha) - horasDe(o.cambio_turno, o.cambio_fecha)} h` : o.cogido_como === "principal_extra" ? `día libre · +${horasDe(o.turno, o.fecha)} h extra` : "eventual"}{o.descanso_11h_aceptado_en && <small className="b-11h"> · aceptó 11 h de descanso el {horaCorta(o.descanso_11h_aceptado_en)}</small>}</td>
                       <td className="r"><button className="btn-txt peligro" onClick={() => anular(o)}>Anular</button></td>
                     </tr>
                   ))}

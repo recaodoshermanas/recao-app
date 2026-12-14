@@ -70,6 +70,8 @@ export const MOTIVOS = {
   prioridad_apoyo: { titulo: "Todavía no está disponible", texto: "Las primeras 48 horas este turno es solo para las compañeras de apoyo." },
   sin_dia_cambio: { titulo: "No tienes día para cambiar", texto: "Necesitas un día de apoyo esa misma semana para librarlo a cambio." },
   elige_dia: { titulo: "Elige el día que libras", texto: "Escoge uno de tus días de apoyo de esa semana." },
+  elige_opcion: { titulo: "Elige cómo lo cubres", texto: "Escoge «Libro otro día» o «Lo trabajo como horas complementarias»." }, // #292
+  acepta_11h: { titulo: "Tienes que aceptar el descanso", texto: "Con este turno tendrías 11 horas de descanso entre jornadas. Para cogerlo tienes que aceptarlo." }, // #292
   es_suya: { titulo: "Es tu propio descanso", texto: "Este turno es tuyo: está en la bolsa para que puedas descansar." },
   destino: { titulo: "No disponible", texto: "Este turno no es para tu tipo de contrato." },
   no_existe: { titulo: "Este turno ya no está", texto: "Dirección lo ha retirado de la bolsa." },
