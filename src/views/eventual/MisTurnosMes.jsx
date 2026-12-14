@@ -4,8 +4,8 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { F, SF, C, btnDark } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
-import { ymd, horasTurno, horasExtraAuto } from "../../lib/turnos.js";
-import { horasPagoDeTurno, plusFestivoDia } from "../../lib/festivos.js";
+import { ymd, horasTurno, horasExtraAuto, horasPagoNavidad, NAV_DIAS_FEST } from "../../lib/turnos.js";
+import { horasPagoDeTurno, horasDeTurno, plusFestivoDia } from "../../lib/festivos.js";
 import { DIAS_SOLTAR, esTurnoTrabajo, horarioDe, fechaLarga, diasHasta } from "../../lib/bolsa.js";
 import { IcoCalendar } from "../../lib/icons.jsx";
 import { card, seccion, ShiftChip, DateBlock, Hoja } from "../bolsa/BolsaUI.jsx";
@@ -41,12 +41,15 @@ export function calcularMes({ horarios, extras, festivos, ahora = new Date() }) 
   (horarios || []).filter((h) => esTurnoTrabajo(h.turno)).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((h) => {
     // La hora extra automática (Apoyo 2 del sábado) ya llega en horas_extras: no se cuenta también como hora de turno
     const horas = horasPagoDeTurno(h.turno, h.fecha) - horasExtraAuto(h.turno, h.fecha);
+    // #293: el 25/12, 1/1 y 6/1 se pagan doble; «horas» son las pagadas y «horasReal» las que se trabajan (solo para el texto)
+    const doble = NAV_DIAS_FEST.includes(h.fecha) && horasPagoNavidad(h.turno, h.fecha) != null;
+    const horasReal = doble ? horasDeTurno(h.turno, h.fecha) - horasExtraAuto(h.turno, h.fecha) : horas;
     const fin = finTurno(h.turno, h.fecha);
     const fest = festivos[h.fecha];
     const domingo = new Date(`${h.fecha}T12:00:00`).getDay() === 0;
     const plus = fest && !domingo ? plusFestivoDia(h.fecha, horas) : 0;
     const hExtra = extrasPorDia[h.fecha] || 0;
-    const dia = { ...h, horas, festivo: fest || null, plus, hExtra, notasExtra: notasPorDia[h.fecha] || [], importe: r2(horas * PRECIO_HORA_EVENTUAL + hExtra * PRECIO_HORA_EVENTUAL + plus) };
+    const dia = { ...h, horas, horasReal, doble, festivo: fest || null, plus, hExtra, notasExtra: notasPorDia[h.fecha] || [], importe: r2(horas * PRECIO_HORA_EVENTUAL + hExtra * PRECIO_HORA_EVENTUAL + plus) };
     if (fin && fin <= ahora) trabajados.push(dia); else proximos.push(dia);
   });
   // Horas extra confirmadas de un día sin turno trabajado: también suman (raro, pero que no se pierdan)
@@ -55,7 +58,8 @@ export function calcularMes({ horarios, extras, festivos, ahora = new Date() }) 
   const lineas = [...trabajados, ...sueltas].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const horas = lineas.reduce((s, d) => s + d.horas + d.hExtra, 0);
   const importe = r2(lineas.reduce((s, d) => s + d.importe, 0));
-  return { trabajados, proximos, lineas, dias: trabajados.length, horas, importe };
+  const hayDoble = lineas.some((d) => d.doble); // #293: si el mes lleva un turno de Navidad doble, el contador son horas pagadas
+  return { trabajados, proximos, lineas, dias: trabajados.length, horas, hayDoble, importe };
 }
 
 export function MisTurnosMes({ user, deBolsa, onSoltar, refresco, pendientes = {} }) {
@@ -125,6 +129,9 @@ export function MisTurnosMes({ user, deBolsa, onSoltar, refresco, pendientes = {
     return out;
   }, [mes]);
 
+  // #293: horas que se trabajan y aviso de pago doble (25/12, 1/1 y 6/1)
+  const hReal = (d) => hTxt(d.horasReal ?? d.horas);
+  const DOBLE = "se paga el doble (Navidad)";
   const etiqueta = (d) => [
     d.festivo && d.plus > 0 ? `Festivo +${eur2(d.plus)}` : null,
     d.hExtra > 0 ? `+${hTxt(d.hExtra)} h extra${(d.notasExtra || []).some((n) => n.startsWith("Refuerzo")) ? ` (${d.notasExtra.filter((n) => n.startsWith("Refuerzo")).join(", ")})` : ""}` : null,
@@ -141,7 +148,7 @@ export function MisTurnosMes({ user, deBolsa, onSoltar, refresco, pendientes = {
         </div>
         <div style={{ display: "flex", marginTop: 12 }}>
           {dato(res && res.dias === 1 ? "día trabajado" : "días trabajados", res ? res.dias : "–")}
-          {dato("horas", res ? hTxt(res.horas) : "–")}
+          {dato(res && res.hayDoble ? "horas pagadas" : "horas", res ? hTxt(res.horas) : "–")}
           {dato("ganado", res ? `≈ ${eur0(res.importe)}` : "–")}
         </div>
       </div>
@@ -209,7 +216,7 @@ export function MisTurnosMes({ user, deBolsa, onSoltar, refresco, pendientes = {
                   <DateBlock f={d.fecha} />
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
                     {d.turno ? <ShiftChip turno={d.turno} /> : <span style={{ fontFamily: F, fontSize: 13, fontWeight: 700, color: C.char }}>Horas extra{d.notasExtra && d.notasExtra.length ? ` · ${d.notasExtra.join(", ")}` : ""}</span>}
-                    {d.turno && <span style={{ fontFamily: F, fontSize: 13.5, fontWeight: 600, color: C.char }}>{horarioDe(d.turno, d.fecha)} · {hTxt(d.horas)} h</span>}
+                    {d.turno && <span style={{ fontFamily: F, fontSize: 13.5, fontWeight: 600, color: C.char }}>{horarioDe(d.turno, d.fecha)} · {hReal(d)} h{d.doble ? ` · ${DOBLE}` : ""}</span>}
                     {etiqueta(d).length > 0 && <span style={{ fontFamily: F, fontSize: 12, fontWeight: 600, color: C.goldSub }}>{etiqueta(d).join(" · ")}</span>}
                   </div>
                   <span style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: C.char, whiteSpace: "nowrap" }}>{eur2(d.importe)}</span>
@@ -225,7 +232,7 @@ export function MisTurnosMes({ user, deBolsa, onSoltar, refresco, pendientes = {
                       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                         <ShiftChip turno={d.turno} />
                         <span style={{ fontFamily: F, fontSize: 16, fontWeight: 700, color: C.char }}>{horarioDe(d.turno, d.fecha)}</span>
-                        <span style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>{hTxt(d.horas)} horas</span>
+                        <span style={{ fontFamily: F, fontSize: 12.5, color: C.mut }}>{d.doble ? `${hReal(d)} h de turno · ${DOBLE}` : `${hTxt(d.horas)} horas`}</span>
                       </div>
                     </div>
                     {puedeSoltar && <button onClick={() => onSoltar({ ...b, fecha: d.fecha, turno: d.turno })} style={{ alignSelf: "flex-start", minHeight: 38, padding: "0 12px", border: `1.5px solid ${C.brd}`, borderRadius: 11, background: "#fff", fontFamily: F, fontSize: 13, fontWeight: 600, color: C.char, cursor: "pointer" }}>Ya no puedo ir</button>}
@@ -242,11 +249,11 @@ export function MisTurnosMes({ user, deBolsa, onSoltar, refresco, pendientes = {
           <div style={{ fontFamily: SF, fontSize: 22, color: C.char }}>{fechaLarga(dia.fecha)}</div>
           <div style={{ background: C.cream, borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
             {dia.turno && <div style={{ display: "flex", alignItems: "center", gap: 10 }}><ShiftChip turno={dia.turno} /><span style={{ fontFamily: F, fontSize: 15, fontWeight: 600, color: C.char }}>{horarioDe(dia.turno, dia.fecha)}</span></div>}
-            {dia.turno && <span style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>{hTxt(dia.horas)} horas de turno{dia.estado === "proximo" ? " · próximo turno" : ""}</span>}
+            {dia.turno && <span style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>{dia.doble ? `${hReal(dia)} h de turno · ${DOBLE}` : `${hTxt(dia.horas)} horas de turno`}{dia.estado === "proximo" ? " · próximo turno" : ""}</span>}
             {(refs[dia.fecha] || []).map((r) => ( // #274
               <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}><span style={chipRef}>Refuerzo</span><span style={{ fontFamily: F, fontSize: 15, fontWeight: 600, color: C.char }}>{refHorario(r)}</span><span style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>{hTxt(refHoras(r))} h extra{r.nota ? ` · ${r.nota}` : ""}</span></div>
             ))}
-            {dia.festivo && <span style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>Festivo: {dia.festivo.nombre}{dia.plus > 0 ? ` · plus ${eur2(dia.plus)}` : " · en domingo no lleva plus"}</span>}
+            {dia.festivo && <span style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>Festivo: {dia.festivo.nombre}{dia.plus > 0 ? ` · plus ${eur2(dia.plus)}` : dia.doble ? " · sin plus: se paga el doble" : " · en domingo no lleva plus"}</span>}
             {dia.hExtra > 0 && <span style={{ fontFamily: F, fontSize: 13.5, color: C.char }}>Horas extra confirmadas: {hTxt(dia.hExtra)} h{dia.notasExtra && dia.notasExtra.length ? ` (${dia.notasExtra.join(", ")})` : ""}</span>}
             {pendientes[dia.fecha] > 0 && <span style={{ fontFamily: F, fontSize: 13.5, color: C.mut }}>Horas extra pendientes: {hTxt(pendientes[dia.fecha])} h (no suman todavía)</span>}
             <span style={{ fontFamily: F, fontSize: 16, fontWeight: 700, color: C.char, marginTop: 4 }}>{dia.estado === "trabajado" ? `Importe del día: ${eur2(dia.importe)}` : `Si lo trabajas: ≈ ${eur2(dia.importe)}`}</span>
