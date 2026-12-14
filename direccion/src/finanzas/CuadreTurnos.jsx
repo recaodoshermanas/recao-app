@@ -52,6 +52,13 @@ function Efectivo({ s, umbral, setSobres, onEdit }) {
     catch (e) { setMsg(e.message || "No se ha podido guardar"); }
     setBusy(false);
   };
+  // #281: marca a mano «el cierre de Epos incluye el fondo de 500 €» (lo que debería haber en el sobre baja 500 €)
+  const marcarFondo = async (v) => {
+    setBusy(true); setMsg("");
+    try { setSobres(await sb.rpc("sobre_marcar_fondo", { p_eod_id: s.eod_id, p_incluye: v })); }
+    catch (e) { setMsg(e.message || "No se ha podido guardar"); }
+    setBusy(false);
+  };
   const real = modo && valido ? x + n(s.facturas_total) : s.estado === "incorrecto" ? n(s.billetes) + n(s.facturas_total) : null;
   const desc = modo && valido ? Math.round((x - n(s.deberia)) * 100) / 100 : n(s.descuadre);
   return (
@@ -60,6 +67,11 @@ function Efectivo({ s, umbral, setSobres, onEdit }) {
       <div style={S.fila}><span>Esperado por Epos</span><span>{e2(s.ef_esperado)}</span></div>
       <div style={S.fila}><span>Contado al cerrar</span><span>{e2(s.ef_contado)}</span></div>
       <div style={S.fila}><span>Diferencia</span><span style={resaltar(s.ef_dif, umbral)}>{signo(s.ef_dif)}</span></div>
+      <label style={{ ...S.mut, display: "flex", gap: 6, alignItems: "center", margin: "3px 0", cursor: busy ? "default" : "pointer" }}>
+        <input type="checkbox" checked={!!s.incluye_fondo} disabled={busy} onChange={(e) => marcarFondo(e.target.checked)} />
+        <span>El cierre de Epos incluye el fondo de 500 €</span>
+      </label>
+      {s.incluye_fondo && <div style={S.fila}><span>Fondo de cambio contado en Epos</span><span>−{e2(500)}</span></div>}
       {n(s.facturas_total) > 0 && <div style={S.fila}><span>Facturas pagadas del cajón</span><span>−{e2(s.facturas_total)}</span></div>}
       {n(s.facturas_total) > 0 && <div style={S.mut}>{(s.facturas || []).map((f) => `${f.proveedor} ${e2(f.importe)}`).join(" · ")}</div>}
       <div style={{ ...S.fila, fontWeight: 800, borderTop: "1px dashed var(--line)", marginTop: 4, paddingTop: 4 }}><span>Debería haber en el sobre</span><span style={{ color: n(s.deberia) < 0 ? "var(--down)" : "inherit" }}>{e2(s.deberia)}</span></div>
@@ -164,7 +176,7 @@ function Linea({ s, banco, umbral, setSobres, setTarjeta, onEdit }) {
       </div>
       {n(s.compensado) > 0 && <div style={{ ...S.mut, marginTop: 6 }}>En este cierre falta en {n(s.ef_dif) < 0 ? "efectivo" : "tarjeta"} y sobra en {n(s.ef_dif) < 0 ? "tarjeta" : "efectivo"}: se da por cobro marcado con el tipo de pago cambiado (efectivo ↔ tarjeta) y se compensan {e2(s.compensado)}. Queda de diferencia {signo(Math.round((n(s.ef_dif) + n(s.ta_dif)) * 100) / 100)}.</div>}
       <div style={S.bloques}>
-        <Efectivo key={`${s.eod_id}-${s.estado}-${s.billetes}`} s={s} umbral={umbral} setSobres={setSobres} onEdit={onEdit} />
+        <Efectivo key={`${s.eod_id}-${s.estado}-${s.billetes}-${s.incluye_fondo}`} s={s} umbral={umbral} setSobres={setSobres} onEdit={onEdit} />
         <div style={S.bloque}>
           <div style={S.et}>Tarjeta</div>
           <div style={S.fila}><span>Esperado por Epos</span><span>{e2(s.ta_esperado)}</span></div>
