@@ -9,6 +9,14 @@ import { RevisionesPendientes } from "../../components/RevisionesPendientes.jsx"
 
 // Recepción de pedidos: la trabajadora confirma lo que ha llegado. El stock sube con lo que ella confirma.
 const fn = (accion, datos = {}) => sb.fn("recepcion", { accion, ...datos });
+// #297: dulces «variados / surtidos / varios» sin sabor (La Canela): no se dan de alta; van al producto de stock (STOCK) de su familia.
+// Si la familia no tiene maestro, la línea se confirma sin sumar stock y a Javi le llega un aviso (lo manda la base de datos al guardar la línea).
+const TXT_SIN_MAESTRO = "Variados sin producto de stock";
+const cambioVariados = (l, v) => v.product_id
+  ? { variados: v, producto: { id: Number(v.product_id), nombre: v.nombre, pvp: 0 }, product_id: Number(v.product_id), emparejado: "ok", tipo: "venta", nuevo: null, no_producto_motivo: null, no_producto_texto: null, aviso_codigo: undefined, codigo_asoc: null }
+  : { variados: v, producto: null, product_id: null, emparejado: l.emparejado === "nuevo" ? "sin_asociar" : l.emparejado, tipo: "uso_interno", nuevo: null, no_producto_motivo: "otro", no_producto_texto: `${TXT_SIN_MAESTRO} (${v.familia || "familia sin identificar"}): avisado a Javi`, aviso_codigo: undefined, codigo_asoc: null };
+// La regla no pisa lo que la trabajadora haya marcado como «No es un producto» por otro motivo (portes, expositor…)
+const aplicaVariados = (l) => l.tipo === "venta" || (l.no_producto_motivo === "otro" && String(l.no_producto_texto || "").startsWith(TXT_SIN_MAESTRO));
 const eur = (x) => (x == null || isNaN(x) ? "" : Number(x).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €");
 const numero = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return isFinite(n) ? n : 0; };
 const dinero = (x) => (x == null || isNaN(x) ? "" : Number(x).toFixed(2).replace(".", ","));
@@ -329,6 +337,7 @@ function FichaProducto({ modo, recepcion, proveedor, proveedores, inicial, onLis
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [parecidos, setParecidos] = useState(null); // #32: altas automáticas de factura que pueden ser este producto
+  const [regla, setRegla] = useState(null); // #297
   const provElegido = !dentro ? (proveedores || []).find((p) => p.nombre === provSel) : null;
   const sinCosteFuera = !dentro && !coste.trim();
 
@@ -356,6 +365,16 @@ function FichaProducto({ modo, recepcion, proveedor, proveedores, inicial, onLis
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nombre, coste, marcado, pMarcado, provSel]);
 
+  if (regla) return (
+    <div style={{ padding: "16px 16px 28px", display: "flex", flexDirection: "column", gap: 12, maxWidth: 540, margin: "0 auto" }}>
+      <div style={{ ...card, padding: 14, border: `1.5px solid ${regla.producto ? C.grn : "#C98A1B"}`, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ fontFamily: F, fontSize: 15, fontWeight: 700, color: C.char }}>{regla.tipo === "igual" ? "Este producto ya lo tenemos" : "Los dulces variados sin sabor no se dan de alta"}</div>
+        <div style={{ fontFamily: F, fontSize: 13, color: C.mut }}>{regla.tipo === "igual" ? `«${regla.producto.nombre}» (PVP ${eur(regla.producto.pvp)}) es de este proveedor y se llama igual. No se crea otro: se usa ese.` : regla.tipo === "maestro" ? `Van al producto de stock «${regla.producto.nombre}». No se vende en la caja; solo suma el stock.` : `Esta familia${regla.familia ? ` (${regla.familia})` : ""} todavía no tiene producto de stock. Ya he avisado a dirección para que lo cree. No hace falta hacer nada más.`}</div>
+        {regla.producto && dentro && <button type="button" onClick={() => onListo({ existente: { ...regla.producto, pvp: regla.tipo === "maestro" ? 0 : regla.producto.pvp }, unidades: numero(uds) })} style={{ ...btnDark, background: C.grn, color: "#fff" }}>Vale, usar «{regla.producto.nombre}»</button>}
+        <button type="button" onClick={() => (regla.producto && dentro ? setRegla(null) : onCerrar())} style={{ ...btnDark, background: "#fff", color: C.char, border: "1.5px solid #C9C0B0" }}>{regla.producto && dentro ? "Volver" : "Entendido"}</button>
+      </div>
+    </div>
+  );
   if (parecidos?.datos) return <EsEste candidatos={parecidos.lista} datos={parecidos.datos} proveedor={provElegido?.nombre}
     onListo={(r) => onListo({ alta: r })} onNo={() => { const d = parecidos.datos; setParecidos(null); crear(d, true); }} onVolver={() => setParecidos(null)} />;
 
@@ -375,6 +394,15 @@ function FichaProducto({ modo, recepcion, proveedor, proveedores, inicial, onLis
     if (!dentro && coste.trim() && !(numero(coste) > 0)) { setMsg("Ese coste no es válido. Si no lo sabes, déjalo vacío"); return; }
     if (!(numero(pvp) > 0)) { setMsg(sinCosteFuera ? "Pon un precio de venta para poder venderlo ya" : "Falta el precio de venta"); return; }
     const datos = { nombre: nombre.trim(), codigo: sinCodigo ? null : codigo, sin_codigo: sinCodigo, marcado, precio_marcado: marcado ? numero(pMarcado) : null, coste: coste.trim() ? subeCent(numero(coste)) : null, pvp: numero(pvp), pvp_sugerido: sug?.pvp ?? null, unidades: dentro ? numero(uds) : null };
+    // #297: variados sin sabor → producto de stock de su familia; nombre igual a uno del proveedor → ese producto (no se crea otro)
+    const supRegla = dentro ? proveedor?.supplier_id : provElegido?.supplier_id;
+    if (supRegla) {
+      const rg = await sb.rpc("recepcion_regla_alta", { p_supplier_id: supRegla, p_nombre: datos.nombre }).catch(() => null);
+      if (rg?.tipo) {
+        if (rg.tipo === "sin_maestro") sb.rpc("recepcion_variados_avisar_alta", { p_supplier_id: supRegla, p_nombre: datos.nombre }).catch(() => {});
+        setRegla(rg); return;
+      }
+    }
     if (modo === "pedido") { onListo({ nuevo: datos }); return; }
     await crear(datos, false);
   };
@@ -875,14 +903,25 @@ function lineaParaChat(l, aviso, avisoAsoc) {
 const resumenVistos = (lista) => (lista || []).map((p) => ({ id: p.id, nombre: p.nombre }));
 function ListaParecidos({ nombre, descripcion, supplierId, recepcionId, onElegir, onNinguno, compacto, paso = "1 · Antes de darlo de alta: " }) {
   const [lista, setLista] = useState(null);
+  const [regla, setRegla] = useState(undefined); // #297: undefined = mirando; null = nada; {tipo, producto, familia}
   useEffect(() => {
     let vivo = true;
+    setRegla(undefined);
     fn("parecidos_nuevo", { nombre, descripcion, supplier_id: supplierId, recepcion_id: recepcionId })
       .then((r) => { if (vivo) setLista(r.productos || []); }).catch(() => vivo && setLista([]));
+    if (supplierId) sb.rpc("recepcion_regla_alta", { p_supplier_id: supplierId, p_nombre: nombre || descripcion || "" }).then((r) => vivo && setRegla(r && r.tipo ? r : null)).catch(() => vivo && setRegla(null));
+    else setRegla(null);
     return () => { vivo = false; };
   }, [nombre, descripcion, supplierId, recepcionId]);
-  useEffect(() => { if (lista && !lista.length) onNinguno([]); }, [lista]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (lista === null) return <Cargando texto="Buscando si ya lo tenemos…" />;
+  useEffect(() => { if (lista && !lista.length && regla === null) onNinguno([]); }, [lista, regla]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (lista === null || regla === undefined) return <Cargando texto="Buscando si ya lo tenemos…" />;
+  if (regla) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ fontFamily: F, fontSize: compacto ? 12.5 : 14, fontWeight: 700, color: "#6B4A0C" }}>{regla.tipo === "igual" ? "Ya lo tenemos: no se crea otro" : "Dulces variados sin sabor: no se dan de alta"}</div>
+      <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>{regla.tipo === "igual" ? `Este proveedor ya tiene «${regla.producto.nombre}». La línea va a ese producto.` : regla.tipo === "maestro" ? `Van al producto de stock «${regla.producto.nombre}» (no se vende en la caja; solo suma el stock).` : `Esta familia${regla.familia ? ` (${regla.familia})` : ""} todavía no tiene producto de stock. Quita esta línea del pedido o márcala como «No es un producto»; dirección lo crea.`}</div>
+      {regla.producto && <button type="button" onClick={() => onElegir({ ...regla.producto, pvp: regla.tipo === "maestro" ? 0 : regla.producto.pvp })} style={{ ...btnDark, height: 48, background: C.grn, color: "#fff" }}>Vale, va a «{regla.producto.nombre}»</button>}
+    </div>
+  );
   if (!lista.length) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -980,7 +1019,8 @@ function Linea({ l, abono, manual, aviso, avisoAsoc, onCambio, onAsociar, marcar
   const titulo = l.nuevo?.nombre || l.producto?.nombre || l.descripcion;
   // #164: una línea en negativo es una devolución: resta stock y siempre va a un producto que ya existe (nunca se da de alta)
   const devol = l.tipo === "venta" && (numero(l.q) < 0 || Number(l.uds_doc) < 0);
-  const sinProducto = l.tipo === "venta" && !l.producto && (l.emparejado !== "nuevo" || (devol && !l.product_id));
+  const vr = l.variados || null; // #297
+  const sinProducto = !vr && l.tipo === "venta" && !l.producto && (l.emparejado !== "nuevo" || (devol && !l.product_id));
   const borde = sinProducto && marcar ? `2.5px solid ${C.red}` : dif || (alPeso(l) && importeNoCuadra(l)) ? `1.5px solid ${C.red}` : sinProducto ? "1.5px solid #E0B94A" : `1px solid ${C.brdL}`;
   const regalo = regaloDe(l) != null;
   const u = Number(l.unidades_por || 1);
@@ -998,9 +1038,10 @@ function Linea({ l, abono, manual, aviso, avisoAsoc, onCambio, onAsociar, marcar
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: F, fontSize: 14, fontWeight: 600, color: C.char }}>{titulo}{regalo ? <span style={{ ...chip("#EAF4EE", "#1E6B3C"), marginLeft: 6 }}>REGALO</span> : l.emparejado === "nuevo" && <span style={{ ...chip("#FBF0DA", "#7A5410"), marginLeft: 6 }}>NUEVO</span>}</div>
           {sinProducto && marcar && <div style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: "#A3362B" }}>Falta decir qué producto es</div>}
+          {vr && <div style={{ fontFamily: F, fontSize: 12, color: vr.product_id ? "#1E6B3C" : "#6B4A0C", fontWeight: 600, background: vr.product_id ? "#EAF4EE" : "#FBF0DA", borderRadius: 10, padding: "6px 8px", marginTop: 4 }}>{vr.product_id ? <>Dulces variados sin sabor: van al producto de stock «{vr.nombre}». No se vende en la caja, solo suma el stock. No hay que dar de alta nada.</> : <>Dulces variados sin sabor{vr.familia ? ` (${vr.familia})` : ""}: todavía no hay producto de stock para esta familia. Se confirma el pedido sin sumar el stock de esta línea y Javi recibe un aviso para crearlo.</>}</div>}
           {regalo && <div style={{ fontFamily: F, fontSize: 12, color: "#1E6B3C" }}>Regalo: va al mismo producto{normal ? ` que «${normal.nuevo?.nombre || normal.producto?.nombre || normal.descripcion}»` : ""}, con coste 0.</div>}
-          {!regalo && !devol && l.emparejado === "nuevo" && !l.product_id && l.nuevo?.auto && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>{l.nuevo?.comprobado ? <>Producto nuevo: se da de alta al confirmar{l.nuevo.sin_codigo ? " · sin código" : l.nuevo.codigo ? ` · ${l.nuevo.codigo}` : ""}</> : "No lo he encontrado en la tienda"}{l.precio_marcado != null ? ` (precio marcado ${eur(l.precio_marcado)})` : ""}. <button type="button" onClick={() => onAsociar("buscar")} style={{ ...btnDark, height: 48, marginTop: 8 }}>Ya existe</button></div>}
-          {!regalo && l.emparejado === "nuevo" && !l.product_id && !l.nuevo?.auto && l.nuevo && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>PVP {eur(l.nuevo.pvp)}{l.nuevo.sin_codigo ? " · sin código" : l.nuevo.codigo ? ` · ${l.nuevo.codigo}` : ""} · se da de alta al confirmar. <button type="button" onClick={() => onAsociar("editar")} style={{ background: "none", border: "none", padding: 0, fontFamily: F, fontSize: 12, color: "#6B4A0C", textDecoration: "underline", cursor: "pointer" }}>Cambiar</button></div>}
+          {!vr && !regalo && !devol && l.emparejado === "nuevo" && !l.product_id && l.nuevo?.auto && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>{l.nuevo?.comprobado ? <>Producto nuevo: se da de alta al confirmar{l.nuevo.sin_codigo ? " · sin código" : l.nuevo.codigo ? ` · ${l.nuevo.codigo}` : ""}</> : "No lo he encontrado en la tienda"}{l.precio_marcado != null ? ` (precio marcado ${eur(l.precio_marcado)})` : ""}. <button type="button" onClick={() => onAsociar("buscar")} style={{ ...btnDark, height: 48, marginTop: 8 }}>Ya existe</button></div>}
+          {!vr && !regalo && l.emparejado === "nuevo" && !l.product_id && !l.nuevo?.auto && l.nuevo && <div style={{ fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>PVP {eur(l.nuevo.pvp)}{l.nuevo.sin_codigo ? " · sin código" : l.nuevo.codigo ? ` · ${l.nuevo.codigo}` : ""} · se da de alta al confirmar. <button type="button" onClick={() => onAsociar("editar")} style={{ background: "none", border: "none", padding: 0, fontFamily: F, fontSize: 12, color: "#6B4A0C", textDecoration: "underline", cursor: "pointer" }}>Cambiar</button></div>}
           {l.codigo_asoc && Number(l.codigo_asoc.product_id) === Number(l.product_id) && <div style={{ fontFamily: F, fontSize: 12, color: l.codigo_asoc.otro ? "#8A5A00" : "#1E6B3C", fontWeight: 600 }}>{l.codigo_asoc.otro ? `Has pasado el código ${l.codigo_asoc.codigo} y este producto tiene el ${l.codigo_asoc.otro}: no se le cambia; dirección lo revisa.` : `Al confirmar se le guarda el código ${l.codigo_asoc.codigo} para reconocerlo la próxima vez.`}</div>}
           {l.aviso_codigo && l.product_id && <div style={{ fontFamily: F, fontSize: 12, color: "#1E6B3C", fontWeight: 600 }}>El código escaneado ya era de «{l.aviso_codigo}»: va a ese producto, no se crea nada.</div>}
           {l.descripcion && l.descripcion !== titulo && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut }}>{l.via === "foto" ? "Leído: «" + l.descripcion + "»" : l.descripcion}</div>}
@@ -1033,7 +1074,7 @@ function Linea({ l, abono, manual, aviso, avisoAsoc, onCambio, onAsociar, marcar
           {l.coste_txt != null && l.base_unit != null && Math.abs(numero(l.coste_txt) - Number(l.base_unit)) > 0.0005 && <div style={{ gridColumn: "1 / -1", fontFamily: F, fontSize: 12, color: "#1E6B3C" }}>Corregido (se había leído {dineroSube(l.base_unit)} €/kg). Al confirmar, este es el coste que va a la caja.</div>}
         </div>
       )}
-      {!devol && faltaComprobar(l) && <CompruebaNuevo key={`cn-${l.nuevo?.nombre || l.descripcion}`} l={l} supplierId={supplierId} recepcionId={recepcionId} marcar={marcar} onCambio={onCambio} />}
+      {!vr && !devol && faltaComprobar(l) && <CompruebaNuevo key={`cn-${l.nuevo?.nombre || l.descripcion}`} l={l} supplierId={supplierId} recepcionId={recepcionId} marcar={marcar} onCambio={onCambio} />}
       {avisoAsoc && <AvisoAsociacion l={l} aviso={avisoAsoc} marcar={marcar} onCambio={onCambio} onAsociar={onAsociar} />}
       {aviso && <AvisoCoste l={l} aviso={aviso} marcar={marcar} onCambio={onCambio} />}
       {cajaPorContestar(l) && (
@@ -1069,8 +1110,8 @@ function Linea({ l, abono, manual, aviso, avisoAsoc, onCambio, onAsociar, marcar
           </div>
         </div>
       )}
-      {regaloDe(l) == null && !l.expositor_de && <NoEsProducto l={l} onCambio={onCambio} hijos={hijos} onAnadirExpo={onAnadirExpo} onQuitar={onQuitar} />}
-      {l.emparejado === "propuesta" && l.producto && (
+      {!vr && regaloDe(l) == null && !l.expositor_de && <NoEsProducto l={l} onCambio={onCambio} hijos={hijos} onAnadirExpo={onAnadirExpo} onQuitar={onQuitar} />}
+      {!vr && l.emparejado === "propuesta" && l.producto && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: F, fontSize: 12, color: "#6B4A0C" }}>
           <span style={{ flex: 1 }}>Lo he asociado por el nombre. ¿Es este producto?</span>
           <button type="button" onClick={() => onCambio({ emparejado: "ok" })} style={{ ...btnPeq, height: 36, padding: "0 10px" }}>Sí</button>
@@ -1086,6 +1127,25 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
   const { recepcion: rec, proveedor: prov } = datos;
   const manual = rec.via === "manual";
   const [lineas, setLineas] = useState(() => (datos.lineas || []).map((l) => ({ ...l, via: rec.via, q: fmt(l.uds_confirmadas ?? l.uds_doc ?? 0) })));
+  // #297: variados sin sabor → maestro de su familia (o sin maestro: sin stock y aviso a Javi)
+  const supplierRegla = prov?.supplier_id ?? rec.supplier_id;
+  const descsRegla = (datos.lineas || []).map((l) => l.descripcion || "").join("\u0001");
+  useEffect(() => {
+    if (!supplierRegla || !descsRegla) return;
+    let vivo = true;
+    const descs = (datos.lineas || []).map((l) => l.descripcion || "");
+    sb.rpc("recepcion_variados_lineas", { p_supplier_id: supplierRegla, p_descripciones: descs }).then((r) => {
+      if (!vivo || !Array.isArray(r) || !r.some(Boolean)) return;
+      setLineas((ls) => ls.map((l) => {
+        const k = descs.indexOf(l.descripcion || "");
+        const v = k >= 0 && l.descripcion ? r[k] : null;
+        if (!v || !aplicaVariados(l) || regaloDe(l) != null) return l;
+        if (!v.product_id && numero(l.q) < 0) return l; // devolución de una familia sin maestro: se deja como venga
+        return { ...l, ...cambioVariados(l, v) };
+      }));
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [rec.id, supplierRegla, descsRegla]); // eslint-disable-line react-hooks/exhaustive-deps
   const [panel, setPanel] = useState(null); // {modo:'buscar'|'nuevo'|'anadir', idx}
   const [detalleAbierto, setDetalleAbierto] = useState(!(prov && prov.revision === false) || manual);
   const [busy, setBusy] = useState(false);
@@ -1187,7 +1247,7 @@ function Revisar({ datos, onHecho, onVolver, onAnadirHoja }) {
   }, [idsClave]);
   const avisos = lineas.map((l) => avisoCoste(l, costes));
   const listaAviso = lineas.filter((l, i) => avisos[i]);
-  const avisosAsoc = lineas.map((l) => avisoAsociacion(l, fichas));
+  const avisosAsoc = lineas.map((l) => (l.variados ? null : avisoAsociacion(l, fichas)));
   const listaAsoc = lineas.filter((l, i) => avisosAsoc[i]);
   // #250: lo que ve el chat de ayuda de este pedido
   const textosChat = lineas.map((l, i) => lineaParaChat(l, avisos[i], avisosAsoc[i]));
