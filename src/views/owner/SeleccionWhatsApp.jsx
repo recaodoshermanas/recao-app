@@ -54,6 +54,98 @@ const lbl = { fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppe
 const btnP = (on = true) => ({ background: on ? C.char : "#E5DFD3", color: on ? C.gold : C.mut, border: "none", borderRadius: 11, padding: "11px 14px", fontFamily: F, fontSize: 13.5, fontWeight: 700, cursor: on ? "pointer" : "default" });
 const btnS = { background: "#fff", color: C.char, border: `1.5px solid ${C.brd}`, borderRadius: 11, padding: "10px 14px", fontFamily: F, fontSize: 13.5, fontWeight: 700, cursor: "pointer" };
 const inp = { boxSizing: "border-box", border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "8px 10px", fontFamily: F, fontSize: 13.5, color: C.char, outline: "none", background: "#fff" };
+// Bloque que se abre y se cierra. Nace cerrado: en la conversación lo que importa de un vistazo
+// es lo que ha contestado, no el historial de mensajes.
+function Desplegable({ titulo, nota, abiertoAlPrincipio = false, children }) {
+  const [ab, setAb] = useState(abiertoAlPrincipio);
+  return (
+    <div style={{ marginTop: 12, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, overflow: "hidden" }}>
+      <button onClick={() => setAb((x) => !x)} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", background: "none", border: "none", padding: "11px 13px", cursor: "pointer" }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>{titulo}</span>
+          {nota && <span style={{ display: "block", fontFamily: F, fontSize: 11.5, color: C.mutL, marginTop: 1 }}>{nota}</span>}
+        </span>
+        <span style={{ fontFamily: F, fontSize: 12, color: C.mut }}>{ab ? "▲" : "▼"}</span>
+      </button>
+      {ab && <div style={{ padding: "0 13px 13px", borderTop: `1px solid ${C.brdL}` }}>{children}</div>}
+    </div>
+  );
+}
+
+// ---------- Guion de la llamada, hecho con su perfil delante ----------
+// No es un guion genérico: lo que hay que contrastar sale de lo que ella ha contestado por WhatsApp
+// y de los criterios que siguen en interrogante. El protocolo completo está en el proyecto
+// (claude/seleccion/llamada-guion.md); esto es el recordatorio de diez minutos.
+const PUESTO_TXT = {
+  apoyo: "apoyo, 28 h, turnos rotativos de 10:00 a 16:00 y de 16:00 a 22:00, siempre con una compañera",
+  principal: "turno principal, 40 h, mañana de 7:00 a 15:00 o tarde de 15:00 a 23:00",
+};
+function queContrastar(c, resp) {
+  const out = [];
+  const de = (k) => [...(resp || [])].reverse().find((r) => r.criterio === k);
+  const t = de("c_turnos"), ce = de("c_cercania"), inc = de("c_incorporacion");
+
+  if (t && /sin problema/i.test(t.respuesta)) out.push({ q: "«Un sábado cierras a las 22:00 y el domingo entras a las 10:00. ¿Eso lo llevas bien?»", por: "Dijo que sí a los turnos: toca el caso concreto, que es lo que no se contesta en automático." });
+  else if (t) out.push({ q: `«¿Qué pasaría los turnos que no te encajan?»`, por: `Contestó «${t.respuesta}», y el puesto es rotativo. Esto es lo primero que hay que aclarar.`, ojo: true });
+  else if (c.c_turnos !== "Sí") out.push({ q: "«¿Puedes con mañanas y tardes rotativas, y trabajar fines de semana?»", por: "No lo ha contestado y del currículum no se saca." });
+
+  if (ce && /público|traen/i.test(ce.respuesta)) out.push({ q: "«¿Cómo volverías a casa un domingo saliendo a las 22:00?»", por: `Contestó «${ce.respuesta}». Volver de noche desde Entrenúcleos es el motivo real por el que alguna se ha ido antes.`, ojo: true });
+  else if (!ce && c.c_cercania !== "Sí") out.push({ q: "«¿Cómo vendrías a la tienda y cómo volverías de noche?»", por: "No consta ni su población ni cómo llegaría." });
+
+  if (inc && /jornada completa/i.test(inc.respuesta)) out.push({ q: "«¿Qué fecha real podrías empezar, contando el preaviso?»", por: "Está trabajando a jornada completa: avisaría con 15 días." });
+  else if (inc && /parcial/i.test(inc.respuesta)) out.push({ q: "«¿Cómo lo harías con lo que tienes ahora?»", por: "Trabaja a tiempo parcial: hay que ver si lo deja o lo quiere compaginar." });
+  else if (inc) out.push({ q: "«¿Desde qué día podrías empezar?»", por: "Dijo que puede empezar ya: conviene ponerle fecha." });
+
+  const cuarta = (resp || []).find((r) => !r.criterio);
+  if (cuarta && /meses|no lo s/i.test(cuarta.respuesta)) out.push({ q: "No se lo preguntes otra vez.", por: `Contestó «${cuarta.respuesta}». Ya te ha dicho la verdad: es dato para decidir, no algo que apretar.` });
+
+  if (c.c_experiencia !== "Sí") out.push({ q: "«¿Has trabajado en tienda o cara al público antes?»", por: "Del currículum no queda claro." });
+  return out;
+}
+function GuionLlamada({ c, conv, resp }) {
+  const contrastar = queContrastar(c, resp);
+  const cuerpo = { fontFamily: F, fontSize: 13, color: C.char, lineHeight: 1.5 };
+  const porque = { fontFamily: F, fontSize: 11.5, color: C.mut, lineHeight: 1.4, marginTop: 2 };
+  const h = { fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: C.mutL, margin: "12px 0 5px" };
+  return (
+    <div>
+      <div style={h}>Quién es</div>
+      <div style={cuerpo}>
+        {c.poblacion ? `${c.poblacion}. ` : ""}{String(c.resumen || "Sin resumen del currículum.").slice(0, 260)}{String(c.resumen || "").length > 260 ? "…" : ""}
+      </div>
+      <div style={{ ...porque, marginTop: 4 }}>Le ofreciste {PUESTO_TXT[conv.puesto] || "el puesto"}.</div>
+
+      <div style={h}>Que hable ella · 3 o 4 minutos</div>
+      <div style={cuerpo}>«¿Cómo acabaste trabajando en tienda?»</div>
+      <div style={cuerpo}>«Cuéntame un día normal en tu último trabajo, de la primera hora a la última.»</div>
+      <div style={porque}>Y cuando diga algo revelador: «¿y qué hiciste tú esa vez?». Si llevas cinco minutos sin preguntar, estás vendiendo el puesto en vez de evaluarla.</div>
+
+      {contrastar.length > 0 && (
+        <>
+          <div style={h}>Lo que hay que contrastar</div>
+          {contrastar.map((x, i) => (
+            <div key={i} style={{ padding: "7px 0", borderTop: i ? `1px solid ${C.brdL}` : "none" }}>
+              <div style={{ ...cuerpo, fontWeight: x.ojo ? 700 : 400, color: x.ojo ? "#B23A2C" : C.char }}>{x.q}</div>
+              <div style={porque}>{x.por}</div>
+            </div>
+          ))}
+        </>
+      )}
+
+      <div style={h}>Contarle el puesto tal cual es</div>
+      <div style={cuerpo}>Sin adornar: fines de semana, hasta las 22:00, de pie, reponer, limpiar, caja y atender a la vez. Y entonces:</div>
+      <div style={{ ...cuerpo, fontWeight: 700, marginTop: 4 }}>«¿Qué es lo que peor te suena de todo esto?»</div>
+      <div style={porque}>Quien dice «nada, todo bien» te está diciendo lo que quieres oír. Quien dice «los domingos me van a costar» te está dando lo más valioso de la llamada.</div>
+
+      <div style={{ marginTop: 12, background: "#FBEAE7", borderLeft: "3px solid #B23A2C", borderRadius: "0 10px 10px 0", padding: "9px 11px", fontFamily: F, fontSize: 12.5, color: "#7A2B21", lineHeight: 1.45 }}>
+        <b>Nada de dinero por teléfono.</b> Ni sueldo, ni plus, ni cámaras, ni disciplinario. Si lo saca ella: «es lo del convenio de alimentación de Sevilla, y el detalle te lo cuento cuando nos veamos».
+      </div>
+      <div style={{ ...cuerpo, marginTop: 10 }}>Al cerrar, dile <b>qué día le contestas</b>. Y contéstale ese día, aunque sea que no.</div>
+      <div style={porque}>Decide en los dos minutos siguientes a colgar, antes de llamar a nadie más: entrevista, no, o duda apuntando qué te falta por saber.</div>
+    </div>
+  );
+}
+
 function Hoja({ onClose, children, z = 85 }) {
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(30,26,20,0.5)", zIndex: z, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
@@ -186,20 +278,26 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, o
         <button onClick={() => onReenviar(c)} disabled={!puedeReenviar} style={{ ...btnS, width: "100%", marginTop: 12, color: puedeReenviar ? C.char : C.mut }}>Volver a enviar la plantilla de contacto</button>
       )}
       {msgs?.length > 0 && (
-        <>
-          <div style={lbl}>Mensajes</div>
-          {msgs.map((m) => (
-            <div key={m.id} style={{ display: "flex", justifyContent: m.sentido === "entrada" ? "flex-start" : "flex-end", marginBottom: 6 }}>
-              <div style={{ maxWidth: "85%", background: m.sentido === "entrada" ? "#fff" : "#E7F3EC", border: `1px solid ${C.brdL}`, borderRadius: 10, padding: "7px 10px" }}>
-                <div style={{ fontFamily: F, fontSize: 10.5, color: C.mutL }}>{m.sentido === "entrada" ? "Ella" : "Recao"} · {fmtDH(m.creado_en)}{m.estado === "fallido" ? " · no entregado" : m.estado === "leido" ? " · leído" : ""}</div>
-                <div style={{ fontFamily: F, fontSize: 13, color: m.estado === "fallido" ? "#B23A2C" : C.char, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                  {m.tipo === "archivo" ? <i>Ha enviado un archivo</i> : m.tipo === "error" ? (m.error || "No se ha podido enviar") : m.sentido === "salida" && m.tipo === "plantilla" ? (String(m.texto || "").split("\n")[0] + " …") : m.tipo === "boton" ? <>Ha pulsado «{m.texto}»</> : m.texto}
+        <Desplegable titulo="La conversación" nota={`${msgs.length} mensaje${msgs.length === 1 ? "" : "s"}${msgs[0]?.creado_en ? ` · el último ${fmtDH(msgs[msgs.length - 1].creado_en)}` : ""}`}>
+          <div style={{ paddingTop: 10 }}>
+            {msgs.map((m) => (
+              <div key={m.id} style={{ display: "flex", justifyContent: m.sentido === "entrada" ? "flex-start" : "flex-end", marginBottom: 6 }}>
+                <div style={{ maxWidth: "85%", background: m.sentido === "entrada" ? C.cream : "#E7F3EC", border: `1px solid ${C.brdL}`, borderRadius: 10, padding: "7px 10px" }}>
+                  <div style={{ fontFamily: F, fontSize: 10.5, color: C.mutL }}>{m.sentido === "entrada" ? "Ella" : "Recao"} · {fmtDH(m.creado_en)}{m.estado === "fallido" ? " · no entregado" : m.estado === "leido" ? " · leído" : ""}</div>
+                  <div style={{ fontFamily: F, fontSize: 13, color: m.estado === "fallido" ? "#B23A2C" : C.char, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    {m.tipo === "archivo" ? <i>Ha enviado un archivo</i> : m.tipo === "error" ? (m.error || "No se ha podido enviar") : m.sentido === "salida" && m.tipo === "plantilla" ? (String(m.texto || "").split("\n")[0] + " …") : m.tipo === "boton" ? <>Ha pulsado «{m.texto}»</> : m.texto}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </>
+            ))}
+          </div>
+        </Desplegable>
       )}
+
+      {/* El guion va el último, debajo de la conversación, y con su perfil por delante */}
+      <Desplegable titulo="Guion de la llamada" nota="Diez minutos, con su perfil delante">
+        <GuionLlamada c={c} conv={conv} resp={resp} />
+      </Desplegable>
     </Hoja>
   );
 }
