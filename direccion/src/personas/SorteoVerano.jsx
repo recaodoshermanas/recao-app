@@ -4,6 +4,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { sb } from "../../../src/lib/supabase.js";
 import { avisar, fechaCorta, Cargando } from "../ui.jsx";
+import { CambiosBloqueVerano } from "./CambiosBloqueVerano.jsx"; // #300
 
 const errMsg = (e) => { const t = String(e?.message || e || ""); const i = t.indexOf("{"); if (i >= 0) { try { return JSON.parse(t.slice(i)).message || t; } catch (x) { /* noop */ } } return t || "No se ha podido"; };
 export const VIA = {
@@ -11,6 +12,7 @@ export const VIA = {
   secundario: "Su secundario", secundario_sorteo: "Su secundario, ganó el sorteo", secundario_prioridad: "Su secundario, por prioridad",
   libre: "Bloque libre (sin principal ni secundario)", libre_sin_presentar: "Bloque libre (no presentó)", intercambio: "Intercambio acordado",
   pendiente: "No presentó: pendiente de asignar", eleccion_reabierta: "Elegido entre los libres (elección reabierta)", asignado_direccion: "Asignado por dirección", sin_bloque: "Sin bloque: pendiente de asignar", // #260
+  cambio_libre: "Cambio a un bloque libre (aceptado por dirección)", // #300
 };
 
 export function SorteoVerano({ ventanaId, onCambio }) {
@@ -141,6 +143,7 @@ export function SorteoVerano({ ventanaId, onCambio }) {
                   ))}
                 </>
               )}
+              <CambiosBloqueVerano ventanaId={ventanaId} bloques={bloques} onCambio={() => { cargar(); onCambio && onCambio(); }} />
             </div>
           )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginTop: 14 }}>
