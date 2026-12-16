@@ -38,6 +38,9 @@ export function Solicitudes({ extra } = {}) {
   const [apPend, setApPend] = useState(0); // #276: peticiones de asuntos propios por decidir
   const contarAP = useCallback(() => { const a = Math.max(2027, Number(hoyStr().slice(0, 4))); Promise.all([a, a + 1].map((x) => sb.rpc("ap_admin_datos", { p_anio: x }).catch(() => null))).then((l) => setApPend(l.reduce((t, d) => t + ((d && d.solicitudes) || []).filter((s) => s.estado === "pendiente").length, 0))); }, []);
   useEffect(() => { contarAP(); }, [contarAP]);
+  // #301: peticiones de cambio de bloque de verano pendientes (se resuelven en Ventanas → Sorteo y reparto)
+  const [bloqPend, setBloqPend] = useState([]);
+  useEffect(() => { sb.rpc("vac_verano_cambios_pendientes", {}).then((r) => setBloqPend((Array.isArray(r) ? r : []).flatMap((v) => (v.peticiones || []).map((c) => ({ ...c, ventana_id: v.ventana_id, anio: v.anio }))))).catch(() => setBloqPend([])); }, []);
 
   const trab = useMemo(() => (equipo || []).filter((u) => u.rol === "trabajadora"), [equipo]);
   const trabReg = useMemo(() => trab.filter((u) => !u.eventual && u.activo), [trab]);
@@ -149,7 +152,7 @@ export function Solicitudes({ extra } = {}) {
     <>
       <div className="barra-sec">
         <Pestanas valor={vista} onChange={setVista} etiqueta="Solicitudes" opciones={[
-          { id: "pendientes", label: "Por decidir", n: vacPend.length + cambPend.length },
+          { id: "pendientes", label: "Por decidir", n: vacPend.length + cambPend.length + bloqPend.length },
           { id: "vacaciones", label: "Vacaciones" },
           { id: "ventanas", label: "Ventanas" },
           { id: "saldos", label: `Saldos ${ANIO}` },
@@ -163,12 +166,13 @@ export function Solicitudes({ extra } = {}) {
       </div>
 
       {vista === "pendientes" && (
-        vacPend.length + cambPend.length === 0 ? <div className="card vacio-ok"><b>✓</b> No hay nada por decidir.</div> : (
+        vacPend.length + cambPend.length + bloqPend.length === 0 ? <div className="card vacio-ok"><b>✓</b> No hay nada por decidir.</div> : (
           <div className="lista-sol">
             {vacPend.map((s) => (
               <TarjetaVac key={s.id} s={s} nombre={nombreDe[s.usuario_id]} conf={conf[s.id]} resumen={resumen[s.usuario_id]} busy={busy === `v${s.id}`}
                 onEstado={(e) => resolverVac(s, e)} onConflicto={() => aceptarConflicto(s)} onEliminar={() => eliminarVac(s)} />
             ))}
+            {bloqPend.map((c) => <TarjetaBloque key={`b${c.id}`} c={c} onIr={() => setVista("ventanas")} />)}
             {cambPend.map((c) => <TarjetaCambio key={c.id} c={c} busy={busy === `k${c.id}`} onResolver={(e) => resolverCambio(c, e)} onEliminar={() => eliminarCambio(c)} />)}
           </div>
         )
@@ -321,6 +325,26 @@ function CoberturaEditor({ s, compis, onGuardar }) {
       {tipo === "externa" && <input value={externa} onChange={(e) => setExterna(e.target.value)} placeholder="Nombre" />}
       {cambiado && <button className="btn-l" onClick={() => onGuardar(tipo, tipo === "interna" ? interna : externa)}>Guardar</button>}
     </div>
+  );
+}
+
+// #301: petición de cambio de bloque de verano; se resuelve en Ventanas → Verano → Sorteo y reparto
+function TarjetaBloque({ c, onIr }) {
+  const r = (a, b) => (a && b ? ` (${fechaCorta(a)} – ${fechaCorta(b)})` : "");
+  return (
+    <article className="card sol">
+      <div className="sol-cab">
+        <span className="icono-cambio" aria-hidden="true">☀</span>
+        <div className="sol-t">
+          <h3>{c.nombre} <small>· cambio de bloque de verano {c.anio}</small></h3>
+          <p>Tiene el <b>B{c.bloque_actual}</b>{r(c.actual_ini, c.actual_fin)} y pide el <b>B{c.bloque_pedido}</b>{r(c.pedido_ini, c.pedido_fin)} · pedido el {fechaCorta(String(c.creado_en).slice(0, 10))}</p>
+        </div>
+        <Estado e="pendiente" />
+      </div>
+      <div className="sol-acc">
+        <a className="btn-p" href={`#/personas/solicitudes/ventanas:${c.ventana_id}`} onClick={() => onIr && onIr()} style={{ textDecoration: "none" }}>Resolver en el reparto de verano →</a>
+      </div>
+    </article>
   );
 }
 
