@@ -17,6 +17,13 @@ export function CambiosBloqueVerano({ ventanaId, bloques, onCambio }) {
     catch (e) { avisar(errMsg(e), "mal"); setLista([]); }
   }, [ventanaId]);
   useEffect(() => { cargar(); }, [cargar]);
+  // #301: desde el aviso del inicio (#/personas/solicitudes/ventanas:<id>) se baja directamente a las peticiones
+  const conLista = !!lista;
+  useEffect(() => {
+    if (!conLista || !window.location.hash.endsWith(`/ventanas:${ventanaId}`)) return;
+    const t = setTimeout(() => { const el = document.getElementById(`cambios-bloque-${ventanaId}`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+    return () => clearTimeout(t);
+  }, [conLista, ventanaId]);
   if (!lista) return null;
   const rango = (n) => { const b = (bloques || []).find((x) => x.n === Number(n)); return b ? `${fechaCorta(b.ini)} – ${fechaCorta(b.fin)}` : ""; };
   const pend = lista.filter((c) => c.estado === "pendiente");
@@ -39,7 +46,7 @@ export function CambiosBloqueVerano({ ventanaId, bloques, onCambio }) {
   };
 
   return (
-    <div style={{ marginTop: 16 }}>
+    <div id={`cambios-bloque-${ventanaId}`} style={{ marginTop: 16, scrollMarginTop: 80 }}>
       <h4 style={{ margin: "0 0 4px", fontSize: 14 }}>Peticiones de cambio a un bloque libre {pend.length ? `(${pend.length} pendiente${pend.length > 1 ? "s" : ""})` : ""}</h4>
       <p className="sub" style={{ margin: "0 0 6px" }}>Desde «Mis vacaciones», quien tiene bloque puede pedir pasarse a uno libre. Mientras la petición está pendiente, ese bloque no se ofrece a nadie más. Solo se puede llevar a un bloque libre que empiece dentro de más de 3 meses, y cada persona tiene un único cambio aceptado al año.</p>
       {pend.length === 0 && <p className="sub" style={{ margin: 0 }}>No hay peticiones pendientes.</p>}

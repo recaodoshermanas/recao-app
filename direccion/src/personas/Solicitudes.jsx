@@ -13,7 +13,7 @@ import { Panel, Pestanas, useEquipo, avisar, hoyStr, fechaCorta, fechaDia, Carga
 const ESTADOS = { pendiente: "Pendiente", aceptado: "Aceptada", rechazado: "Rechazada" };
 const rango = (s) => (s.fecha_inicio === s.fecha_fin ? fechaCorta(s.fecha_inicio) : `${fechaCorta(s.fecha_inicio)} → ${fechaCorta(s.fecha_fin)}`);
 
-export function Solicitudes() {
+export function Solicitudes({ extra } = {}) {
   const hoy = hoyStr();
   // #183: selector de año; por defecto, el año al que corresponde la ventana de elección abierta (en diciembre, 2027)
   const [ANIO, setAnio] = useState(Number(hoy.slice(0, 4)));
@@ -24,7 +24,7 @@ export function Solicitudes() {
     sb.select("vacaciones_ventanas", `select=anio&abre=lte.${hoy}&cierra=gte.${hoy}&order=abre.desc&limit=1`).then((r) => { if (r && r[0] && !anioFijado) setAnio(Number(r[0].anio)); }).catch(() => {});
   }, [hoy, anioFijado]);
   const { equipo } = useEquipo();
-  const [vista, setVista] = useState("pendientes");
+  const [vista, setVista] = useState(() => (String(extra || "").startsWith("ventanas") ? "ventanas" : "pendientes")); // #301: el aviso de cambios de bloque abre «Ventanas»
   const [sols, setSols] = useState(null);
   const [conf, setConf] = useState({});
   const [saldos, setSaldos] = useState({});

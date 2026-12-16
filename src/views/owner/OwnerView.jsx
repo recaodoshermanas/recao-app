@@ -41,11 +41,13 @@ export function OwnerView({ facturas, monthlyData, proveedores, config, onReload
   const [avisosVac, setAvisosVac] = useState(0);
   const [avisosCambios, setAvisosCambios] = useState(0);
   const [avisosCobertura, setAvisosCobertura] = useState(0);
+  const [avisosBloque, setAvisosBloque] = useState([]); // #301: peticiones de cambio de bloque de verano pendientes, por año
 
   useEffect(() => {
     (async () => {
       try { const v = await sb.select("vacaciones_solicitudes", "select=id&estado=eq.pendiente"); setAvisosVac(v.length); } catch (e) { /* noop */ }
       try { const c = await sb.select("cambios_turno", "select=id&estado=eq.pendiente"); setAvisosCambios(c.length); } catch (e) { /* noop */ }
+      try { const b = await sb.rpc("vac_verano_cambios_pendientes", {}); setAvisosBloque(Array.isArray(b) ? b.filter((x) => Number(x.n) > 0) : []); } catch (e) { /* noop */ }
       try {
         const hoy = ymd(new Date()); const d = new Date(); d.setDate(d.getDate() + 60); const hasta = ymd(d);
         const hor = await sb.select("horarios", `select=usuario_id,fecha,turno&fecha=gte.${hoy}&fecha=lte.${hasta}`);
@@ -75,7 +77,8 @@ export function OwnerView({ facturas, monthlyData, proveedores, config, onReload
 
   if (!mundo && !especial) {
     const hoy = new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
-    const hayAvisos = avisosVac > 0 || avisosCambios > 0 || avisosCobertura > 0;
+    const nBloque = avisosBloque.reduce((a, x) => a + Number(x.n || 0), 0);
+    const hayAvisos = avisosVac > 0 || avisosCambios > 0 || avisosCobertura > 0 || nBloque > 0;
     return (
       <div style={{ padding: "20px 16px", maxWidth: 620, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
@@ -128,6 +131,23 @@ export function OwnerView({ facturas, monthlyData, proveedores, config, onReload
                 <IcoRight size={18} color={C.gold} sw={2.4} />
               </button>
             )}
+            {nBloque > 0 && (() => {
+              // #301: se resuelven en el panel (Personas → Vacaciones y cambios → Ventanas → Sorteo y reparto); con varios años, un enlace por año
+              const url = (x) => `https://direccion.elrecao.com/#/personas/solicitudes/ventanas:${x.ventana_id}`;
+              const mt = (avisosVac > 0 || avisosCobertura > 0 || avisosCambios > 0) ? 10 : 0;
+              const txt = <><span style={avisoNum}>{nBloque}</span><span style={avisoTxt}>{nBloque > 1 ? "peticiones" : "petición"} de cambio de bloque de verano por resolver</span></>;
+              if (avisosBloque.length === 1) return (
+                <a href={url(avisosBloque[0])} style={{ ...avisoBtn, textDecoration: "none", marginTop: mt }}>{txt}<IcoRight size={18} color={C.gold} sw={2.4} /></a>
+              );
+              return (
+                <div style={{ ...avisoBtn, cursor: "default", flexWrap: "wrap", marginTop: mt }}>
+                  {txt}
+                  <span style={{ width: "100%", display: "flex", gap: 14, flexWrap: "wrap", paddingLeft: 47 }}>
+                    {avisosBloque.map((x) => <a key={x.ventana_id} href={url(x)} style={{ fontFamily: F, fontSize: 12.5, fontWeight: 600, color: C.gold }}>Verano {x.anio}: {x.n} →</a>)}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

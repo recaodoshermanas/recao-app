@@ -102,6 +102,7 @@ function useDatos() {
     poner("extras", sb.rpc("tareas_extra_resumen", { p_dias: 30 }));
     poner("vacSol", sb.select("vacaciones_solicitudes", "select=id&estado=eq.pendiente"));
     poner("cambios", sb.select("cambios_turno", "select=id&estado=eq.pendiente"));
+    poner("bloqueVer", sb.rpc("vac_verano_cambios_pendientes", {})); // #301
     poner("hextra", sb.select("horas_extra_peticiones", "select=id&estado=eq.pendiente"));
     poner("hextraMes", sb.select("horas_extras", `select=horas&fecha=gte.${mes0}&fecha=lte.${mesFin}`));
     poner("form", sb.rpc("formacion_admin_resumen", {}));
@@ -232,6 +233,10 @@ export function PersonasResumen() {
   // #230: acogidas en curso sin terminar (como los avisos de cobertura)
   const acog = ((V("acogidas") || {}).acogidas || []).filter((a) => a.estado === "en_curso" || a.estado === "borrador");
   if (!E("acogidas") && acog.length) franja.push({ k: "acogida", c: "ama", n: acog.length, t: acog.length === 1 ? "Acogida en curso" : "Acogidas en curso", d: acog.map((a) => `${(a.nombre || "").split(" ")[0]}${a.fecha_entrada ? " · " + diaCorto(a.fecha_entrada) : ""}`).join(", "), ruta: acog.length === 1 ? `personas/seleccion/acogida:${acog[0].id}` : "personas/seleccion/acogida" });
+  // #301: peticiones de cambio de bloque de verano pendientes (aviso aparte: se resuelven en Ventanas → Sorteo y reparto)
+  const bloqVer = Array.isArray(V("bloqueVer")) ? V("bloqueVer") : [];
+  const nBloqVer = bloqVer.reduce((a, x) => a + Number(x.n || 0), 0);
+  if (!E("bloqueVer") && nBloqVer > 0) franja.push({ k: "bloqver", c: "ama", n: nBloqVer, t: nBloqVer === 1 ? "Petición de cambio de bloque de verano" : "Peticiones de cambio de bloque de verano", d: bloqVer.map((x) => `Verano ${x.anio}: ${x.n}`).join(" · "), ruta: bloqVer.length === 1 ? `personas/solicitudes/ventanas:${bloqVer[0].ventana_id}` : "personas/solicitudes/ventanas" });
   const hayUrgente = franja.some((f) => f.c !== "ok");
   const cargandoFranja = ["sinCerrar", "horarios", "bolsa", "vacSol", "fichPanel", "docs"].some(L);
 
