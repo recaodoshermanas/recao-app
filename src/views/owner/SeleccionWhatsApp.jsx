@@ -198,6 +198,8 @@ export function PestanaWhatsApp({ rows, convs, ratos, preguntas, Foto, onAbrir, 
 export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, onClose, onCambio, flash, onReenviar, puedeReenviar }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [anotando, setAnotando] = useState(false);
+  const [obs, setObs] = useState("");
   const total = preguntas.filter((p) => p.activa).length;
   const rato = ratos.find((r) => r.id === conv.rato_id);
   const est = estadoConv(conv, total, rato);
@@ -212,14 +214,21 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, o
     catch (e) { setErr(e.message || "No se ha podido enviar"); }
     setBusy(false);
   };
-  const marcar = async (accion, pregunta) => {
+  const marcar = async (accion, pregunta, observacion) => {
     if (pregunta && !window.confirm(pregunta)) return;
     setBusy(true); setErr("");
-    try { await sb.rpc("seleccion_conversacion_marcar", { p_candidato: c.id, p_accion: accion }); flash(accion === "descartar" ? "Descartada" : "Llamada marcada como hecha"); await onCambio(); }
+    try {
+      await sb.rpc("seleccion_conversacion_marcar", { p_candidato: c.id, p_accion: accion, p_observacion: observacion ?? null });
+      flash(accion === "descartar" ? "Descartada" : accion === "observacion" ? "Observación guardada" : "Llamada marcada como hecha");
+      setAnotando(false); await onCambio();
+    }
     catch (e) { setErr(e.message || "Error"); }
     setBusy(false);
   };
   const puedeDecidir = ["decidir", "esperando_hueco"].includes(conv.estado);
+  // Se puede marcar la llamada desde cualquier punto en que ya tenga sentido haberla llamado:
+  // con rato apuntado, o sin él, que es lo normal desde que no se abren ratos.
+  const puedeMarcarLlamada = ["llamada", "decidir", "esperando_hueco", "ratos", "plantilla_llamada"].includes(conv.estado);
   return (
     <Hoja onClose={onClose}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}>
@@ -261,17 +270,52 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, o
       {conv.estado === "llamada" && rato && <div style={{ marginTop: 12, fontFamily: F, fontSize: 13.5, color: "#1E5B36", background: "#E7F3EC", borderRadius: 12, padding: "10px 12px" }}>Llamada apuntada: <b>{ratoTexto(rato)}</b></div>}
       {err && <div style={{ fontFamily: F, fontSize: 13, color: "#B23A2C", marginTop: 10 }}>{err}</div>}
 
-      {puedeDecidir && (
+      {/* Lo que se apuntó al colgar. Es lo que se quiere tener delante el día de la entrevista. */}
+      {conv.llamada_observacion && !anotando && (
+        <div style={{ marginTop: 12, background: "#FFFDF7", border: `1px solid ${C.gold}`, borderRadius: 12, padding: "10px 12px" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+            <span style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#8a6a1e" }}>De la llamada</span>
+            {conv.llamada_en && <span style={{ fontFamily: F, fontSize: 11.5, color: C.mutL }}>{fmtDH(conv.llamada_en)}</span>}
+            <button onClick={() => { setObs(conv.llamada_observacion || ""); setAnotando(true); }} style={{ marginLeft: "auto", background: "none", border: "none", color: C.blu, fontFamily: F, fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>Editar</button>
+          </div>
+          <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.5, whiteSpace: "pre-wrap", marginTop: 4 }}>{conv.llamada_observacion}</div>
+        </div>
+      )}
+
+      {anotando && (
+        <div style={{ marginTop: 14, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: 12 }}>
+          <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>¿Qué te ha dado la llamada?</div>
+          <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginTop: 2, lineHeight: 1.45 }}>Lo que quieras tener delante en la entrevista: cómo la has visto, algo que haya dicho, lo que te falta por saber.</div>
+          <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={4} autoFocus
+            placeholder="Muy predispuesta. Dice que puede empezar cuando sea. Preguntar por qué dejó el último sitio."
+            style={{ ...inp, width: "100%", marginTop: 8, resize: "vertical", lineHeight: 1.45 }} />
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <button onClick={() => marcar(conv.estado === "llamada_hecha" ? "observacion" : "llamada_hecha", null, obs)} disabled={busy} style={{ ...btnP(!busy), flex: 2 }}>
+              {busy ? "Guardando…" : conv.estado === "llamada_hecha" ? "Guardar observación" : "Guardar y marcar llamada hecha"}
+            </button>
+            <button onClick={() => { setAnotando(false); setErr(""); }} disabled={busy} style={{ ...btnS, flex: 1 }}>Cancelar</button>
+          </div>
+          <div style={{ fontFamily: F, fontSize: 11.5, color: C.mutL, marginTop: 7 }}>Puedes guardar sin escribir nada, y volver a editarlo luego.</div>
+        </div>
+      )}
+
+      {puedeDecidir && !anotando && (
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button onClick={ofrecer} disabled={busy || !libres} style={{ ...btnP(!busy && !!libres), flex: 2 }}>{!libres ? "No tienes ningún rato libre" : busy ? "Enviando…" : abierta ? "Ofrecerle ratos para llamar" : "Ofrecerle ratos (con plantilla)"}</button>
           <button onClick={() => marcar("descartar", `¿Descartar a ${c.nombre}? Pasa a «Descartadas». No se le envía nada.`)} disabled={busy} style={{ ...btnS, flex: 1, color: "#B23A2C" }}>Descartar</button>
         </div>
       )}
-      {conv.estado === "llamada" && (
-        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <button onClick={() => marcar("llamada_hecha")} disabled={busy} style={{ ...btnP(!busy), flex: 2 }}>Marcar llamada hecha (libera el rato)</button>
-          <button onClick={() => marcar("descartar", `¿Descartar a ${c.nombre}? Pasa a «Descartadas» y se libera su rato. No se le envía nada.`)} disabled={busy} style={{ ...btnS, flex: 1, color: "#B23A2C" }}>Descartar</button>
-        </div>
+      {puedeMarcarLlamada && !anotando && (
+        <button onClick={() => { setObs(conv.llamada_observacion || ""); setAnotando(true); }} disabled={busy}
+          style={{ ...(conv.estado === "llamada" ? btnP(!busy) : btnS), width: "100%", marginTop: puedeDecidir ? 8 : 14 }}>
+          {conv.estado === "llamada" ? "Marcar llamada hecha (libera el rato)" : "Ya la he llamado · apuntar observación"}
+        </button>
+      )}
+      {conv.estado === "llamada" && !anotando && (
+        <button onClick={() => marcar("descartar", `¿Descartar a ${c.nombre}? Pasa a «Descartadas» y se libera su rato. No se le envía nada.`)} disabled={busy} style={{ ...btnS, width: "100%", marginTop: 8, color: "#B23A2C" }}>Descartar</button>
+      )}
+      {conv.estado === "llamada_hecha" && !conv.llamada_observacion && !anotando && (
+        <button onClick={() => { setObs(""); setAnotando(true); }} disabled={busy} style={{ ...btnS, width: "100%", marginTop: 14 }}>Apuntar lo que te dio la llamada</button>
       )}
 
       {c.estado === "interesa" && ["esperando", "no_interesa", "llamada_hecha"].includes(conv.estado) && onReenviar && (

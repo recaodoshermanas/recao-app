@@ -413,6 +413,16 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
 
             {abierto.resumen && <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.5, marginTop: 12, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "12px 14px" }}>{abierto.resumen}</div>}
 
+            {/* Lo que se apuntó al colgar la llamada: aquí es donde se mira al preparar la entrevista */}
+            {convPor[abierto.id]?.llamada_observacion && (
+              <div style={{ marginTop: 12, background: "#FFFDF7", border: `1px solid ${C.gold}`, borderRadius: 12, padding: "12px 14px" }}>
+                <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#8a6a1e" }}>
+                  De la llamada{convPor[abierto.id].llamada_en ? ` · ${fmtDiaHora(convPor[abierto.id].llamada_en)}` : ""}
+                </div>
+                <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.5, whiteSpace: "pre-wrap", marginTop: 5 }}>{convPor[abierto.id].llamada_observacion}</div>
+              </div>
+            )}
+
             <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: C.mutL, margin: "16px 0 7px" }}>Currículum</div>
             {abierto.cv_texto ? (
               <div style={{ fontFamily: F, fontSize: 13.5, color: C.char, lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "13px 15px", maxHeight: "42vh", overflowY: "auto" }}>{abierto.cv_texto}</div>
