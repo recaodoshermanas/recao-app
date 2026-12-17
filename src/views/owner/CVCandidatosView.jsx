@@ -4,7 +4,7 @@ import { sb, supabase } from "../../lib/supabase.js";
 import { EvaluacionSheet } from "./EvaluacionSheet.jsx";
 import { RankingView } from "./RankingView.jsx";
 import { resultadoGuardado } from "../../lib/evaluacionCandidatas.js";
-import { PestanaWhatsApp, ConversacionWa, RatosWa, PreguntasWa } from "./SeleccionWhatsApp.jsx";
+import { PestanaWhatsApp, ConversacionWa, RatosWa, EntrevistasWa, PreguntasWa } from "./SeleccionWhatsApp.jsx";
 
 const CRIT = [["c_experiencia", "Experiencia", "Exp."], ["c_cercania", "Cercanía", "Cerca"], ["c_turnos", "Turnos", "Turnos"], ["c_incorporacion", "Incorporación", "Ya"]];
 const TABS = [["revisar", "Por revisar"], ["interesa", "Interesan"], ["entrevista", "Entrevista"], ["descartada", "Descartadas"]];
@@ -122,18 +122,25 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
   const [ratos, setRatos] = useState([]);
   const [preguntas, setPreguntas] = useState([]);
   const [convAbierta, setConvAbierta] = useState(null); // candidato_id
-  const [hojaWa, setHojaWa] = useState(null); // "ratos" | "preguntas"
+  const [hojaWa, setHojaWa] = useState(null); // "ratos" | "entrevistas" | "preguntas"
+  const [huecos, setHuecos] = useState([]);
+  const [adminsPor, setAdminsPor] = useState({});
   const loadWa = useCallback(async () => {
     try { setWa(await sb.select("candidatos_whatsapp", "select=*&order=creado_en.asc")); } catch (e) { /* tabla sin acceso: no se muestra */ }
     try {
-      const [v, r, p] = await Promise.all([
+      const [v, r, p, h] = await Promise.all([
         sb.select("candidatos_conversacion", "select=*"),
         sb.select("seleccion_ratos", "select=*&order=dia.asc"),
         sb.select("seleccion_preguntas", "select=*&order=orden.asc"),
+        sb.select("seleccion_entrevistas", "select=*&order=dia.asc,hora_desde.asc"),
       ]);
-      setConvs(v || []); setRatos(r || []); setPreguntas(p || []);
+      setConvs(v || []); setRatos(r || []); setPreguntas(p || []); setHuecos(h || []);
     } catch (e) { /* sin acceso: no se muestra */ }
   }, []);
+  // Nombres de quienes pueden abrir huecos, para ver de quién es cada uno
+  useEffect(() => { sb.select("usuarios", "select=id,nombre&rol=eq.admin&activo=eq.true")
+    .then((u) => setAdminsPor(Object.fromEntries((u || []).map((x) => [x.id, String(x.nombre || "").split(" ")[0]]))))
+    .catch(() => {}); }, []);
   useEffect(() => { loadWa(); sb.fn("whatsapp-candidatas", { action: "estado" }).then(setWaInfo).catch(() => setWaInfo({ recepcion_activa: false })); }, [loadWa]);
   const waPor = useMemo(() => { const m = {}; wa.forEach((x) => { (m[x.candidato_id] = m[x.candidato_id] || []).push(x); }); return m; }, [wa]);
   const waRes = (c) => resumenWa(waPor[c.id]);
@@ -278,7 +285,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
       </div>
 
       {tab === "whatsapp" ? (
-        <PestanaWhatsApp rows={rows} convs={convs} ratos={ratos} preguntas={preguntas} Foto={Foto} onAbrir={(id) => setConvAbierta(id)} onRatos={() => setHojaWa("ratos")} onPreguntas={() => setHojaWa("preguntas")} />
+        <PestanaWhatsApp rows={rows} convs={convs} ratos={ratos} huecos={huecos} preguntas={preguntas} Foto={Foto} onAbrir={(id) => setConvAbierta(id)} onRatos={() => setHojaWa("ratos")} onEntrevistas={() => setHojaWa("entrevistas")} onPreguntas={() => setHojaWa("preguntas")} />
       ) : (<>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, población, experiencia…" style={{ flex: 1, boxSizing: "border-box", border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "9px 12px", fontFamily: F, fontSize: 13.5, color: C.char, outline: "none" }} />
@@ -476,6 +483,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
           onReenviar={(c) => { setConvAbierta(null); abrirWa(c); }} puedeReenviar={!!waInfo?.recepcion_activa && !!telWa(rows.find((x) => x.id === convAbierta)?.telefono)} />
       )}
       {hojaWa === "ratos" && <RatosWa ratos={ratos} convs={convs} rows={rows} usuarioId={currentUser?.id} onClose={() => setHojaWa(null)} onCambio={loadWa} flash={flash} />}
+      {hojaWa === "entrevistas" && <EntrevistasWa huecos={huecos} convs={convs} rows={rows} usuarioId={currentUser?.id} adminsPor={adminsPor} onClose={() => setHojaWa(null)} onCambio={loadWa} flash={flash} />}
       {hojaWa === "preguntas" && <PreguntasWa preguntas={preguntas} usuarioId={currentUser?.id} onClose={() => setHojaWa(null)} onCambio={loadWa} flash={flash} />}
 
       {evaluando && (

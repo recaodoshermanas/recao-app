@@ -159,17 +159,21 @@ function Hoja({ onClose, children, z = 85 }) {
 }
 
 // ---------- Pestaña WhatsApp: una línea por conversación ----------
-export function PestanaWhatsApp({ rows, convs, ratos, preguntas, Foto, onAbrir, onRatos, onPreguntas }) {
+export function PestanaWhatsApp({ rows, convs, ratos, huecos, preguntas, Foto, onAbrir, onRatos, onEntrevistas, onPreguntas }) {
   const total = preguntas.filter((p) => p.activa).length;
   const porId = Object.fromEntries(rows.map((r) => [r.id, r]));
   const ratoPor = Object.fromEntries(ratos.map((r) => [r.id, r]));
   const ord = (v) => (v.estado === "decidir" ? 0 : v.estado === "esperando_hueco" ? 1 : ["esperando", "contestando", "plantilla_llamada", "ratos", "llamada"].includes(v.estado) ? 2 : 3);
   const lista = convs.filter((v) => porId[v.candidato_id]).sort((a, b) => ord(a) - ord(b) || (ord(a) === 0 ? String(a.decidir_desde).localeCompare(String(b.decidir_desde)) : String(b.actualizado_en).localeCompare(String(a.actualizado_en))));
   const libres = ratosLibres(ratos, convs).length;
+  const hoyHuecos = hoyMadrid();
+  const cogidos = new Set(convs.filter((v) => v.entrevista_id && v.estado === "entrevista").map((v) => v.entrevista_id));
+  const huecosLibres = (huecos || []).filter((h) => h.activo && h.dia >= hoyHuecos && !cogidos.has(h.id)).length;
   return (
     <div>
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <button onClick={onRatos} style={{ ...btnS, flex: 1 }}>Ratos para llamar <span style={{ color: libres ? "#1E7A46" : "#B23A2C", marginLeft: 4 }}>{libres} libre{libres === 1 ? "" : "s"}</span></button>
+        <button onClick={onEntrevistas} style={{ ...btnS, flex: 1 }}>Huecos de entrevista <span style={{ color: huecosLibres ? "#1E7A46" : "#B23A2C", marginLeft: 4 }}>{huecosLibres} libre{huecosLibres === 1 ? "" : "s"}</span></button>
         <button onClick={onPreguntas} style={{ ...btnS, flex: 1 }}>Preguntas ({total})</button>
       </div>
       {!lista.length ? (
@@ -409,6 +413,108 @@ export function RatosWa({ ratos, convs, rows, usuarioId, onClose, onCambio, flas
               <div style={{ fontFamily: F, fontSize: 12, color: libres.has(r.id) ? "#1E7A46" : C.mut }}>{quien.length} de {r.cupo} llamada{r.cupo === 1 ? "" : "s"}{libres.has(r.id) ? " · se ofrece" : " · ya no se ofrece"}{quien.length ? ` · ${quien.map((v) => porNombre[v.candidato_id] || "").join(", ")}` : ""}</div>
             </div>
             <button onClick={() => quitar(r, quien.length)} disabled={busy} style={{ background: "none", border: "none", color: "#B23A2C", fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Quitar</button>
+          </div>
+        );
+      })}
+    </Hoja>
+  );
+}
+
+// ---------- Huecos de entrevista ----------
+// Van en su propia tabla, aparte de los ratos de llamada: así no pueden ofrecerse por error
+// como rato para llamar. Cada uno abre los suyos y se ve de quién es cada hueco; a la candidata
+// solo se le dice el día y la hora (decisión de dirección del 17-12-2026).
+export function EntrevistasWa({ huecos, convs, rows, usuarioId, adminsPor, onClose, onCambio, flash }) {
+  const [f, setF] = useState({ dia: "", desde: "10:00", hasta: "12:00", minutos: 30 });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const hoy = hoyMadrid();
+  const porNombre = Object.fromEntries(rows.map((r) => [r.id, r.nombre]));
+  const proximos = (huecos || []).filter((h) => h.activo && h.dia >= hoy)
+    .sort((a, b) => (a.dia + a.hora_desde).localeCompare(b.dia + b.hora_desde));
+  const cogidoPor = {};
+  for (const v of convs) if (v.entrevista_id && v.estado === "entrevista") cogidoPor[v.entrevista_id] = v.candidato_id;
+
+  const cuantas = (() => {
+    if (!f.desde || !f.hasta || f.hasta <= f.desde) return 0;
+    const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    return Math.floor((m(f.hasta) - m(f.desde)) / Math.max(5, Number(f.minutos) || 30));
+  })();
+
+  const abrir = async () => {
+    setErr("");
+    if (!f.dia || f.dia < hoy) { setErr("Elige un día de hoy en adelante"); return; }
+    if (!cuantas) { setErr("En ese rato no cabe ninguna cita entera"); return; }
+    setBusy(true);
+    try {
+      const r = await sb.rpc("seleccion_abrir_entrevistas", { p_dia: f.dia, p_desde: f.desde, p_hasta: f.hasta, p_minutos: Math.max(5, Number(f.minutos) || 30) });
+      flash(`${r?.creados || cuantas} hueco${(r?.creados || cuantas) === 1 ? "" : "s"} abierto${(r?.creados || cuantas) === 1 ? "" : "s"}`);
+      await onCambio();
+    } catch (e) { setErr(e.message || "Error"); }
+    setBusy(false);
+  };
+  const quitar = async (h) => {
+    if (!window.confirm("¿Quitar este hueco? Deja de ofrecerse.")) return;
+    setBusy(true); setErr("");
+    try { await sb.rpc("seleccion_cerrar_entrevista", { p_id: h.id }); flash("Hueco quitado"); await onCambio(); }
+    catch (e) { setErr(e.message || "Error"); }
+    setBusy(false);
+  };
+
+  const dia = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+  let diaAnterior = "";
+
+  return (
+    <Hoja onClose={onClose} z={88}>
+      <div style={{ fontFamily: SF, fontSize: 20, color: C.char }}>Huecos de entrevista</div>
+      <div style={{ fontFamily: F, fontSize: 12.5, color: C.mut, marginTop: 2, lineHeight: 1.45 }}>
+        Cada uno abre los suyos y aquí se ven todos juntos. A la candidata solo se le dice el día y la hora, no con quién. Un hueco cogido deja de ofrecerse.
+      </div>
+
+      <div style={lbl}>Abrir mis huecos</div>
+      <div style={{ background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <input type="date" min={hoy} value={f.dia} onChange={(e) => setF({ ...f, dia: e.target.value })} style={{ ...inp, width: "100%" }} />
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontFamily: F, fontSize: 12.5, color: C.mut }}>
+          <span>De</span>
+          <input type="time" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} style={{ ...inp, width: 110 }} />
+          <span>a</span>
+          <input type="time" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} style={{ ...inp, width: 110 }} />
+          <span>, citas de</span>
+          <input type="number" min={5} max={120} step={5} value={f.minutos} onChange={(e) => setF({ ...f, minutos: e.target.value })} style={{ ...inp, width: 70 }} />
+          <span>min</span>
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontFamily: F, fontSize: 12.5, color: cuantas ? "#1E7A46" : C.mutL }}>
+            {cuantas ? `Salen ${cuantas} hueco${cuantas === 1 ? "" : "s"}` : "Ahí no cabe ninguna cita entera"}
+          </span>
+          <button onClick={abrir} disabled={busy || !cuantas} style={{ ...btnP(!busy && !!cuantas), marginLeft: "auto" }}>Abrir huecos</button>
+        </div>
+        {err && <div style={{ fontFamily: F, fontSize: 12.5, color: "#B23A2C" }}>{err}</div>}
+      </div>
+
+      <div style={lbl}>Próximas citas</div>
+      {!proximos.length ? (
+        <div style={{ fontFamily: F, fontSize: 13, color: C.mut }}>No hay ningún hueco abierto.</div>
+      ) : proximos.map((h) => {
+        const nuevoDia = h.dia !== diaAnterior;
+        diaAnterior = h.dia;
+        const quien = cogidoPor[h.id];
+        const mio = h.creado_por && usuarioId && h.creado_por === usuarioId;
+        const deQuien = mio ? "tuyo" : (adminsPor?.[h.creado_por] || "de otra persona");
+        return (
+          <div key={h.id}>
+            {nuevoDia && <div style={{ fontFamily: F, fontSize: 12, fontWeight: 700, color: C.mutL, textTransform: "capitalize", margin: "10px 0 5px" }}>{dia(h.dia)}</div>}
+            <div style={{ background: "#fff", border: `1px solid ${quien ? C.gold : C.brdL}`, borderRadius: 12, padding: "9px 12px", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>
+                  {String(h.hora_desde).slice(0, 5)} a {String(h.hora_hasta).slice(0, 5)}
+                </div>
+                <div style={{ fontFamily: F, fontSize: 12, color: quien ? "#8a6a1e" : "#1E7A46" }}>
+                  {quien ? `Cogido por ${porNombre[quien] || "una candidata"}` : "Libre"} · hueco {deQuien}
+                </div>
+              </div>
+              {!quien && <button onClick={() => quitar(h)} disabled={busy} style={{ background: "none", border: "none", color: "#B23A2C", fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Quitar</button>}
+            </div>
           </div>
         );
       })}
