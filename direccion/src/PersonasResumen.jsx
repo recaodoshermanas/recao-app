@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { sb } from "../../src/lib/supabase.js";
 import { ymd, horasTurno } from "../../src/lib/turnos.js";
-import { huecosCobertura, requeridosDe, TURNOS_REQUERIDOS } from "../../src/lib/cobertura.js";
+import { huecosCobertura, requeridosDe, TURNOS_REQUERIDOS, mapaA3 } from "../../src/lib/cobertura.js";
 import { BOLSA_ACTIVA, DIAS_URGENTE } from "../../src/lib/bolsa.js";
 import { Cargando } from "./ui.jsx";
 import "./personas/resumen.css";
@@ -103,6 +103,7 @@ function useDatos() {
     poner("vacSol", sb.select("vacaciones_solicitudes", "select=id&estado=eq.pendiente"));
     poner("cambios", sb.select("cambios_turno", "select=id&estado=eq.pendiente"));
     poner("bloqueVer", sb.rpc("vac_verano_cambios_pendientes", {})); // #301
+    poner("a3", sb.rpc("a3_dias", { p_desde: hoy, p_hasta: masDias(60) })); // #302: A3 obligatorio (domingos y festivos) y días con A3 quitado
     poner("hextra", sb.select("horas_extra_peticiones", "select=id&estado=eq.pendiente"));
     poner("hextraMes", sb.select("horas_extras", `select=horas&fecha=gte.${mes0}&fecha=lte.${mesFin}`));
     poner("form", sb.rpc("formacion_admin_resumen", {}));
@@ -144,7 +145,9 @@ export function PersonasResumen() {
   const us = V("usuarios") || [];
   const nombres = useMemo(() => Object.fromEntries(us.map((u) => [u.id, u.nombre])), [s.usuarios]);
   const hor = V("horarios") || [];
-  const huecos15 = useMemo(() => huecosCobertura(hor.filter((h) => h.fecha <= masDias(14))).filter((x) => x.fecha >= hoy), [s.horarios]);
+  const a3d = useMemo(() => (V("a3") ? mapaA3(V("a3")) : null), [s.a3]); // #302
+  const reqA3 = (f) => requeridosDe(f, a3d && f >= hoy ? a3d : null);
+  const huecos15 = useMemo(() => huecosCobertura(hor.filter((h) => h.fecha <= masDias(14)), a3d).filter((x) => x.fecha >= hoy), [s.horarios, a3d]);
   const bolsa = V("bolsa") || [];
   const bolsaAbierta = bolsa.filter((b) => b.estado === "abierto" && b.fecha >= hoy);
   const enBolsa = new Set(bolsaAbierta.map((b) => `${b.fecha}|${b.turno}`));
@@ -263,7 +266,7 @@ export function PersonasResumen() {
             <li key={h.usuario_id + h.turno}><b>{nombres[h.usuario_id] || "—"}</b><span>{h.turno} · {horasTurno(h.turno, hoy)}</span><Etiqueta c={e.c}>{e.t}</Etiqueta></li>); })}</ul>)}
         <h3>Cobertura de los próximos 7 días</h3>
         <div className="tabla-scroll"><table className="rs-rejilla"><thead><tr><th></th>{dias7.map((f) => <th key={f}>{diaMini(f)}</th>)}</tr></thead>
-          <tbody>{[...TURNOS_REQUERIDOS, ...(dias7.some((f) => requeridosDe(f).includes("Apoyo 3")) ? ["Apoyo 3"] : [])].map((t) => (<tr key={t}><th>{t}</th>{dias7.map((f) => { const q = requeridosDe(f).includes(t) ? quien(f, t) : null; return <td key={f} className={q && !q.length ? "hueco" : ""}>{q == null ? "" : q.length ? q.join(", ") : "Sin cubrir"}</td>; })}</tr>))}</tbody></table></div>
+          <tbody>{[...TURNOS_REQUERIDOS, ...(dias7.some((f) => reqA3(f).includes("Apoyo 3")) ? ["Apoyo 3"] : [])].map((t) => (<tr key={t}><th>{t}</th>{dias7.map((f) => { const q = reqA3(f).includes(t) ? quien(f, t) : null; return <td key={f} className={q && !q.length ? "hueco" : ""}>{q == null ? "" : q.length ? q.join(", ") : "Sin cubrir"}</td>; })}</tr>))}</tbody></table></div>
       </Ventana>),
     cubrir: (
       <Ventana {...P("cubrir")} icono="⚠️" nombre="Turnos sin cubrir" cargando={L("horarios")} error={E("horarios")} ruta="personas/horarios" rutaTxt="Horarios"

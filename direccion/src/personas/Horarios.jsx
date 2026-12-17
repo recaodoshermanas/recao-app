@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { sb } from "../../../src/lib/supabase.js";
 import { TURNOS, TURNO_OPCIONES, horasTurno, NOTA_FINDE, NOTA_TURNO, HORAS_FORMACION, HORAS_FORMACION_ANTIGUA, PRECIO_HORA_FORMACION, HORAS_TIENDA, horarioFormacion } from "../../../src/lib/turnos.js";
-import { requeridosDe, TURNOS_TRABAJO, REGLA_COBERTURA } from "../../../src/lib/cobertura.js";
+import { requeridosDe, TURNOS_TRABAJO, REGLA_COBERTURA, mapaA3 } from "../../../src/lib/cobertura.js";
 import { Panel, useEquipo, avisar, hoyStr, masDias, lunesDe, fechaCorta, Cargando, Avatar } from "../ui.jsx";
 import { BOLSA_ACTIVA, DIAS_ANTELACION, destinoDe, diasHasta } from "../../../src/lib/bolsa.js"; // BOLSA
 import "./bolsa.css"; // BOLSA
@@ -19,11 +19,11 @@ const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const errTxt = (e) => { const m = String((e && e.message) || ""); const mm = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); try { if (mm) return JSON.parse('"' + mm[1] + '"'); } catch (x) { /* noop */ } return ""; };
 const fechaHora = (ts) => (ts ? new Date(ts).toLocaleString("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–");
 
-function huecosDe(filas) {
+function huecosDe(filas, req = requeridosDe) {
   const porDia = {};
   filas.forEach((h) => { (porDia[h.fecha] ||= []).push(h.turno); });
   const out = {};
-  Object.entries(porDia).forEach(([f, ts]) => { const faltan = requeridosDe(f).filter((t) => !ts.includes(t)); if (faltan.length) out[f] = faltan; });
+  Object.entries(porDia).forEach(([f, ts]) => { const faltan = req(f).filter((t) => !ts.includes(t)); if (faltan.length) out[f] = faltan; });
   return out;
 }
 
@@ -49,6 +49,7 @@ export function Horarios({ extra }) {
   const [refz, setRefz] = useState({}); // #271: refuerzos cogidos de la semana ("uid|fecha" → [{ini, fin}])
   const [refSel, setRefSel] = useState(null); // #274: refuerzo pulsado en una celda ({ ref, persona })
   const [a3Cerrados, setA3Cerrados] = useState({}); // #277: A3 extra que nadie cogió (fecha → oferta cerrada)
+  const [a3, setA3] = useState(null); // #302: { desde, hasta, dias: fecha → { obligatorio, quitado, quitado_por, quitado_en, a_quien } }
 
   const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => masDias(lunes, i)), [lunes]);
   const abierto = useRef(false);
@@ -100,6 +101,17 @@ export function Horarios({ extra }) {
     setA3Cerrados(Object.fromEntries((r || []).map((b) => [b.fecha, b])));
   }, [lunes]);
   useEffect(() => { cargarA3Cerrados().catch(() => setA3Cerrados({})); }, [cargarA3Cerrados]);
+  // #302: qué días tienen A3 obligatorio (domingos y festivos de la lista) y en cuáles lo ha quitado dirección
+  const cargarA3 = useCallback(async () => {
+    const fin = masDias(lunes, 6), fin60 = masDias(hoy, 60);
+    const desde = lunes < hoy ? lunes : hoy, hasta = fin > fin60 ? fin : fin60;
+    const r = await sb.rpc("a3_dias", { p_desde: desde, p_hasta: hasta });
+    setA3({ desde, hasta, dias: mapaA3(r) });
+  }, [lunes, hoy]);
+  useEffect(() => { cargarA3().catch(() => setA3(null)); }, [cargarA3]);
+  const reqDe = useCallback((f) => requeridosDe(f, a3 && f >= a3.desde && f <= a3.hasta ? a3.dias : null), [a3]);
+  const a3Oblig = (f) => (a3 && f >= a3.desde && f <= a3.hasta ? !!a3.dias[f]?.obligatorio : requeridosDe(f).includes("Apoyo 3"));
+  const a3Quitado = (f) => (a3 && a3.dias[f]?.quitado ? a3.dias[f] : null);
   const pendiente = useMemo(() => { const m = {}; Object.values(bolsa).forEach((b) => { if (b.origen === "descanso_comp" && b.descanso_de && !b.sin_quitar) m[`${b.descanso_de}|${b.fecha}`] = true; }); return m; }, [bolsa]);
   // #197: turnos sacados a la bolsa sin quitar a la titular ("uid|fecha" → oferta)
   const sinQuitar = useMemo(() => { const m = {}; Object.values(bolsa).forEach((b) => { if (b.sin_quitar && b.descanso_de) m[`${b.descanso_de}|${b.fecha}`] = b; }); return m; }, [bolsa]);
@@ -120,13 +132,13 @@ export function Horarios({ extra }) {
   const huecosSemana = useMemo(() => {
     if (!mapa) return {};
     const filas = Object.entries(mapa).map(([k, turno]) => ({ fecha: k.split("|")[1], turno }));
-    return huecosDe(filas);
-  }, [mapa]);
+    return huecosDe(filas, reqDe);
+  }, [mapa, reqDe]);
   const huecosProx = useMemo(() => {
     if (!prox) return [];
-    const h = huecosDe(prox);
+    const h = huecosDe(prox, reqDe);
     return Object.keys(h).sort().flatMap((f) => h[f].map((t) => ({ fecha: f, turno: t })));
-  }, [prox]);
+  }, [prox, reqDe]);
 
   // #279: marcar «Asuntos propios» desde la casilla: lo apunta la base de datos (cuenta en los días del año, avisa y mueve los huecos)
   const ponerAP = async (uid, fecha) => {
@@ -218,8 +230,43 @@ export function Horarios({ extra }) {
     }
   };
   const a3Hoy = (f) => Object.entries(mapa || {}).some(([k, t]) => t === "Apoyo 3" && k.endsWith(`|${f}`));
+  // #302: quitar el A3 obligatorio de un día (domingo o festivo) y volver a ponerlo
+  const MOT_A3 = { pasado: "Solo se puede quitar de hoy en adelante", no_obligatorio: "Ese día el A3 no es obligatorio", ya_quitado: "Ese día ya tenía el A3 quitado" };
+  const quitarA3 = async (fecha) => {
+    const quienes = trab.filter((u) => mapa && mapa[`${u.id}|${fecha}`] === "Apoyo 3");
+    const enB = bolsa[`${fecha}|Apoyo 3`];
+    const det = quienes.length
+      ? `\n\nSe le quita el turno a ${quienes.map((u) => `${u.nombre} (queda ${u.eventual ? "sin turno" : "en Descanso"})`).join(" y ")}: deja de contar en sus días, horas y pagos, y le llega el aviso «Dirección ha quitado el Apoyo 3 del ${fechaCorta(fecha)}. Ese día ya no trabajas.»`
+      : enB ? "\n\nSe retira de la bolsa. Nadie recibe aviso." : "";
+    if (!window.confirm(`Ese día (${fechaCorta(fecha)}) no habrá A3. ¿Quitarlo?${det}`)) return false;
+    try {
+      const r = await sb.rpc("a3_quitar", { p_fecha: fecha });
+      if (!r?.ok) { avisar(MOT_A3[r?.motivo] || "No se ha podido quitar el A3", "mal"); return false; }
+      avisar((r.a_quien || []).length ? `A3 quitado. Avisada: ${r.a_quien.map((x) => x.nombre).join(", ")}` : r.retirado_bolsa ? "A3 quitado y retirado de la bolsa" : "A3 quitado");
+      await Promise.all([cargarA3(), cargarSemana(), cargarProx(), BOLSA_ACTIVA ? cargarBolsa() : null].map((p) => p && p.catch(() => {})));
+      return true;
+    } catch (e) { avisar(errTxt(e) || "No se ha podido quitar el A3", "mal"); return false; }
+  };
+  const volverA3 = async (fecha) => {
+    const q = a3Quitado(fecha);
+    const quien = q && (q.a_quien || []).length ? `\n\nNo se le devuelve el turno a ${q.a_quien.map((x) => x.nombre).join(" ni a ")}: si hace falta, publícalo otra vez en la bolsa.` : "";
+    if (!window.confirm(`¿Volver a poner A3 el ${fechaCorta(fecha)}? El día vuelve a necesitar A3 y cuenta otra vez en la cobertura.${quien}`)) return;
+    try {
+      const r = await sb.rpc("a3_volver", { p_fecha: fecha });
+      if (!r?.ok) { avisar("Ese día no tenía el A3 quitado", "mal"); }
+      else avisar("A3 vuelto a poner: ahora sale como hueco");
+      await Promise.all([cargarA3(), cargarProx()].map((p) => p.catch(() => {})));
+    } catch (e) { avisar(errTxt(e) || "No se ha podido volver a poner", "mal"); }
+  };
+  // #302: en la fila Cobertura, días con A3 obligatorio: «A3 quitado» (gris) o, si ya lo tiene alguien, «Quitar A3»
+  const a3Cob = (f) => {
+    const q = a3Quitado(f);
+    if (q) return <button className="a3-quitado" onClick={() => volverA3(f)} title={`A3 quitado${q.quitado_por ? ` por ${q.quitado_por}` : ""}${q.quitado_en ? ` el ${fechaHora(q.quitado_en)}` : ""}${(q.a_quien || []).length ? ` · se le quitó a ${q.a_quien.map((x) => x.nombre).join(", ")}` : ""}. Pulsa para volver a ponerlo.`}>A3 quitado</button>;
+    if (a3Oblig(f) && f >= hoy && a3Hoy(f)) return <button className="mas-a3" onClick={() => quitarA3(f)} title="Ese día no habrá A3: se le quita el turno a quien lo tiene">Quitar A3</button>;
+    return null;
+  };
   const extraA3 = (f) => {
-    if (!BOLSA_ACTIVA || requeridosDe(f).includes("Apoyo 3") || a3Hoy(f)) return null;
+    if (!BOLSA_ACTIVA || a3Oblig(f) || a3Quitado(f) || a3Hoy(f)) return null;
     const b = bolsa[`${f}|Apoyo 3`];
     if (b) return <button className="en-bolsa" onClick={() => setHueco({ fecha: f, turno: "Apoyo 3", extra: !!b.extra })} title="A3 en la bolsa: asignar a mano o retirar">A3 · En la bolsa</button>;
     if (a3Cerrados[f]) return <button className="falta" onClick={() => setHueco({ fecha: f, turno: "Apoyo 3", extra: true, cerrado: true })} title="Nadie lo cogió: pónselo a alguien a mano">A3 sin cubrir</button>;
@@ -277,6 +324,7 @@ export function Horarios({ extra }) {
                         ? <button key={t} className="en-bolsa" onClick={() => setHueco({ fecha: f, turno: t })} title="Publicado en la bolsa: asignar a mano o retirar">En bolsa · {ABREV[t]}</button>
                         : <button key={t} className={`falta${tocaPublicar(f, t) ? " publicar" : ""}`} onClick={() => setHueco({ fecha: f, turno: t })} title={tocaPublicar(f, t) ? "Toca publicarlo en la bolsa" : "Asignar a alguien"}>Falta {ABREV[t]}</button>)
                         : <span className="ok" title={`${turnosDia(f)} personas trabajando`}>✓ {turnosDia(f)}</span>}
+                      {a3Cob(f)}
                       {extraA3(f)}
                     </td>
                   );
@@ -393,6 +441,7 @@ export function Horarios({ extra }) {
       {hueco && (
         <AsignarHueco hueco={hueco} trab={trab} prox={prox || []} mapa={mapa}
           enBolsa={bolsa[`${hueco.fecha}|${hueco.turno}`]}
+          onQuitarA3={hueco.turno === "Apoyo 3" && !hueco.extra && hueco.fecha >= hoy && a3Oblig(hueco.fecha) ? async () => { if (await quitarA3(hueco.fecha)) setHueco(null); } : null}
           onPublicar={async () => { await publicar(hueco.fecha, hueco.turno); setHueco(null); }}
           onRetirar={async () => { await retirar(hueco.fecha, hueco.turno); setHueco(null); }}
           onClose={() => setHueco(null)}
@@ -542,7 +591,7 @@ function GrupoFilas({ g, dias, mapa, hoy, onCelda, pendiente = {}, horasFor = {}
   );
 }
 
-function AsignarHueco({ hueco, trab, prox, mapa, enBolsa, onPublicar, onRetirar, onClose, onAsignar }) {
+function AsignarHueco({ hueco, trab, prox, mapa, enBolsa, onPublicar, onRetirar, onQuitarA3, onClose, onAsignar }) {
   const turnoDe = {};
   prox.forEach((h) => { turnoDe[`${h.usuario_id}|${h.fecha}`] = h.turno; });
   Object.entries(mapa).forEach(([k, t]) => { turnoDe[k] = t; });
@@ -564,6 +613,12 @@ function AsignarHueco({ hueco, trab, prox, mapa, enBolsa, onPublicar, onRetirar,
           <button className="btn-p" onClick={onPublicar}>Publicar en la bolsa</button>
         </div>
       ))}
+      {onQuitarA3 && ( // #302
+        <div className="hueco-acc">
+          <span>¿Ese día no hace falta A3? Quítalo y deja de contar en la cobertura (ni bien ni mal).{enBolsa ? " Se retira de la bolsa sin avisar a nadie." : ""}</span>
+          <button className="btn-l" onClick={onQuitarA3}>Quitar turno</button>
+        </div>
+      )}
       {libres.length === 0 ? <p className="empty">Nadie libre este día.</p> : (
         <ul className="lista-personas">
           {libres.map((u) => {
