@@ -285,8 +285,27 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
       </div>
 
       {tab === "whatsapp" ? (
-        <PestanaWhatsApp rows={rows} convs={convs} ratos={ratos} huecos={huecos} preguntas={preguntas} Foto={Foto} onAbrir={(id) => setConvAbierta(id)} onRatos={() => setHojaWa("ratos")} onEntrevistas={() => setHojaWa("entrevistas")} onPreguntas={() => setHojaWa("preguntas")} />
+        <PestanaWhatsApp rows={rows} convs={convs} ratos={ratos} huecos={huecos} preguntas={preguntas} Foto={Foto} onAbrir={(id) => setConvAbierta(id)} onRatos={() => setHojaWa("ratos")} onPreguntas={() => setHojaWa("preguntas")} />
       ) : (<>
+      {/* Los huecos de entrevista se gestionan aquí: es la fase en la que se usan */}
+      {tab === "entrevista" && (() => {
+        const hoyE = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+        const cogidos = new Set(convs.filter((v) => v.entrevista_id && v.estado === "entrevista").map((v) => v.entrevista_id));
+        const libresE = huecos.filter((h) => h.activo && h.dia >= hoyE && !cogidos.has(h.id)).length;
+        const citas = convs.filter((v) => v.entrevista_id && v.estado === "entrevista").length;
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "10px 13px", marginBottom: 12 }}>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <div style={{ fontFamily: F, fontSize: 13.5, fontWeight: 700, color: C.char }}>Huecos de entrevista</div>
+              <div style={{ fontFamily: F, fontSize: 12, color: libresE ? "#1E7A46" : "#B23A2C" }}>
+                {libresE ? `${libresE} hueco${libresE === 1 ? "" : "s"} libre${libresE === 1 ? "" : "s"}` : "Ningún hueco abierto"}
+                {citas ? ` · ${citas} cita${citas === 1 ? "" : "s"} apuntada${citas === 1 ? "" : "s"}` : ""}
+              </div>
+            </div>
+            <button onClick={() => setHojaWa("entrevistas")} style={{ background: C.char, color: C.gold, border: "none", borderRadius: 10, padding: "9px 16px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Abrir huecos</button>
+          </div>
+        );
+      })()}
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, población, experiencia…" style={{ flex: 1, boxSizing: "border-box", border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "9px 12px", fontFamily: F, fontSize: 13.5, color: C.char, outline: "none" }} />
         <div style={{ display: "flex", background: "#EFE9DD", borderRadius: 10, padding: 3 }}>
@@ -333,6 +352,12 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
                 {tab === "entrevista" && (
                   <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <button onClick={() => abrirEval(c)} style={{ background: C.char, color: C.gold, border: "none", borderRadius: 10, padding: "9px 16px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{er ? "Ver evaluación" : "Evaluar"}</button>
+                    {(() => {
+                      const cita = convPor[c.id]?.entrevista_id ? huecos.find((h) => h.id === convPor[c.id].entrevista_id) : null;
+                      if (!cita) return null;
+                      const d = new Date(cita.dia + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+                      return <span style={{ fontFamily: F, fontSize: 12.5, color: "#8a6a1e", fontWeight: 700 }}>Cita: {d} a las {String(cita.hora_desde).slice(0, 5)}</span>;
+                    })()}
                     {er && (er.calc.descartada
                       ? <span style={{ fontFamily: F, fontSize: 11.5, color: "#B23A2C" }}>Descartada · {er.calc.motivoDescarte}</span>
                       : er.calc.completa

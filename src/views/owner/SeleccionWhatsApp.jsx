@@ -159,21 +159,17 @@ function Hoja({ onClose, children, z = 85 }) {
 }
 
 // ---------- Pestaña WhatsApp: una línea por conversación ----------
-export function PestanaWhatsApp({ rows, convs, ratos, huecos, preguntas, Foto, onAbrir, onRatos, onEntrevistas, onPreguntas }) {
+export function PestanaWhatsApp({ rows, convs, ratos, preguntas, Foto, onAbrir, onRatos, onPreguntas }) {
   const total = preguntas.filter((p) => p.activa).length;
   const porId = Object.fromEntries(rows.map((r) => [r.id, r]));
   const ratoPor = Object.fromEntries(ratos.map((r) => [r.id, r]));
   const ord = (v) => (v.estado === "decidir" ? 0 : v.estado === "esperando_hueco" ? 1 : ["esperando", "contestando", "plantilla_llamada", "ratos", "llamada"].includes(v.estado) ? 2 : 3);
   const lista = convs.filter((v) => porId[v.candidato_id]).sort((a, b) => ord(a) - ord(b) || (ord(a) === 0 ? String(a.decidir_desde).localeCompare(String(b.decidir_desde)) : String(b.actualizado_en).localeCompare(String(a.actualizado_en))));
   const libres = ratosLibres(ratos, convs).length;
-  const hoyHuecos = hoyMadrid();
-  const cogidos = new Set(convs.filter((v) => v.entrevista_id && v.estado === "entrevista").map((v) => v.entrevista_id));
-  const huecosLibres = (huecos || []).filter((h) => h.activo && h.dia >= hoyHuecos && !cogidos.has(h.id)).length;
   return (
     <div>
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         <button onClick={onRatos} style={{ ...btnS, flex: 1 }}>Ratos para llamar <span style={{ color: libres ? "#1E7A46" : "#B23A2C", marginLeft: 4 }}>{libres} libre{libres === 1 ? "" : "s"}</span></button>
-        <button onClick={onEntrevistas} style={{ ...btnS, flex: 1 }}>Huecos de entrevista <span style={{ color: huecosLibres ? "#1E7A46" : "#B23A2C", marginLeft: 4 }}>{huecosLibres} libre{huecosLibres === 1 ? "" : "s"}</span></button>
         <button onClick={onPreguntas} style={{ ...btnS, flex: 1 }}>Preguntas ({total})</button>
       </div>
       {!lista.length ? (
