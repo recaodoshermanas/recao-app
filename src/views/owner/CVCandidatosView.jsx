@@ -145,6 +145,18 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
   const waPor = useMemo(() => { const m = {}; wa.forEach((x) => { (m[x.candidato_id] = m[x.candidato_id] || []).push(x); }); return m; }, [wa]);
   const waRes = (c) => resumenWa(waPor[c.id]);
   const convPor = useMemo(() => Object.fromEntries(convs.map((v) => [v.candidato_id, v])), [convs]);
+  const [waBusy, setWaBusy] = useState(null);
+  // Invita a la entrevista: dentro de las 24 h le llegan los huecos directos; fuera, la plantilla.
+  const ofrecerEntrevista = async (c) => {
+    if (!window.confirm(`¿Ofrecerle a ${c.nombre} los huecos de entrevista por WhatsApp?`)) return;
+    setWaBusy(c.id); setWaErr("");
+    try {
+      const r = await sb.fn("whatsapp-candidatas", { action: "ofrecer_entrevista", candidato_id: c.id });
+      flash(r?.via === "plantilla" ? "Invitación enviada. Cuando pulse, le llegan los huecos." : `Huecos enviados (${r?.huecos || 0})`);
+      await loadWa();
+    } catch (e) { setWaErr(e.message || "No se ha podido enviar"); }
+    setWaBusy(null);
+  };
   const abrirWa = (c) => {
     setWaErr("");
     const r = waRes(c);
@@ -353,10 +365,21 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
                   <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <button onClick={() => abrirEval(c)} style={{ background: C.char, color: C.gold, border: "none", borderRadius: 10, padding: "9px 16px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{er ? "Ver evaluación" : "Evaluar"}</button>
                     {(() => {
-                      const cita = convPor[c.id]?.entrevista_id ? huecos.find((h) => h.id === convPor[c.id].entrevista_id) : null;
-                      if (!cita) return null;
-                      const d = new Date(cita.dia + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
-                      return <span style={{ fontFamily: F, fontSize: 12.5, color: "#8a6a1e", fontWeight: 700 }}>Cita: {d} a las {String(cita.hora_desde).slice(0, 5)}</span>;
+                      const cv = convPor[c.id];
+                      const cita = cv?.entrevista_id ? huecos.find((h) => h.id === cv.entrevista_id) : null;
+                      if (cita) {
+                        const d = new Date(cita.dia + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+                        return <span style={{ fontFamily: F, fontSize: 12.5, color: "#8a6a1e", fontWeight: 700 }}>Cita: {d} a las {String(cita.hora_desde).slice(0, 5)}</span>;
+                      }
+                      // Sin cita: se le puede ofrecer por WhatsApp si ya pasó el primer contacto
+                      if (!cv || ["esperando", "contestando", "no_interesa", "descartada"].includes(cv.estado)) return null;
+                      const esperando = cv.estado === "plantilla_entrevista" || cv.estado === "huecos";
+                      return (
+                        <button onClick={() => ofrecerEntrevista(c)} disabled={waBusy === c.id}
+                          style={{ background: esperando ? "#fff" : "#E7F3EC", color: esperando ? C.mut : "#1F5130", border: `1px solid ${esperando ? C.brdL : "#BFE0C7"}`, borderRadius: 10, padding: "8px 14px", fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: waBusy === c.id ? "default" : "pointer" }}>
+                          {waBusy === c.id ? "Enviando…" : esperando ? "Reenviar huecos" : "Ofrecerle hueco por WhatsApp"}
+                        </button>
+                      );
                     })()}
                     {er && (er.calc.descartada
                       ? <span style={{ fontFamily: F, fontSize: 11.5, color: "#B23A2C" }}>Descartada · {er.calc.motivoDescarte}</span>
