@@ -231,7 +231,8 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, huecos, admins
     catch (e) { setErr(e.message || "Error"); }
     setBusy(false);
   };
-  const puedeDecidir = ["decidir", "esperando_hueco"].includes(conv.estado);
+  const puedeDecidir = ["decidir", "esperando_hueco", "ratos", "plantilla_llamada"].includes(conv.estado);
+  const yaMandados = ["ratos", "plantilla_llamada"].includes(conv.estado);
   // Se puede marcar la llamada desde cualquier punto en que ya tenga sentido haberla llamado:
   // con rato apuntado, o sin él, que es lo normal desde que no se abren ratos.
   const puedeMarcarLlamada = ["llamada", "decidir", "esperando_hueco", "ratos", "plantilla_llamada"].includes(conv.estado);
@@ -307,9 +308,10 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, huecos, admins
         </div>
       )}
 
+      {yaMandados && !anotando && <div style={{ marginTop: 12, fontFamily: F, fontSize: 13, color: C.mut, background: C.cream, borderRadius: 12, padding: "10px 12px" }}>{conv.estado === "ratos" ? "Ya se le mandaron ratos y no ha elegido ninguno. Si los de entonces ya pasaron, abre nuevos y reenvíaselos." : "Se le mandó la plantilla de la llamada y todavía no ha pulsado el botón."}</div>}
       {puedeDecidir && !anotando && (
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <button onClick={ofrecer} disabled={busy || !libres} style={{ ...btnP(!busy && !!libres), flex: 2 }}>{!libres ? "No tienes ningún rato libre" : busy ? "Enviando…" : abierta ? "Ofrecerle ratos para llamar" : "Ofrecerle ratos (con plantilla)"}</button>
+          <button onClick={ofrecer} disabled={busy || !libres} style={{ ...btnP(!busy && !!libres), flex: 2 }}>{!libres ? "No tienes ningún rato libre" : busy ? "Enviando…" : yaMandados ? (abierta ? "Reenviarle los ratos" : "Reenviarle los ratos (con plantilla)") : abierta ? "Ofrecerle ratos para llamar" : "Ofrecerle ratos (con plantilla)"}</button>
           <button onClick={() => marcar("descartar", `¿Descartar a ${c.nombre}? Pasa a «Descartadas». No se le envía nada.`)} disabled={busy} style={{ ...btnS, flex: 1, color: "#B23A2C" }}>Descartar</button>
         </div>
       )}
