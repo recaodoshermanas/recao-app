@@ -538,7 +538,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
       )}
 
       {convAbierta && convPor[convAbierta] && rows.find((x) => x.id === convAbierta) && (
-        <ConversacionWa c={rows.find((x) => x.id === convAbierta)} conv={convPor[convAbierta]} msgs={waPor[convAbierta] || []} preguntas={preguntas} ratos={ratos} convs={convs} Crit={Crit}
+        <ConversacionWa c={rows.find((x) => x.id === convAbierta)} conv={convPor[convAbierta]} msgs={waPor[convAbierta] || []} preguntas={preguntas} ratos={ratos} huecos={huecos} adminsPor={adminsPor} convs={convs} Crit={Crit}
           onClose={() => setConvAbierta(null)} onCambio={async () => { await loadWa(); await load(); }} flash={flash}
           onReenviar={(c) => { setConvAbierta(null); abrirWa(c); }} puedeReenviar={!!waInfo?.recepcion_activa && !!telWa(rows.find((x) => x.id === convAbierta)?.telefono)} />
       )}

@@ -195,13 +195,19 @@ export function PestanaWhatsApp({ rows, convs, ratos, preguntas, Foto, onAbrir, 
 }
 
 // ---------- Una conversación ----------
-export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, onClose, onCambio, flash, onReenviar, puedeReenviar }) {
+export function ConversacionWa({ c, conv, msgs, preguntas, ratos, huecos, adminsPor, convs, Crit, onClose, onCambio, flash, onReenviar, puedeReenviar }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [anotando, setAnotando] = useState(false);
   const [obs, setObs] = useState("");
   const total = preguntas.filter((p) => p.activa).length;
   const rato = ratos.find((r) => r.id === conv.rato_id);
+  const hueco = huecos?.find((h) => h.id === conv.entrevista_id);
+  const quienEntrevista = hueco?.creado_por ? adminsPor?.[hueco.creado_por] : null;
+  const huecoTexto = (h) => {
+    const d = new Date(h.dia + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    return `${d} a las ${String(h.hora_desde).slice(0, 5)}`;
+  };
   const est = estadoConv(conv, total, rato);
   const resp = Array.isArray(conv.respuestas) ? conv.respuestas : [];
   const activas = preguntas.filter((p) => p.activa).sort((a, b) => a.orden - b.orden);
@@ -268,6 +274,8 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, o
       </div>
 
       {conv.estado === "llamada" && rato && <div style={{ marginTop: 12, fontFamily: F, fontSize: 13.5, color: "#1E5B36", background: "#E7F3EC", borderRadius: 12, padding: "10px 12px" }}>Llamada apuntada: <b>{ratoTexto(rato)}</b></div>}
+      {conv.estado === "entrevista" && hueco && <div style={{ marginTop: 12, fontFamily: F, fontSize: 13.5, color: "#8a6a1e", background: "#FBF3DF", borderRadius: 12, padding: "10px 12px" }}>Entrevista apuntada: <b>{huecoTexto(hueco)}</b>{quienEntrevista ? <> · la hace <b>{quienEntrevista}</b></> : null}</div>}
+      {["plantilla_entrevista", "esperando_entrevista", "huecos"].includes(conv.estado) && <div style={{ marginTop: 12, fontFamily: F, fontSize: 13.5, color: C.mut, background: C.cream, borderRadius: 12, padding: "10px 12px" }}>Se le han mandado los huecos de entrevista. Todavía no ha elegido ninguno.</div>}
       {err && <div style={{ fontFamily: F, fontSize: 13, color: "#B23A2C", marginTop: 10 }}>{err}</div>}
 
       {/* Lo que se apuntó al colgar. Es lo que se quiere tener delante el día de la entrevista. */}
@@ -329,7 +337,7 @@ export function ConversacionWa({ c, conv, msgs, preguntas, ratos, convs, Crit, o
                 <div style={{ maxWidth: "85%", background: m.sentido === "entrada" ? C.cream : "#E7F3EC", border: `1px solid ${C.brdL}`, borderRadius: 10, padding: "7px 10px" }}>
                   <div style={{ fontFamily: F, fontSize: 10.5, color: C.mutL }}>{m.sentido === "entrada" ? "Ella" : "Recao"} · {fmtDH(m.creado_en)}{m.estado === "fallido" ? " · no entregado" : m.estado === "leido" ? " · leído" : ""}</div>
                   <div style={{ fontFamily: F, fontSize: 13, color: m.estado === "fallido" ? "#B23A2C" : C.char, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                    {m.tipo === "archivo" ? <i>Ha enviado un archivo</i> : m.tipo === "error" ? (m.error || "No se ha podido enviar") : m.sentido === "salida" && m.tipo === "plantilla" ? (String(m.texto || "").split("\n")[0] + " …") : m.tipo === "boton" ? <>Ha pulsado «{m.texto}»</> : m.texto}
+                    {m.tipo === "archivo" ? <i>Ha enviado un archivo</i> : m.tipo === "error" ? (m.error || "No se ha podido enviar") : m.sentido === "salida" && m.tipo === "plantilla" ? String(m.texto || "") : m.tipo === "boton" ? <>Ha pulsado «{m.texto}»</> : m.texto}
                   </div>
                 </div>
               </div>
