@@ -305,6 +305,11 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
         const cogidos = new Set(convs.filter((v) => v.entrevista_id && v.estado === "entrevista").map((v) => v.entrevista_id));
         const libresE = huecos.filter((h) => h.activo && h.dia >= hoyE && !cogidos.has(h.id)).length;
         const citas = convs.filter((v) => v.entrevista_id && v.estado === "entrevista").length;
+        // Invitadas a las que ya se les ha mandado el hueco y todavía no han elegido ninguno
+        const ESPERA = ["plantilla_entrevista", "esperando_entrevista", "huecos"];
+        const invitadas = convs.filter((v) => ESPERA.includes(v.estado))
+          .map((v) => (rows.find((c) => c.id === v.candidato_id)?.nombre || "").split(" ")[0])
+          .filter(Boolean);
         return (
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "10px 13px", marginBottom: 12 }}>
             <div style={{ flex: 1, minWidth: 180 }}>
@@ -313,6 +318,11 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
                 {libresE ? `${libresE} hueco${libresE === 1 ? "" : "s"} libre${libresE === 1 ? "" : "s"}` : "Ningún hueco abierto"}
                 {citas ? ` · ${citas} cita${citas === 1 ? "" : "s"} apuntada${citas === 1 ? "" : "s"}` : ""}
               </div>
+              {invitadas.length > 0 && (
+                <div style={{ fontFamily: F, fontSize: 12, color: "#8a6a1e", marginTop: 3 }}>
+                  Huecos mandados, sin elegir aún: {invitadas.join(", ")}
+                </div>
+              )}
             </div>
             <button onClick={() => setHojaWa("entrevistas")} style={{ background: C.char, color: C.gold, border: "none", borderRadius: 10, padding: "9px 16px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Abrir huecos</button>
           </div>
@@ -374,13 +384,14 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
                       }
                       // Sin cita: se le puede ofrecer por WhatsApp si ya pasó el primer contacto
                       if (!cv || ["esperando", "contestando", "no_interesa", "descartada"].includes(cv.estado)) return null;
-                      const esperando = cv.estado === "plantilla_entrevista" || cv.estado === "huecos";
-                      return (
+                      const esperando = ["plantilla_entrevista", "esperando_entrevista", "huecos"].includes(cv.estado);
+                      return (<>
+                        {esperando && <span style={{ fontFamily: F, fontSize: 12, color: "#8a6a1e", fontWeight: 700, marginRight: 8 }}>Hueco mandado · sin elegir</span>}
                         <button onClick={() => ofrecerEntrevista(c)} disabled={waBusy === c.id}
                           style={{ background: esperando ? "#fff" : "#E7F3EC", color: esperando ? C.mut : "#1F5130", border: `1px solid ${esperando ? C.brdL : "#BFE0C7"}`, borderRadius: 10, padding: "8px 14px", fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: waBusy === c.id ? "default" : "pointer" }}>
                           {waBusy === c.id ? "Enviando…" : esperando ? "Reenviar huecos" : "Ofrecerle hueco por WhatsApp"}
                         </button>
-                      );
+                      </>);
                     })()}
                     {er && (er.calc.descartada
                       ? <span style={{ fontFamily: F, fontSize: 11.5, color: "#B23A2C" }}>Descartada · {er.calc.motivoDescarte}</span>
