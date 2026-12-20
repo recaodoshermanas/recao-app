@@ -369,7 +369,8 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
                       const cita = cv?.entrevista_id ? huecos.find((h) => h.id === cv.entrevista_id) : null;
                       if (cita) {
                         const d = new Date(cita.dia + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
-                        return <span style={{ fontFamily: F, fontSize: 12.5, color: "#8a6a1e", fontWeight: 700 }}>Cita: {d} a las {String(cita.hora_desde).slice(0, 5)}</span>;
+                        const conQuien = cita.creado_por ? adminsPor[cita.creado_por] : null;
+                        return <span style={{ fontFamily: F, fontSize: 12.5, color: "#8a6a1e", fontWeight: 700 }}>Cita: {d} a las {String(cita.hora_desde).slice(0, 5)}{conQuien ? ` · la hace ${conQuien}` : ""}</span>;
                       }
                       // Sin cita: se le puede ofrecer por WhatsApp si ya pasó el primer contacto
                       if (!cv || ["esperando", "contestando", "no_interesa", "descartada"].includes(cv.estado)) return null;

@@ -449,6 +449,13 @@ export function EntrevistasWa({ huecos, convs, rows, usuarioId, adminsPor, onClo
     } catch (e) { setErr(e.message || "Error"); }
     setBusy(false);
   };
+  const asignar = async (h, usuario) => {
+    if (!usuario || usuario === h.creado_por) return;
+    setBusy(true); setErr("");
+    try { await sb.rpc("seleccion_hueco_asignar", { p_id: h.id, p_usuario: usuario }); flash(`Entrevista de las ${String(h.hora_desde).slice(0, 5)} para ${adminsPor?.[usuario] || "otra persona"}`); await onCambio(); }
+    catch (e) { setErr(e.message || "Error"); }
+    setBusy(false);
+  };
   const quitar = async (h) => {
     if (!window.confirm("¿Quitar este hueco? Deja de ofrecerse.")) return;
     setBusy(true); setErr("");
@@ -506,9 +513,15 @@ export function EntrevistasWa({ huecos, convs, rows, usuarioId, adminsPor, onClo
                   {String(h.hora_desde).slice(0, 5)} a {String(h.hora_hasta).slice(0, 5)}
                 </div>
                 <div style={{ fontFamily: F, fontSize: 12, color: quien ? "#8a6a1e" : "#1E7A46" }}>
-                  {quien ? `Cogido por ${porNombre[quien] || "una candidata"}` : "Libre"} · hueco {deQuien}
+                  {quien ? `Cogido por ${porNombre[quien] || "una candidata"}` : "Libre"}{mio ? " · tuyo" : ""}
                 </div>
               </div>
+              <select value={h.creado_por || ""} onChange={(e) => asignar(h, e.target.value)} disabled={busy}
+                title="Quién hace esta entrevista"
+                style={{ border: `1px solid ${C.brdL}`, borderRadius: 8, padding: "5px 7px", fontFamily: F, fontSize: 12, color: C.char, background: "#fff", maxWidth: 130 }}>
+                {!h.creado_por && <option value="">Sin asignar</option>}
+                {Object.entries(adminsPor || {}).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+              </select>
               {!quien && <button onClick={() => quitar(h)} disabled={busy} style={{ background: "none", border: "none", color: "#B23A2C", fontFamily: F, fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>Quitar</button>}
             </div>
           </div>
