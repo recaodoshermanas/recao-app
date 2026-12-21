@@ -94,16 +94,16 @@ export const TRAMOS = [
   { id: "preguntas", label: "Las nueve preguntas", min: "12-30", items: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"] },
   { id: "caja", label: "La caja", min: "30-39", items: ["C"], aviso: AVISO_EJERCICIOS },
   { id: "paqueteria", label: "La paquetería", min: "39-44", items: ["K"] },
-  { id: "hueco", label: "El hueco", min: "44-46", items: ["H"] },
-  { id: "balda", label: "La balda", min: "46-51", items: ["B"] },
-  { id: "explicamelo", label: "Explícamelo", min: "51-54", items: ["X"] },
-  { id: "cierre", label: "Cierre", min: "54-60", items: ["P8", "T", "Wt", "We"], avisoAntes: { Wt: AVISO_COMPANERA }, perfil: true },
+  // 21-12-2026, dirección: fuera el hueco y la balda. La entrevista baja de 60 a 53 minutos.
+  // Sus ítems (H y B) siguen definidos abajo por si se quieren recuperar.
+  { id: "explicamelo", label: "Explícamelo", min: "44-47", items: ["X"] },
+  { id: "cierre", label: "Cierre", min: "47-53", items: ["P8", "T", "Wt", "We"], avisoAntes: { Wt: AVISO_COMPANERA }, perfil: true },
 ];
 
 // Competencias: media de sus notas × peso. Autonomía solo en principal.
 // filtroActitud: si su media es < 2, descarta aunque la nota sea alta.
 export const COMPETENCIAS = [
-  { id: "proactividad", label: "Proactividad", notas: ["Q5", "Q7", "H", "B"], peso: 3, filtroActitud: true },
+  { id: "proactividad", label: "Proactividad", notas: ["Q5", "Q7"], peso: 3, filtroActitud: true },
   { id: "trato", label: "Trato al público", notas: ["Q2", "T", "Wt"], peso: 3, filtroActitud: true },
   { id: "equipo", label: "Trabajo en equipo", notas: ["Q8", "We"], peso: 3, filtroActitud: true },
   { id: "tecnologia", label: "Agilidad con la tecnología", notas: ["E1", "C", "K"], peso: 2 },
@@ -114,7 +114,7 @@ export const COMPETENCIAS = [
 ];
 export const UMBRAL_ACTITUD = 2;
 // Desempate: mejor suma de ejercicios; si sigue, mejor experiencia.
-export const EJERCICIOS_DESEMPATE = ["C", "K", "B", "X"];
+export const EJERCICIOS_DESEMPATE = ["C", "K", "X"];
 
 export const UMBRALES = [
   { min: 75, id: "a_contratar", label: "A contratar", fg: "#1E7A46", bg: "#E7F3EC" },
