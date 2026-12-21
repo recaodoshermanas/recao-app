@@ -86,12 +86,23 @@ export const ITEMS = {
 };
 export const ITEMS_MEDIA = ["Wt", "We"]; // admiten .5 (media de dos compañeras)
 
+// Permiso para grabar el audio de las preguntas. Grabar a una candidata es tratamiento de datos
+// personales: hay que pedírselo antes, puede decir que no sin que le perjudique, y hay que poder
+// acreditar después qué contestó. Por eso se guarda, no solo se lee.
+export const CAMPO_GRABACION = {
+  id: "grabacion",
+  label: "¿Autoriza que grabemos el audio?",
+  guion: "«Antes de empezar: me gustaría grabar solo el audio de esta parte, para no ir tomando notas y poder escucharte mejor. Lo uso para repasarlo al puntuar y lo borro en cuanto termine la evaluación. Si prefieres que no, lo apunto a mano y no pasa absolutamente nada. ¿Te parece bien?»",
+  siNo: "Dijo que no: a mano, y que no se note en nada. Su respuesta no cambia su candidatura.",
+  siSi: "Que el «sí» quede dicho dentro de la grabación, al empezar. Bórrala en cuanto guardes la evaluación.",
+};
+
 // Tramos de la entrevista, en el orden en que ocurren (minutos de la cita de una hora).
 // aviso: texto que sale encima del tramo. perfil: el tramo lleva la frase de perfil.
 export const TRAMOS = [
   { id: "tienda", label: "Tienda y puesto", min: "0-7", items: [] },
   { id: "movil", label: "El móvil", min: "7-12", items: ["E1"] },
-  { id: "preguntas", label: "Las nueve preguntas", min: "12-30", items: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"] },
+  { id: "preguntas", label: "Las nueve preguntas", min: "12-30", grabacion: true, items: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"] },
   { id: "caja", label: "La caja", min: "30-39", items: ["C"], aviso: AVISO_EJERCICIOS },
   { id: "paqueteria", label: "La paquetería", min: "39-44", items: ["K"] },
   // 21-12-2026, dirección: fuera el hueco y la balda. La entrevista baja de 60 a 53 minutos.

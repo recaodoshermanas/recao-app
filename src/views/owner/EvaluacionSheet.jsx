@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { F, SF, C } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
 import {
-  PUESTOS, ELIMINATORIOS, INFORMATIVOS, EXP_OPCIONES, TRANSPORTE_OPCIONES, CAMPO_LLAMADA, parteADesdeWhatsApp,
+  PUESTOS, ELIMINATORIOS, INFORMATIVOS, EXP_OPCIONES, TRANSPORTE_OPCIONES, CAMPO_LLAMADA, CAMPO_GRABACION, parteADesdeWhatsApp,
   ESCALA_B, TRAMOS, ITEMS, CAMPO_PERFIL, PLANTILLA_ACTUAL, PLANTILLA_ANTERIOR, RESULTADO_L,
   calcularEvaluacion, resultadoGuardado, esPlantillaAnterior, comps, aplica,
 } from "../../lib/evaluacionCandidatas.js";
@@ -286,6 +286,16 @@ export function EvaluacionSheet({ candidato, evaluacion, conversacion, currentUs
                       <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, color: C.goldDark, whiteSpace: "nowrap" }}>min {tr.min}</div>
                     </div>
                     {tr.aviso && <div style={aviso}>{tr.aviso}</div>}
+                    {tr.grabacion && (
+                      <div style={{ border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "12px 14px", marginBottom: 14, background: "#fff" }}>
+                        <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: C.mutL, marginBottom: 8 }}>Antes de preguntar · pídele permiso para grabar</div>
+                        <div style={{ fontFamily: SF, fontSize: 14.5, color: C.char, lineHeight: 1.5, marginBottom: 12 }}>{CAMPO_GRABACION.guion}</div>
+                        <Label>{CAMPO_GRABACION.label}</Label>
+                        <Selector value={B[CAMPO_GRABACION.id]} opciones={OP_SINO} onPick={(v) => setBk(CAMPO_GRABACION.id, v)} />
+                        {B[CAMPO_GRABACION.id] === "si" && <div style={{ fontFamily: F, fontSize: 11.5, color: "#1E7A46", marginTop: 7 }}>{CAMPO_GRABACION.siSi}</div>}
+                        {B[CAMPO_GRABACION.id] === "no" && <div style={{ fontFamily: F, fontSize: 11.5, color: "#8a6a1e", marginTop: 7 }}>{CAMPO_GRABACION.siNo}</div>}
+                      </div>
+                    )}
                     {items.length === 0 && <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginBottom: 10 }}>Aquí no se puntúa nada.</div>}
                     {items.map((it) => (
                       <div key={it.cod}>
