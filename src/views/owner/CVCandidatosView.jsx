@@ -23,6 +23,13 @@ function telWa(v) {
   if (dig.length === 11 && /^34[67]/.test(dig)) return dig;
   return null;
 }
+// #305: teléfono puesto a mano por dirección (misma regla que candidata_telefono_guardar)
+function telManualOk(v) {
+  let d = String(v ?? "").replace(/[\s.\-()/]/g, "");
+  if (d.startsWith("00")) d = "+" + d.slice(2);
+  return d === "" || /^[6789]\d{8}$/.test(d) || /^\+[1-9]\d{7,14}$/.test(d);
+}
+const AVISO_TEL = "Escribe un móvil o fijo español de 9 cifras, o con prefijo internacional";
 const PUESTO_L = { principal: "Principal", apoyo: "Apoyo" };
 const nombrePila = (n) => { const p = String(n || "").trim().split(/\s+/)[0] || ""; return p ? p.charAt(0).toLocaleUpperCase("es") + p.slice(1).toLocaleLowerCase("es") : "hola"; };
 function fmtDiaHora(f) { if (!f) return ""; return new Date(f).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
@@ -125,6 +132,11 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
   const [hojaWa, setHojaWa] = useState(null); // "ratos" | "entrevistas" | "preguntas"
   const [huecos, setHuecos] = useState([]);
   const [adminsPor, setAdminsPor] = useState({});
+  const [nombrePorAuth, setNombrePorAuth] = useState({});
+  // #305: editar el teléfono en la ficha
+  const [telEdit, setTelEdit] = useState(false);
+  const [telVal, setTelVal] = useState("");
+  const [telErr, setTelErr] = useState("");
   const loadWa = useCallback(async () => {
     try { setWa(await sb.select("candidatos_whatsapp", "select=*&order=creado_en.asc")); } catch (e) { /* tabla sin acceso: no se muestra */ }
     try {
@@ -138,8 +150,8 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
     } catch (e) { /* sin acceso: no se muestra */ }
   }, []);
   // Nombres de quienes pueden abrir huecos, para ver de quién es cada uno
-  useEffect(() => { sb.select("usuarios", "select=id,nombre&rol=eq.admin&activo=eq.true")
-    .then((u) => setAdminsPor(Object.fromEntries((u || []).map((x) => [x.id, String(x.nombre || "").split(" ")[0]]))))
+  useEffect(() => { sb.select("usuarios", "select=id,auth_id,nombre&rol=eq.admin&activo=eq.true")
+    .then((u) => { setAdminsPor(Object.fromEntries((u || []).map((x) => [x.id, String(x.nombre || "").split(" ")[0]]))); setNombrePorAuth(Object.fromEntries((u || []).filter((x) => x.auth_id).map((x) => [x.auth_id, String(x.nombre || "").split(" ")[0]]))); })
     .catch(() => {}); }, []);
   useEffect(() => { loadWa(); sb.fn("whatsapp-candidatas", { action: "estado" }).then(setWaInfo).catch(() => setWaInfo({ recepcion_activa: false })); }, [loadWa]);
   const waPor = useMemo(() => { const m = {}; wa.forEach((x) => { (m[x.candidato_id] = m[x.candidato_id] || []).push(x); }); return m; }, [wa]);
@@ -223,7 +235,20 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
     try { await sb.update("candidatos", `id=eq.${c.id}`, { nota, actualizado_en: new Date().toISOString() }); flash("Nota guardada"); } catch (e) { flash(e.message || "Error"); }
     setBusy(false);
   };
-  const abrir = (c) => { setAbierto(c); setNota(c.nota || ""); };
+  const abrir = (c, editarTel) => { setAbierto(c); setNota(c.nota || ""); setTelEdit(!!editarTel); setTelVal(c.telefono || ""); setTelErr(""); };
+  const guardarTel = async (c) => {
+    if (!telManualOk(telVal)) { setTelErr(AVISO_TEL); return; }
+    setBusy(true); setTelErr("");
+    try {
+      const r = await sb.rpc("candidata_telefono_guardar", { p_candidato: c.id, p_telefono: telVal });
+      const cambios = { telefono: r?.telefono ?? null, telefono_manual: true, telefono_cambiado_por: r?.telefono_cambiado_por ?? null, telefono_cambiado_en: r?.telefono_cambiado_en ?? new Date().toISOString() };
+      setRows((prev) => prev.map((x) => x.id === c.id ? { ...x, ...cambios } : x));
+      setAbierto((a) => a && a.id === c.id ? { ...a, ...cambios } : a);
+      setTelEdit(false);
+      flash(cambios.telefono ? "Teléfono guardado" : "Teléfono quitado");
+    } catch (e) { const m = /"message":"([^"]+)"/.exec(e.message || ""); setTelErr(m ? m[1] : "No se ha podido guardar"); }
+    setBusy(false);
+  };
 
   const conteo = useMemo(() => { const m = {}; TABS.forEach(([k]) => m[k] = rows.filter(r => r.estado === k).length); return m; }, [rows]);
   // #282: pestaña WhatsApp al lado de «Interesan»: número de conversaciones y, en rojo, cuántas esperan tu decisión
@@ -255,7 +280,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
     const okWa = !!tel && !!waInfo?.recepcion_activa;
     const bWa = c.estado === "interesa" ? (v
       ? <button key="wa" onClick={(e) => { e.stopPropagation(); setConvAbierta(c.id); }} style={{ flex: full ? 1 : "none", background: "#1E7A46", color: "#fff", border: "none", borderRadius: 10, padding: full ? "11px 10px" : "8px 12px", fontFamily: F, fontSize: full ? 13.5 : 12.5, fontWeight: 700, cursor: "pointer" }}>Ver WhatsApp</button>
-      : <button key="wa" onClick={(e) => { e.stopPropagation(); if (okWa) abrirWa(c); }} disabled={busy || !okWa} title={!tel ? "Sin teléfono válido" : !waInfo?.recepcion_activa ? "Falta activar la recepción de respuestas" : ""} style={{ flex: full ? 1 : "none", background: okWa ? "#1E7A46" : "#E5DFD3", color: okWa ? "#fff" : C.mut, border: "none", borderRadius: 10, padding: full ? "11px 10px" : "8px 12px", fontFamily: F, fontSize: full ? 13.5 : 12.5, fontWeight: 700, cursor: okWa ? "pointer" : "default" }}>{!tel ? "Sin teléfono" : "WhatsApp"}</button>) : null;
+      : <button key="wa" onClick={(e) => { e.stopPropagation(); if (!tel) { if (abierto && abierto.id === c.id) { setTelVal(c.telefono || ""); setTelErr(""); setTelEdit(true); } else abrir(c, true); } else if (okWa) abrirWa(c); }} disabled={busy || (!!tel && !okWa)} title={!tel ? (c.telefono ? "El teléfono no es un móvil válido para WhatsApp: pulsa para corregirlo" : "Pulsa para escribir el teléfono") : !waInfo?.recepcion_activa ? "Falta activar la recepción de respuestas" : ""} style={{ flex: full ? 1 : "none", background: okWa ? "#1E7A46" : !tel ? "#fff" : "#E5DFD3", color: okWa ? "#fff" : !tel ? C.char : C.mut, border: !tel ? `1.5px solid ${C.brd}` : "none", borderRadius: 10, padding: full ? "11px 10px" : "8px 12px", fontFamily: F, fontSize: full ? 13.5 : 12.5, fontWeight: 700, cursor: okWa || !tel ? "pointer" : "default" }}>{!tel ? (c.telefono ? "Corregir teléfono" : "Añadir teléfono") : "WhatsApp"}</button>) : null;
     return <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       {bWa}
       {c.estado !== "interesa" && b("#E7F3EC", "#1E7A46", "interesa", "Interesa")}
@@ -436,7 +461,25 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
             })()}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14, background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 12, padding: "11px 13px" }}>
-              {abierto.telefono && <a href={`tel:${abierto.telefono.replace(/\s/g, "")}`} style={{ fontFamily: F, fontSize: 13.5, color: C.blu, textDecoration: "none" }}>📞 {abierto.telefono}</a>}
+              {telEdit ? (
+                <div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input autoFocus type="tel" inputMode="tel" value={telVal} onChange={(e) => { setTelVal(e.target.value); setTelErr(""); }} onKeyDown={(e) => { if (e.key === "Enter") guardarTel(abierto); }} placeholder="Ej.: 612 345 678 o +44…" style={{ flex: 1, minWidth: 0, fontFamily: F, fontSize: 15, padding: "9px 11px", borderRadius: 10, border: `1.5px solid ${telErr ? "#B23A2C" : C.brd}`, background: "#fff", color: C.char }} />
+                    <button onClick={() => guardarTel(abierto)} disabled={busy} style={{ background: C.char, color: C.gold, border: "none", borderRadius: 10, padding: "10px 14px", fontFamily: F, fontSize: 13.5, fontWeight: 700, cursor: "pointer" }}>Guardar</button>
+                    <button onClick={() => { setTelEdit(false); setTelErr(""); setTelVal(abierto.telefono || ""); }} disabled={busy} style={{ background: "none", border: "none", color: C.mut, fontFamily: F, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "10px 4px" }}>Cancelar</button>
+                  </div>
+                  {telErr && <div style={{ fontFamily: F, fontSize: 12.5, color: "#B23A2C", marginTop: 6 }}>{telErr}</div>}
+                  <div style={{ fontFamily: F, fontSize: 11.5, color: C.mutL, marginTop: 5 }}>Déjalo vacío y guarda para quitarlo. No se avisa a la candidata.</div>
+                </div>
+              ) : abierto.telefono ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <a href={`tel:${abierto.telefono.replace(/\s/g, "")}`} style={{ fontFamily: F, fontSize: 13.5, color: C.blu, textDecoration: "none" }}>📞 {abierto.telefono}</a>
+                  <button onClick={() => { setTelVal(abierto.telefono || ""); setTelErr(""); setTelEdit(true); }} title="Corregir el teléfono" aria-label="Corregir el teléfono" style={{ background: "none", border: "none", cursor: "pointer", fontSize: 14, padding: "2px 4px", color: C.mut }}>✏️</button>
+                </div>
+              ) : (
+                <button onClick={() => { setTelVal(""); setTelErr(""); setTelEdit(true); }} style={{ alignSelf: "flex-start", background: "#fff", color: C.char, border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "8px 12px", fontFamily: F, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>📞 Añadir teléfono</button>
+              )}
+              {abierto.telefono_manual && !telEdit && abierto.telefono_cambiado_en && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mutL }}>Teléfono {abierto.telefono ? "puesto" : "quitado"} a mano{nombrePorAuth[abierto.telefono_cambiado_por] ? ` por ${nombrePorAuth[abierto.telefono_cambiado_por]}` : ""} · {fmtF(abierto.telefono_cambiado_en)}</div>}
               {abierto.email && <a href={`mailto:${abierto.email}`} style={{ fontFamily: F, fontSize: 13.5, color: C.blu, textDecoration: "none", wordBreak: "break-all" }}>✉️ {abierto.email}</a>}
             </div>
 
