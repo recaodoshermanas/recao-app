@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { F, SF, C } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
 import {
-  PUESTOS, ELIMINATORIOS, INFORMATIVOS, EXP_OPCIONES, TRANSPORTE_OPCIONES, CAMPO_LLAMADA,
+  PUESTOS, ELIMINATORIOS, INFORMATIVOS, EXP_OPCIONES, TRANSPORTE_OPCIONES, CAMPO_LLAMADA, parteADesdeWhatsApp,
   ESCALA_B, TRAMOS, ITEMS, CAMPO_PERFIL, PLANTILLA_ACTUAL, PLANTILLA_ANTERIOR, RESULTADO_L,
   calcularEvaluacion, resultadoGuardado, esPlantillaAnterior, comps, aplica,
 } from "../../lib/evaluacionCandidatas.js";
@@ -135,11 +135,19 @@ const box = { background: "#fff", border: `1px solid ${C.brdL}`, borderRadius: 1
 const secTit = { fontFamily: SF, fontSize: 17, color: C.char, margin: "18px 2px 10px" };
 const ta = { width: "100%", boxSizing: "border-box", border: `1.5px solid ${C.brd}`, borderRadius: 10, padding: "9px 11px", fontFamily: F, fontSize: 13.5, color: C.char, outline: "none", resize: "vertical" };
 
-export function EvaluacionSheet({ candidato, evaluacion, currentUser, onClose, onSaved, onContratar }) {
+export function EvaluacionSheet({ candidato, evaluacion, conversacion, currentUser, onClose, onSaved, onContratar }) {
   const ev0 = evaluacion || {};
+  // Lo que ya contestó por WhatsApp entra solo, sin volver a marcarlo a mano
+  const wa = useMemo(() => parteADesdeWhatsApp(conversacion?.respuestas), [conversacion]);
   const anterior = esPlantillaAnterior(evaluacion);
   const [puesto, setPuesto] = useState(ev0.puesto || null);
-  const [A, setA] = useState(ev0.parte_a || {});
+  const [A, setA] = useState(() => {
+    const guardada = ev0.parte_a || {};
+    const sug = parteADesdeWhatsApp(conversacion?.respuestas).sug;
+    const out = { ...guardada };
+    for (const k of Object.keys(sug)) if (out[k] == null || out[k] === "") out[k] = sug[k];
+    return out;
+  });
   const [B, setB] = useState(anterior ? {} : (ev0.parte_b || {}));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -228,6 +236,7 @@ export function EvaluacionSheet({ candidato, evaluacion, currentUser, onClose, o
                   <div key={e.id} style={{ marginBottom: 12 }}>
                     <Label sub={e.ayuda}>{e.texto}</Label>
                     <Selector value={A[e.id]} opciones={OP_SINO} onPick={(v) => setAk(e.id, v)} />
+                    {wa.porque[e.id] && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 5 }}>Por WhatsApp contestó: «{wa.porque[e.id]}»{wa.sug[e.id] == null && <span style={{ color: "#8a6a1e" }}> · esto no lo decide, míralo tú</span>}</div>}
                     {A[e.id] === e.descartaSi && <div style={{ fontFamily: F, fontSize: 11.5, color: "#B23A2C", marginTop: 6 }}>⚠ Descarta: {e.motivo}</div>}
                   </div>
                 ))}
@@ -236,7 +245,8 @@ export function EvaluacionSheet({ candidato, evaluacion, currentUser, onClose, o
               <div style={box}>
                 <div style={{ fontFamily: F, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: C.mutL, marginBottom: 10 }}>Datos (no puntúan)</div>
                 <Label>{INFORMATIVOS.L3.texto}</Label>
-                <input type="date" value={A.L3 || ""} onChange={(e) => setAk("L3", e.target.value)} style={{ ...ta, marginBottom: 12 }} />
+                <input type="date" value={A.L3 || ""} onChange={(e) => setAk("L3", e.target.value)} style={{ ...ta, marginBottom: wa.porque.L3 ? 4 : 12 }} />
+                {wa.porque.L3 && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginBottom: 12 }}>Por WhatsApp contestó: «{wa.porque.L3}»{wa.sug.L3 == null && <span style={{ color: "#8a6a1e" }}> · pon tú la fecha</span>}</div>}
                 {puesto === "apoyo" && (
                   <div style={{ marginBottom: 12 }}>
                     <Label>{INFORMATIVOS.L5.texto}</Label>
@@ -260,6 +270,7 @@ export function EvaluacionSheet({ candidato, evaluacion, currentUser, onClose, o
                 <div style={{ height: 12 }} />
                 <Label>Transporte <span style={{ color: C.mutL }}>(× 1)</span></Label>
                 <Selector cols={1} value={A.transporte} opciones={TRANSPORTE_OPCIONES.map((o) => ({ v: o.v, label: `${o.v} · ${o.label}`, small: true }))} onPick={(v) => setAk("transporte", v)} />
+                {wa.porque.L2 && <div style={{ fontFamily: F, fontSize: 11.5, color: C.mut, marginTop: 5 }}>Por WhatsApp contestó: «{wa.porque.L2}»</div>}
               </div>
 
               {/* ---------- PARTE B ---------- */}

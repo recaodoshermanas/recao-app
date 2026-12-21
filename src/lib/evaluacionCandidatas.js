@@ -273,3 +273,44 @@ export const PLANTILLA_ANTERIOR = {
     ] },
   ],
 };
+
+// ---------- Parte A rellenada desde el cuestionario de WhatsApp ----------
+// Lo que la candidata ya contestó por WhatsApp no hay que volver a marcarlo a mano. Solo se
+// rellena lo que no admite interpretación: un eliminatorio mal puesto descarta a una persona.
+// Lo dudoso («transporte público», «me traen», «algo para unos meses», «todavía no lo sé») se
+// deja en blanco y la respuesta se enseña al lado, para decidirlo de un vistazo.
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+export function parteADesdeWhatsApp(respuestas) {
+  const rs = Array.isArray(respuestas) ? respuestas : [];
+  const sug = {};      // campo → valor sugerido
+  const porque = {};   // campo → qué contestó ella
+  const hoy = new Date();
+  const enDias = (n) => { const d = new Date(hoy); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
+
+  for (const r of rs) {
+    const t = norm(r?.respuesta);
+    if (!t) continue;
+
+    // Turnos rotativos y fines de semana → L1
+    if (t.includes("sin problema")) { sug.L1 = "si"; porque.L1 = r.respuesta; }
+    else if (t.includes("solo mananas") || t.includes("solo tardes") || t.includes("fines de semana no")) { sug.L1 = "no"; porque.L1 = r.respuesta; }
+
+    // Cómo llega → L2 y transporte. El transporte público no se da por bueno solo:
+    // en el turno principal hay que entrar a las 7:00 y puede no haber servicio.
+    if (t.includes("coche") || t.includes("moto") || t.includes("vivo al lado")) { sug.L2 = "si"; porque.L2 = r.respuesta; sug.transporte = 2; }
+    else if (t.includes("transporte publico")) { porque.L2 = r.respuesta; sug.transporte = 1; }
+    else if (t.includes("me traen")) { porque.L2 = r.respuesta; }
+
+    // Si está trabajando → fecha de incorporación
+    if (t.includes("puedo empezar ya")) { sug.L3 = enDias(0); porque.L3 = r.respuesta; }
+    else if (t.includes("jornada completa")) { sug.L3 = enDias(15); porque.L3 = r.respuesta; }
+    else if (t.includes("tiempo parcial")) { porque.L3 = r.respuesta; }
+
+    // Qué busca → L4. Solo «algo estable» es concluyente: «unos meses» puede ser por estudios,
+    // no por estar buscando trabajo de otra profesión.
+    if (t.includes("estable")) { sug.L4 = "no"; porque.L4 = r.respuesta; }
+    else if (t.includes("unos meses") || t.includes("todavia no lo se")) { porque.L4 = r.respuesta; }
+  }
+  return { sug, porque, hubo: rs.length > 0 };
+}

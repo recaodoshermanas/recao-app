@@ -550,6 +550,7 @@ export function CVCandidatosView({ currentUser, abrirId, pestanaExtra, pestanasE
         <EvaluacionSheet
           candidato={evaluando}
           evaluacion={evalsById[evaluando.id] || null}
+          conversacion={convPor[evaluando.id] || null}
           currentUser={currentUser}
           onClose={() => setEvaluando(null)}
           onSaved={loadEvals}
