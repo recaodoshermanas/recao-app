@@ -20,12 +20,12 @@ const APARTADOS = [
   ["eventuales", "Eventuales", "Turnos ya terminados de las eventuales: horas reales × precio."],
   ["horas_extras", "Horas extras", "Horas extras apuntadas, cuando termina el turno de ese día."],
   ["festivos", "Plus de festivos", "37,50 € por un turno de 8 h; si es más corto, la parte proporcional redondeada al euro."],
-  ["plus", "Plus del mes", "Sale el día 3 del mes siguiente (cuando han terminado las 48 horas de alegación del mes), con lo que calcula Equipo → Plus del mes."],
+  ["plus", "Plus del mes", "Sale el día 3 del mes siguiente (cuando han terminado las 48 horas de alegación del mes), con lo que calcula Equipo → Plus del mes. Si dirección pone el plus a mano (o «sin plus») a una trabajadora, el automático de ese mes no le entra; si se quita, vuelve."],
   ["formacion", "Formación", "Sesiones de formación ya pasadas: horas × 6 € (6 h por defecto; con hora de inicio y fin, que se ponen en Horarios). No cuentan como día trabajado."],
   ["otros", "Otros extras", "Lista fija (como Pedidos) y extras puntuales."],
 ];
 const kPersona = (l) => l.trabajadora_id || `n:${l.nombre}`;
-const ACC = { quitar: "quitó", deshacer: "volvió a poner", importe: "cambió el importe de", anadir: "añadió", fijo_anadir: "añadió a la lista fija", fijo_importe: "cambió en la lista fija", fijo_baja: "dio de baja en la lista fija" };
+const ACC = { quitar: "quitó", deshacer: "volvió a poner", importe: "cambió el importe de", anadir: "añadió", fijo_anadir: "añadió a la lista fija", fijo_importe: "cambió en la lista fija", fijo_baja: "dio de baja en la lista fija", plus_mano: "puso a mano el plus del mes", plus_marcar: "marcó como plus del mes", plus_desmarcar: "desmarcó como plus del mes", sin_plus: "puso sin plus automático", sin_plus_quitar: "quitó «sin plus» (vuelve el automático)" };
 
 function Importe({ valor, onGuardar, busy }) {
   const [v, setV] = useState(null);
@@ -62,6 +62,41 @@ function FormExtra({ d, titulo, onGuardar, onCerrar, busy }) {
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button type="button" onClick={onCerrar} style={{ ...btnTxt, color: C.mut }}>Cancelar</button>
         <button type="button" disabled={busy || !(otra ? f.nombre.trim() : f.trabajadora_id) || !f.concepto.trim() || !(x > 0)} onClick={async () => { if (await onGuardar({ trabajadora_id: otra ? null : f.trabajadora_id, nombre: otra ? f.nombre.trim() : null, concepto: f.concepto.trim(), importe: x })) onCerrar(); }} style={{ ...btnL, background: C.char, color: C.gold, borderColor: C.char }}>Añadir</button>
+      </div>
+    </div>
+  );
+}
+
+// #304: plus del mes a mano (manda sobre el automático) o «sin plus este mes»
+function FormPlus({ d, onGuardar, onCerrar, busy }) {
+  const [f, setF] = useState({ trabajadora_id: "", modo: "mano", concepto: "", importe: "", motivo: "" });
+  const x = numero(f.importe);
+  const ok = f.trabajadora_id && (f.modo === "sin" || x > 0);
+  return (
+    <div style={{ background: "#F7F2E9", borderRadius: 12, padding: 12, margin: "8px 0" }}>
+      <div style={{ fontFamily: F, fontSize: 13, fontWeight: 700, color: C.char, marginBottom: 4 }}>Plus del mes a mano</div>
+      <div style={{ fontFamily: F, fontSize: 12, color: C.mut, marginBottom: 8, lineHeight: 1.4 }}>Solo para esta trabajadora y este mes: el plus automático no le entra. Si luego quitas esta línea, vuelve el automático.</div>
+      <label style={lbl}>Trabajadora</label>
+      <select value={f.trabajadora_id} onChange={(e) => setF({ ...f, trabajadora_id: e.target.value })} style={{ ...inp, marginBottom: 8 }}>
+        <option value="">Elegir…</option>
+        {d.trabajadoras.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+      </select>
+      <div style={{ display: "flex", gap: 14, fontFamily: F, fontSize: 13, color: C.char, marginBottom: 8, flexWrap: "wrap" }}>
+        <label><input type="radio" checked={f.modo === "mano"} onChange={() => setF({ ...f, modo: "mano" })} /> Poner el importe a mano</label>
+        <label><input type="radio" checked={f.modo === "sin"} onChange={() => setF({ ...f, modo: "sin" })} /> Sin plus este mes</label>
+      </div>
+      {f.modo === "mano" ? (
+        <div style={{ display: "flex", gap: 8 }}>
+          <input value={f.concepto} maxLength={160} onChange={(e) => setF({ ...f, concepto: e.target.value })} placeholder="Cómo se ha calculado (opcional)" style={{ ...inp, flex: 2, marginBottom: 8 }} />
+          <input inputMode="decimal" value={f.importe} onChange={(e) => setF({ ...f, importe: e.target.value })} placeholder="0,00 €" style={{ ...inp, flex: 1, marginBottom: 8 }} />
+        </div>
+      ) : (
+        <input value={f.motivo} maxLength={160} onChange={(e) => setF({ ...f, motivo: e.target.value })} placeholder="Motivo (opcional; p. ej. ya no trabaja fija)" style={{ ...inp, marginBottom: 8 }} />
+      )}
+      {f.modo === "mano" && f.importe && !(x > 0) && <div style={{ fontFamily: F, fontSize: 12.5, color: ROJO, marginBottom: 8 }}>Importe mayor que 0, con 2 decimales como mucho.</div>}
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <button type="button" onClick={onCerrar} style={{ ...btnTxt, color: C.mut }}>Cancelar</button>
+        <button type="button" disabled={busy || !ok} onClick={async () => { if (await onGuardar(f.modo === "sin" ? { accion: "sin_plus", trabajadora_id: f.trabajadora_id, motivo: f.motivo.trim() } : { accion: "plus_mano", trabajadora_id: f.trabajadora_id, concepto: f.concepto.trim(), importe: x })) onCerrar(); }} style={{ ...btnL, background: C.char, color: C.gold, borderColor: C.char }}>Guardar</button>
       </div>
     </div>
   );
@@ -122,12 +157,17 @@ export function ExtrasSobres({ mes, contado = null, onCambio }) {
                       <span style={{ flex: 1, minWidth: 0, color: C.mut, textDecoration: l.quitado ? "line-through" : "none", overflowWrap: "anywhere" }}>
                         {l.concepto}{l.origen === "puntual" ? " · solo este mes" : l.importe_fijo != null && Number(l.importe) !== Number(l.importe_fijo) ? ` · fijo ${fmt2(Number(l.importe_fijo))}` : ""}
                       </span>
-                      {l.origen === "auto"
+                      {l.origen === "sin_plus"
+                        ? <span style={{ fontWeight: 600, color: C.char, whiteSpace: "nowrap" }}>{fmt2(0)}</span>
+                        : l.origen === "auto"
                         ? <span style={{ fontWeight: 600, color: C.char, whiteSpace: "nowrap" }} title="Sale sola: se corrige cambiando su origen">{fmt2(Number(l.importe))}</span>
                         : l.quitado ? <span style={{ fontWeight: 700, color: C.mut, textDecoration: "line-through" }}>{fmt2(Number(l.importe))}</span> : <Importe valor={l.importe} busy={busy} onGuardar={(x) => accion({ accion: "importe", clave: l.clave, importe: x })} />}
                       {l.origen !== "auto" && (l.quitado
                         ? <button type="button" disabled={busy} onClick={() => accion({ accion: "deshacer", clave: l.clave })} style={{ ...btnTxt, color: C.char }}>Deshacer</button>
-                        : <button type="button" disabled={busy} onClick={() => accion({ accion: "quitar", clave: l.clave })} title="Solo este mes" style={{ ...btnTxt, color: ROJO }}>Quitar</button>)}
+                        : <button type="button" disabled={busy} onClick={() => accion({ accion: "quitar", clave: l.clave })} title={ap === "plus" ? "Solo este mes: vuelve a entrar el plus automático" : "Solo este mes"} style={{ ...btnTxt, color: ROJO }}>Quitar</button>)}
+                      {l.origen === "puntual" && !l.quitado && l.trabajadora_id && (ap === "plus"
+                        ? <button type="button" disabled={busy} onClick={() => accion({ accion: "plus_desmarcar", clave: l.clave })} title="Pasa a «Otros extras» y vuelve a entrar el plus automático" style={{ ...btnTxt, color: C.mut }}>No es el plus</button>
+                        : <button type="button" disabled={busy} onClick={() => accion({ accion: "plus_marcar", clave: l.clave })} title="Este extra es el plus del mes: el automático no entra para esta trabajadora" style={{ ...btnTxt, color: C.char }}>Es el plus del mes</button>)}
                     </div>
                   ))}
                 </div>
@@ -151,10 +191,12 @@ export function ExtrasSobres({ mes, contado = null, onCambio }) {
       {d.contado != null && <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", fontFamily: F, fontSize: 14, fontWeight: 700, color: C.char }}><span>Queda en efectivo tras pagar extras</span><span>{fmt2(Number(d.queda))}</span></div>}
       {msg && <div role="alert" style={{ fontFamily: F, fontSize: 13, color: ROJO, margin: "6px 0" }}>{msg}</div>}
 
+      {form === "plus" && <FormPlus d={d} busy={busy} onCerrar={() => setForm(null)} onGuardar={accion} />}
       {form === "puntual" && <FormExtra d={d} titulo="Extra solo para este mes" busy={busy} onCerrar={() => setForm(null)} onGuardar={(x) => accion({ accion: "anadir", ...x })} />}
       {!antes && !form && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
           <button type="button" onClick={() => setForm("puntual")} style={btnL}>+ Añadir extra</button>
+          <button type="button" onClick={() => setForm("plus")} style={btnL}>+ Plus del mes a mano</button>
           <button type="button" onClick={() => setLista(!lista)} style={{ ...btnL, background: lista ? "#F4EFE6" : "#fff" }}>{lista ? "Cerrar lista fija" : "Editar lista fija"}</button>
         </div>
       )}
