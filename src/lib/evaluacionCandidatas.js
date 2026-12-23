@@ -52,7 +52,7 @@ export const PLANTILLA_ACTUAL = 2;
 export const ESCALA_B = "1 = justo lo que no queremos · 2 = floja, general o sin ejemplo · 3 = buena, con criterio · 4 = excelente, con iniciativa propia";
 
 export const AVISO_EJERCICIOS = "No se puntúa si lo hace bien, se puntúa cómo aprende: cuántas veces hay que repetirle lo mismo, si pregunta, si se da cuenta sola de que se ha equivocado, y sobre todo si mejora del primer intento al último.";
-export const AVISO_COMPANERA = "Las pone la trabajadora que le enseñó la paquetería y la vio en la caja con clientes. Si fueron dos, la media.";
+export const AVISO_COMPANERA = "Las pone la trabajadora que la vio en la caja con clientes. Si fueron dos, la media. Ojo: con la paquetería fuera, es lo único en lo que la ha visto trabajar.";
 
 export const CAMPO_PERFIL = {
   id: "perfil",
@@ -104,11 +104,10 @@ export const TRAMOS = [
   { id: "movil", label: "El móvil", min: "7-12", items: ["E1"] },
   { id: "preguntas", label: "Las nueve preguntas", min: "12-30", grabacion: true, items: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"] },
   { id: "caja", label: "La caja", min: "30-39", items: ["C"], aviso: AVISO_EJERCICIOS },
-  { id: "paqueteria", label: "La paquetería", min: "39-44", items: ["K"] },
-  // 21-12-2026, dirección: fuera el hueco y la balda. La entrevista baja de 60 a 53 minutos.
-  // Sus ítems (H y B) siguen definidos abajo por si se quieren recuperar.
-  { id: "explicamelo", label: "Explícamelo", min: "44-47", items: ["X"] },
-  { id: "cierre", label: "Cierre", min: "47-53", items: ["P8", "T", "Wt", "We"], avisoAntes: { Wt: AVISO_COMPANERA }, perfil: true },
+  // 21-12-2026: fuera el hueco y la balda. 23-12-2026: fuera también la paquetería y el
+  // explícamelo. Queda entrevista de 45 minutos: preguntas, el móvil y la caja. Los ítems que
+  // salieron (H, B, K, X) siguen definidos abajo por si se quieren recuperar.
+  { id: "cierre", label: "Cierre", min: "39-45", items: ["P8", "T", "Wt", "We"], avisoAntes: { Wt: AVISO_COMPANERA }, perfil: true },
 ];
 
 // Competencias: media de sus notas × peso. Autonomía solo en principal.
@@ -117,15 +116,15 @@ export const COMPETENCIAS = [
   { id: "proactividad", label: "Proactividad", notas: ["Q5", "Q7"], peso: 3, filtroActitud: true },
   { id: "trato", label: "Trato al público", notas: ["Q2", "T", "Wt"], peso: 3, filtroActitud: true },
   { id: "equipo", label: "Trabajo en equipo", notas: ["Q8", "We"], peso: 3, filtroActitud: true },
-  { id: "tecnologia", label: "Agilidad con la tecnología", notas: ["E1", "C", "K"], peso: 2 },
-  { id: "aprendizaje", label: "Capacidad de aprendizaje", notas: ["Q6", "X"], peso: 2 },
+  { id: "tecnologia", label: "Agilidad con la tecnología", notas: ["E1", "C"], peso: 2 },
+  { id: "aprendizaje", label: "Capacidad de aprendizaje", notas: ["Q6"], peso: 2 },
   { id: "fiabilidad", label: "Fiabilidad", notas: ["Q9"], peso: 2 },
   { id: "compromiso", label: "Compromiso con el sector", notas: ["Q1"], peso: 2 },
   { id: "autonomia", label: "Autonomía", notas: ["P8"], peso: 2, soloPrincipal: true },
 ];
 export const UMBRAL_ACTITUD = 2;
 // Desempate: mejor suma de ejercicios; si sigue, mejor experiencia.
-export const EJERCICIOS_DESEMPATE = ["C", "K", "X"];
+export const EJERCICIOS_DESEMPATE = ["C"];
 
 export const UMBRALES = [
   { min: 75, id: "a_contratar", label: "A contratar", fg: "#1E7A46", bg: "#E7F3EC" },
