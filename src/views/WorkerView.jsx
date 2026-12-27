@@ -42,6 +42,7 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
   const [nota, setNota] = useState("");
   const [numero, setNumero] = useState(""); // #50: número de factura (doc_numero)
   const [modoPago, setModoPago] = useState({}); // proveedor → transferencia | domiciliacion
+  const [domic, setDomic] = useState({}); // #309: proveedores marcados por dirección como domiciliados
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [isNewProv, setIsNewProv] = useState(false);
@@ -59,7 +60,7 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
 
   useEffect(() => {
     sb.rpc("facturas_proveedores_lista").then((r) => setLista(Array.isArray(r) ? r : null)).catch(() => setLista(null));
-    sb.select("proveedor_pago_defecto", "select=nombre,pago,modo").then((r) => { setPagoDefecto(Object.fromEntries((r || []).map((x) => [claveProv(x.nombre), x.pago]))); setModoPago(Object.fromEntries((r || []).map((x) => [claveProv(x.nombre), x.modo]))); }).catch(() => {});
+    sb.select("proveedor_pago_defecto", "select=nombre,pago,modo,domiciliado").then((r) => { setDomic(Object.fromEntries((r || []).filter((x) => x.domiciliado).map((x) => [claveProv(x.nombre), true]))); setPagoDefecto(Object.fromEntries((r || []).map((x) => [claveProv(x.nombre), x.pago]))); setModoPago(Object.fromEntries((r || []).map((x) => [claveProv(x.nombre), x.modo]))); }).catch(() => {});
     if (isAdmin) sb.select("usuarios", "select=id,nombre").then((r) => setNombres(Object.fromEntries((r || []).map((u) => [u.id, (u.nombre || "").split(" ")[0]])))).catch(() => {});
   }, [isAdmin]);
 
@@ -223,6 +224,7 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
                         {f.turno && <span style={{ textTransform: "capitalize" }}>· {f.turno}{isAdmin && f.trabajadora_id && nombres[f.trabajadora_id] ? ` (${nombres[f.trabajadora_id]})` : ""}</span>}
                         {f.recepcion_id && <span style={{ fontSize: "11px", fontWeight: 600, padding: "1px 7px", borderRadius: "999px", background: "#F0ECE2", color: "#5E5444" }}>Recepción</span>}
                         {f.tipo_pago && <span style={{ fontSize: "11px", fontWeight: 600, padding: "1px 7px", borderRadius: "999px", background: (ESTILO_PAGO[f.tipo_pago] || ESTILO_PAGO.efectivo)[0], color: (ESTILO_PAGO[f.tipo_pago] || ESTILO_PAGO.efectivo)[1] }}>{etiquetaPago(f.tipo_pago)}</span>}
+                        {domic[claveProv(f.proveedor)] && pagoNorm(f.tipo_pago) === "banco" && <span style={{ fontSize: "11px", fontWeight: 700, padding: "1px 7px", borderRadius: "999px", background: "#E3EDFA", color: "#1F4E8C" }}>Domiciliada · no hay que pagar, lo cobra el banco</span>}
                         {f.doc_numero && <span>· {f.doc_numero}</span>}
                         {f.doc_numero && f.recepcion_id && /^[A-Z0-9]{3}\d{6}(-\d+)?$/.test(f.doc_numero) && <span style={{ fontSize: "11px", fontWeight: 600, padding: "1px 7px", borderRadius: "999px", background: "#F0ECE2", color: "#5E5444" }}>código interno</span>}
                         {f.importe_provisional && <span title="Importe calculado con el archivo .EUR: se ajusta con el total del PDF cuando llegue" style={{ fontSize: "11px", fontWeight: 600, padding: "1px 7px", borderRadius: "999px", background: "#F0ECE2", color: "#5E5444" }}>importe provisional</span>}
@@ -280,7 +282,8 @@ export function WorkerView({ facturas, proveedores, onReload, user, panel = fals
             })}
           </div>
           {tipoPago === "efectivo_sobres" && <div style={{ fontFamily: F, fontSize: "12.5px", color: "#5A3A7A", background: "#F3EDF8", borderRadius: "10px", padding: "9px 12px", marginBottom: "16px", lineHeight: 1.4 }}>Compra suelta o reparación pagada con el efectivo de los sobres: sale sola en Finanzas → Efectivo de sobres.</div>}
-          {tipoPago === "banco" && <div style={{ fontFamily: F, fontSize: "12.5px", color: "#1F6262", background: "#E6F2F2", borderRadius: "10px", padding: "9px 12px", marginBottom: "16px", lineHeight: 1.4 }}>Se paga desde el banco (transferencia o domiciliación): no sale dinero de la tienda.</div>}
+          {tipoPago === "banco" && domic[claveProv(proveedor)] ? <div style={{ fontFamily: F, fontSize: "12.5px", fontWeight: 700, color: "#1F4E8C", background: "#E3EDFA", borderRadius: "10px", padding: "9px 12px", marginBottom: "16px", lineHeight: 1.4 }}>Domiciliada · no hay que pagar, lo cobra el banco.</div>
+            : tipoPago === "banco" && <div style={{ fontFamily: F, fontSize: "12.5px", color: "#1F6262", background: "#E6F2F2", borderRadius: "10px", padding: "9px 12px", marginBottom: "16px", lineHeight: 1.4 }}>Se paga desde el banco (transferencia o domiciliación): no sale dinero de la tienda.</div>}
           {tipoPago === "caja_fuerte" && <div style={{ fontFamily: F, fontSize: "12.5px", color: "#6A4A08", background: "#FBF0DA", borderRadius: "10px", padding: "9px 12px", marginBottom: "16px", lineHeight: 1.4 }}>Este dinero sale de la caja fuerte: no sale de la caja registradora ni va al sobre del cierre.</div>}
           {!editId && <div style={{ fontFamily: F, fontSize: "11.5px", color: C.mut, marginTop: "-8px", marginBottom: "16px" }}>El turno se apunta solo por la hora a la que la guardas.</div>}
           <label style={lbl}>Fecha</label>

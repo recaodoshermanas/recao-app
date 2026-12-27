@@ -96,6 +96,7 @@
 .cf-vacio { display: grid; gap: 4px; background: var(--bg-2, #F6F1E8); border-radius: 12px; padding: 14px 16px; font-size: 13.5px; color: var(--text-2); margin-bottom: 12px; }
 .cf-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-right: 4px; }
 .cf-chip.in { background: #EAF4EE; color: #1E6B3C; }
+.cf-chip.sal { background: #E4ECF7; color: #1F4775; }
 .cf-chip.out { background: #F3E9D6; color: #6A4A08; }
 .cf-movs td.up { color: var(--up); }
 .cf-previa { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; background: var(--bg-2, #F6F1E8); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; margin-top: 6px; }

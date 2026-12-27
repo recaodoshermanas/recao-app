@@ -1,5 +1,5 @@
 // Finanzas → Caja: cuadro «Caja fuerte» (solicitud #11). Dinero de dirección en la tienda para pagar a proveedores:
-// saldo = recargas apuntadas − facturas pagadas con «Caja fuerte». Solo dirección.
+// saldo = recargas apuntadas − salidas a los sobres (#310) − pagos con «Caja fuerte». Solo dirección.
 // #84: antes cada recarga decía de dónde salía el dinero. #118: ahora sale siempre de Efectivo de sobres; las retiradas del banco entran solas en Efectivo y se enlazan con la recarga.
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "../../src/lib/supabase.js";
@@ -14,6 +14,7 @@ export function CajaFuerte() {
   const [d, setD] = useState(null);
   const [fallo, setFallo] = useState(false);
   const [nueva, setNueva] = useState(false);
+  const [sacar, setSacar] = useState(false);
   const [verTodo, setVerTodo] = useState(false);
   const cargar = useCallback(async () => {
     try { setD(await sb.rpc("caja_fuerte_estado")); setFallo(false); } catch (e) { setFallo(true); }
@@ -26,6 +27,10 @@ export function CajaFuerte() {
     if (!window.confirm(`¿Quitar la recarga de ${eur(m.importe, 2)} del ${fechaCorta(m.fecha)}? El saldo bajará esa cantidad${deSobres ? " y se quitará también su salida en Efectivo de sobres" : ""}.`)) return;
     try { setD(await sb.rpc("caja_fuerte_recarga_quitar", { p_id: Number(m.id) })); avisar("Recarga quitada"); avisarCambioEfectivo(); }
     catch (e) { avisar("No se ha podido quitar", "mal"); }
+  };
+
+  const anularSalida = (m) => {
+    if (window.confirm(`¿Anular la salida de ${eur(-m.importe, 2)} del ${fechaCorta(m.fecha)}? La caja fuerte subirá esa cantidad y Efectivo de sobres bajará lo mismo.`)) accion("caja_fuerte_salida_anular", { p_id: Number(String(m.id).slice(1)) }, "Salida anulada");
   };
 
   if (fallo) return <><EfectivoVivo /><div className="card cf"><h2>Caja fuerte</h2><p className="empty">No se ha podido cargar la caja fuerte.</p></div></>;
@@ -46,7 +51,10 @@ export function CajaFuerte() {
     <div className="card cf">
       <div className="head">
         <div><h2>Caja fuerte</h2><p className="sub">Dinero de dirección en la tienda para pagar a proveedores. No es efectivo de la caja registradora.</p></div>
-        <button className="btn-p" onClick={() => setNueva(true)}>Añadir dinero a caja</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {empezado && <button className="btn-l" onClick={() => setSacar(true)}>Sacar dinero</button>}
+          <button className="btn-p" onClick={() => setNueva(true)}>Añadir dinero a caja</button>
+        </div>
       </div>
       {!empezado ? (
         <div className="cf-vacio">
@@ -62,6 +70,7 @@ export function CajaFuerte() {
             <div className={`cf-saldo${saldo < 0 ? " neg" : saldo < minimo ? " bajo" : ""}`}><small>Queda en la caja fuerte</small><b>{eur(saldo, 2)}</b></div>
             <div><small>Total metido</small><b>{eur(d.metido, 2)}</b></div>
             <div><small>Pagado a proveedores</small><b>{eur(d.pagado, 2)}</b></div>
+            {Number(d.sacado) > 0 && <div><small>Sacado a los sobres</small><b>{eur(d.sacado, 2)}</b></div>}
             <div><small>Última recarga</small><b>{d.ultima ? eur(d.ultima.importe, 2) : "–"}</b>{d.ultima && <span>{fechaCorta(d.ultima.fecha)}</span>}</div>
           </div>
         </>
@@ -91,7 +100,8 @@ export function CajaFuerte() {
               {visibles.map((m) => (
                 <tr key={`${m.tipo}-${m.id}`}>
                   <td>{fechaCorta(m.fecha)}</td>
-                  <td>{m.tipo === "recarga" ? <span className="cf-chip in">Recarga</span> : <span className="cf-chip out">Pago</span>} {m.concepto}
+                  <td>{m.tipo === "recarga" ? <span className="cf-chip in">Recarga</span> : m.tipo === "salida" ? <span className="cf-chip sal">Salida</span> : <span className="cf-chip out">Pago</span>} {m.concepto}
+                    {m.tipo === "salida" && <span className="pf">A: Efectivo de sobres · no es un gasto</span>}
                     {m.tipo === "recarga" && <span className="pf">{[
                       "De: Efectivo de sobres",
                       m.pend && `Pendiente del banco (${m.pend}): la retirada aún no ha llegado`,
@@ -100,7 +110,7 @@ export function CajaFuerte() {
                   <td>{m.quien || "—"}</td>
                   <td className={`r b ${Number(m.importe) < 0 ? "down" : "up"}`}>{Number(m.importe) > 0 ? "+" : ""}{eur(m.importe, 2)}</td>
                   <td className={`r ${Number(m.saldo_tras) < 0 ? "down" : ""}`}>{eur(m.saldo_tras, 2)}</td>
-                  <td className="r">{m.tipo === "recarga" && m.enlace && <button className="btn-txt" onClick={() => accion("efectivo_banco_enlace_quitar", { p_recarga: Number(m.id) }, "Enlace quitado")}>Desenlazar</button>}{m.tipo === "recarga" && <button className="btn-txt peligro" onClick={() => quitar(m)}>Quitar</button>}</td>
+                  <td className="r">{m.tipo === "recarga" && m.enlace && <button className="btn-txt" onClick={() => accion("efectivo_banco_enlace_quitar", { p_recarga: Number(m.id) }, "Enlace quitado")}>Desenlazar</button>}{m.tipo === "recarga" && <button className="btn-txt peligro" onClick={() => quitar(m)}>Quitar</button>}{m.tipo === "salida" && <button className="btn-txt peligro" onClick={() => anularSalida(m)}>Anular</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -108,10 +118,47 @@ export function CajaFuerte() {
           {movs.length > 8 && <button className="btn-txt" style={{ marginTop: 10 }} onClick={() => setVerTodo(!verTodo)}>{verTodo ? "Ver menos" : `Ver los ${movs.length} movimientos`}</button>}
         </div>
       )}
+      {sacar && <NuevaSalida saldo={saldo} socio={d.socio} onClose={() => setSacar(false)} onGuardada={(r) => { setSacar(false); setD(r); avisarCambioEfectivo(); }} />}
       {nueva && <NuevaRecarga saldo={saldo} socio={d.socio} onClose={() => setNueva(false)} onGuardada={(r) => { setNueva(false); setD(r); avisarCambioEfectivo(); }} />}
     </div>
     <div style={{ marginTop: 16 }}><RetiradasBanco /></div>
     </>
+  );
+}
+
+// #310: lo contrario de una recarga. El dinero vuelve a Efectivo de sobres; no es un gasto.
+function NuevaSalida({ saldo, socio, onClose, onGuardada }) {
+  const [importe, setImporte] = useState("");
+  const [fecha, setFecha] = useState(hoyStr());
+  const [nota, setNota] = useState("");
+  const [busy, setBusy] = useState(false);
+  const x = numeroEur(importe);
+  const errores = [];
+  if (importe && !(x > 0)) errores.push("Pon un importe mayor que 0, con 2 decimales como mucho.");
+  if (x > 0 && r2(x) > r2(saldo)) errores.push(`En la caja fuerte solo hay ${eur(saldo, 2)}: no se puede sacar más.`);
+  if (fecha > hoyStr()) errores.push("La fecha no puede ser futura.");
+  if (!socio) errores.push("Solo los socios pueden mover dinero a Efectivo de sobres.");
+  const vale = x > 0 && fecha && errores.length === 0;
+  const guardar = async () => {
+    if (!vale || !nota.trim()) return;
+    setBusy(true);
+    try { const r = await sb.rpc("caja_fuerte_sacar", { p: { importe: r2(x), fecha, nota: nota.trim() } }); avisar("Salida apuntada"); onGuardada(r); }
+    catch (e) { avisar(e.message || "No se ha podido guardar", "mal"); setBusy(false); }
+  };
+  return (
+    <Panel titulo="Sacar dinero de la caja fuerte" sub="El dinero vuelve a Efectivo de sobres. No es un gasto. Si es un pago a un proveedor, no lo pongas aquí: apunta la factura con «Caja fuerte»." onClose={onClose} ancho="520px"
+      pie={<button className="btn-p" onClick={guardar} disabled={busy || !vale || !nota.trim()}>{busy ? "Guardando…" : "Guardar"}</button>}>
+      <div className="fila-campos">
+        <label className="campo">Importe (€)<input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} placeholder="50" autoFocus /></label>
+        <label className="campo">Fecha<input type="date" value={fecha} max={hoyStr()} onChange={(e) => setFecha(e.target.value)} /></label>
+      </div>
+      <label className="campo">Motivo (obligatorio)<input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder="Ej.: demasiadas monedas de 1 €" /></label>
+      {errores.map((e) => <p key={e} className="cf-alerta" style={{ marginTop: 10 }}>{e}</p>)}
+      <div className="cf-previa">
+        <span>Ahora</span><b>{eur(saldo, 2)}</b>
+        <span>Después de guardar</span><b>{vale ? eur(saldo - x, 2) : "–"}</b>
+      </div>
+    </Panel>
   );
 }
 

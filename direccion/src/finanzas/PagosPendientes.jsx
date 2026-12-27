@@ -106,6 +106,8 @@ export function PagosPendientes() {
   const [sinClas, setSinClas] = useState({ sin_clasificar: [], ignorados: [] }); // #46
   const [verIgn, setVerIgn] = useState(false);
   const [visor, setVisor] = useState(null); // #53
+  const [domic, setDomic] = useState({ esperando: [], proveedores: [] }); // #309
+  const [supeco, setSupeco] = useState([]); // #307: combinaciones de Supeco cuando hay más de una
   const [sel, setSel] = useState(() => new Set()); // #50: facturas marcadas para copiar sus números juntos
   const [prov, setProv] = useState(null); // #88: proveedor elegido en «Por proveedor»
   const marcar = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -114,6 +116,8 @@ export function PagosPendientes() {
   const cargar = useCallback(async () => {
     try { setD(await sb.rpc("pagos_datos")); setFallo(false); } catch (e) { setFallo(true); }
     try { const r = await sb.rpc("pagos_sin_clasificar"); setSinClas({ sin_clasificar: r?.sin_clasificar || [], ignorados: r?.ignorados || [] }); } catch (e) { /* el aviso es secundario */ }
+    try { const r = await sb.rpc("pagos_domiciliadas"); setDomic({ esperando: r?.esperando || [], proveedores: r?.proveedores || [] }); } catch (e) { /* secundario */ }
+    try { const r = await sb.rpc("pagos_supeco_opciones"); setSupeco(Array.isArray(r) ? r : []); } catch (e) { /* secundario */ }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -144,7 +148,7 @@ export function PagosPendientes() {
   if (!d) return <div className="card"><Cargando /></div>;
 
   const total = d.pendientes.reduce((s, x) => s + Number(x.importe), 0);
-  const nProp = d.propuestas.length;
+  const nProp = d.propuestas.length + supeco.length;
 
   return (
     <>
@@ -154,7 +158,10 @@ export function PagosPendientes() {
             <h2>Facturas pendientes de pago</h2>
             <p className="sub">Proveedores que se pagan por transferencia, desde el 1/10/2026. Se quitan solas cuando la transferencia aparece en el banco.</p>
           </div>
-          <button className="btn-l" onClick={() => setPanel({ config: true })}>Pagos fijos</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn-l" onClick={() => setPanel({ domic: true })}>Proveedores domiciliados</button>
+            <button className="btn-l" onClick={() => setPanel({ config: true })}>Pagos fijos</button>
+          </div>
         </div>
         <div style={{ display: "flex", gap: 28, flexWrap: "wrap", margin: "14px 0 6px" }}>
           <div><div className="sub">Total pendiente</div><div style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-0.01em" }}>{eur(total, 2)}</div></div>
@@ -262,10 +269,45 @@ export function PagosPendientes() {
         </div>
       )}
 
+      {tab === "pendientes" && domic.esperando.length > 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+            <h3 className="fh3" style={{ marginTop: 0 }}>Esperando cargo del banco</h3>
+            <strong>{eur(domic.esperando.reduce((s, x) => s + Number(x.importe), 0), 2)}</strong>
+          </div>
+          <p className="sub">Domiciliadas: <strong>no hay que pagarlas</strong>, las cobra el banco solo. No suman en el total pendiente. Al entrar el cargo se enlazan y pasan a pagadas; si pasan más de 15 días sin cargo, os avisa la campana.</p>
+          <div className="tabla-scroll">
+            <table className="ranking es-tabla">
+              <tbody>
+                {domic.esperando.map((p) => (
+                  <tr key={p.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{fecha(p.fecha)}
+                      <span className="pf" style={Number(p.dias) > 15 ? { color: "var(--down)", fontWeight: 700 } : undefined}>{Number(p.dias) > 0 ? `Esperando desde hace ${pideDias(Number(p.dias))}` : "Desde hoy"}</span></td>
+                    <td>{p.nombre}<span className="es-chip com" style={{ marginLeft: 8 }}>Domiciliada · no hay que pagar</span>{p.numero && <span className="pf">Nº {p.numero}</span>}<VerFoto p={p} onVer={setVisor} /></td>
+                    <td className="r b">{eur(p.importe, 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {tab === "propuestas" && (
         <div className="card" style={{ marginTop: 16 }}>
           <p className="sub">Transferencias del banco que podrían ser el pago de estas facturas pero no se quitan solas: o hay más de una opción, o no cuadran al céntimo (margen de {eur(d.margen, 2)}). Tú decides.</p>
-          {!nProp ? <p className="empty">No hay posibles pagos por confirmar.</p> : d.propuestas.map((p) => (
+          {!nProp ? <p className="empty">No hay posibles pagos por confirmar.</p> : null}
+          {supeco.map((o) => ( // #307
+            <div key={`${o.facturas.join()}-${o.movimientos.join()}`} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", margin: "12px 0", display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <div>
+                <strong>Supeco · pago de {eur(o.suma, 2)}</strong> <span className="pf">Hay más de una combinación que cuadra: elige la buena</span>
+                {o.det_facturas.map((f) => <div key={f.id}>Factura {fecha(f.fecha)} · {eur(f.importe, 2)}{f.numero && <> · <strong>Nº {f.numero}</strong></>}</div>)}
+                {o.det_movimientos.map((m) => <div key={m.id} className="pf">Transferencia {fecha(m.fecha)} · {eur(m.importe, 2)}</div>)}
+              </div>
+              <button className="btn-p" disabled={busy} onClick={() => accion("pagos_supeco_confirmar", { p_facturas: o.facturas, p_movs: o.movimientos }, "Marcado como pagado")}>Confirmar</button>
+            </div>
+          ))}
+          {d.propuestas.map((p) => (
             <div key={p.mov.id} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px", margin: "12px 0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <div><strong>Transferencia de {eur(p.mov.importe, 2)}</strong> · {fecha(p.mov.fecha)}<span className="pf">{p.mov.contraparte || p.mov.concepto}</span></div>
@@ -316,6 +358,7 @@ export function PagosPendientes() {
       {visor && <Visor recepcionId={visor.recepcion_id} titulo={`${visor.nombre}${visor.numero ? ` · Nº ${visor.numero}` : ""}`} onClose={() => setVisor(null)} />}
       {panel?.marcar && <PanelMarcar p={panel.marcar} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
       {panel?.importe && <PanelImporte p={panel.importe} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
+      {panel?.domic && <PanelDomiciliados lista={domic.proveedores} onClose={() => setPanel(null)} onCambio={(r) => { setDomic({ esperando: r?.esperando || [], proveedores: r?.proveedores || [] }); cargar(); }} />}
       {panel?.config && <PanelFijos fijos={d.fijos} onClose={() => setPanel(null)} onListo={() => { setPanel(null); cargar(); }} />}
     </>
   );
@@ -354,6 +397,29 @@ function PanelImporte({ p, onClose, onListo }) {
       pie={<button className="btn-p" disabled={busy || !(x > 0)} onClick={guardar}>{busy ? "Guardando…" : "Guardar"}</button>}>
       <label className="campo">Importe (€)<input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus /></label>
       <p className="sub">Solo cambia este pago. Para los meses siguientes, usa «Pagos fijos».</p>
+    </Panel>
+  );
+}
+
+// #309: proveedores que cobran solos del banco. Panamar, Ayala, Coca-Cola y Campofrío no salen: ya cuentan por el cargo del banco.
+function PanelDomiciliados({ lista, onClose, onCambio }) {
+  const [busy, setBusy] = useState(null);
+  const cambiar = async (p) => {
+    if (!p.domiciliado && p.modo === "transferencia" && !window.confirm(`¿${p.nombre} cobra siempre por domiciliación? Sus facturas dejarán de salir en las transferencias pendientes.`)) return;
+    setBusy(p.nombre);
+    try { onCambio(await sb.rpc("pagos_proveedor_domiciliado", { p_nombre: p.nombre, p_domiciliado: !p.domiciliado })); avisar(p.domiciliado ? `${p.nombre}: ya no está marcado` : `${p.nombre}: domiciliado`); }
+    catch (e) { avisar(msg(e), "mal"); }
+    setBusy(null);
+  };
+  return (
+    <Panel titulo="Proveedores domiciliados" sub="Marca los que cobran solos del banco. Sus facturas salen como «Domiciliada · no hay que pagar»" onClose={onClose} ancho="460px">
+      {lista.map((p) => (
+        <label key={p.nombre} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: "1px solid var(--line)", cursor: "pointer" }}>
+          <input type="checkbox" checked={!!p.domiciliado} disabled={busy !== null} onChange={() => cambiar(p)} />
+          <span style={{ flex: 1 }}>{p.nombre}<span className="pf">{p.domiciliado ? "Domiciliado: no hay que pagar" : p.modo === "transferencia" ? "Se paga por transferencia" : "Lo cobra el banco, sin marcar (no avisa si no llega el cargo)"}</span></span>
+        </label>
+      ))}
+      <p className="sub">Marca solo los que nunca se pagan por transferencia. Panamar, Ayala, Coca-Cola y Campofrío no salen aquí porque ya cuentan por el movimiento del banco.</p>
     </Panel>
   );
 }

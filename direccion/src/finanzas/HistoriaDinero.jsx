@@ -65,6 +65,7 @@ const ENTRE = [
   ["traspaso", "Traspasos entre BBVA y La Caixa", "Dinero que pasa de un banco nuestro al otro."],
   ["retirada", "Retiradas del banco a efectivo", "Dinero que se saca del banco y se guarda en sobres o caja fuerte."],
   ["caja_fuerte", "Sobres a la caja fuerte", "Dinero en efectivo que pasa de los sobres a la caja fuerte."],
+  ["caja_fuerte_salida", "Caja fuerte a los sobres", "Dinero en efectivo que se saca de la caja fuerte y vuelve a los sobres."],
 ];
 
 function Grupo({ titulo, frase, movs, firma }) {
@@ -186,7 +187,7 @@ export function HistoriaDinero() {
         <h3><span>🔁 Dinero que se ha movido entre nuestras huchas</span></h3>
         <p className="sub">No es dinero que entra ni que sale, solo cambia de sitio. Por eso no cuenta en «Entró» ni en «Salió».</p>
         {ENTRE.map(([k, t, f]) => { const g = de("entre", k); return g.length ? <Grupo key={k} titulo={t} frase={f} movs={g} firma="" /> : null; })}
-        {de("entre", "traspaso").length + de("entre", "retirada").length + de("entre", "caja_fuerte").length === 0 && <p className="empty">Este mes no ha habido movimientos entre huchas.</p>}
+        {de("entre", "traspaso").length + de("entre", "retirada").length + de("entre", "caja_fuerte").length + de("entre", "caja_fuerte_salida").length === 0 && <p className="empty">Este mes no ha habido movimientos entre huchas.</p>}
       </div>
 
       {d.socio && d.sobres_apertura_registrada === false && (

@@ -196,7 +196,7 @@ function Cerrados({ onListo }) {
   );
 }
 
-// ---------- Cambios de coste: la factura trae un coste más de un 20 % por encima (o, desde #233, por debajo) del de Epos (no aplicado) ----------
+// ---------- Cambios de coste: la factura trae un coste más de un 40 % por encima o por debajo del de Epos (#306; hasta el 40 % se aplica solo) ----------
 function SecCoste({ lista, otras, onListo }) {
   const [busy, setBusy] = useState(null);
   const decidir = async (c, decision) => {
@@ -211,7 +211,7 @@ function SecCoste({ lista, otras, onListo }) {
   };
   return (
     <div className="card mt">
-      <div className="head"><div><h2>Cambios de coste</h2><p className="sub">La factura trae un coste más de un 20 % por encima o por debajo del de Epos y no se ha aplicado. Una bajada grande suele ser una línea asociada al producto equivocado o un error de unidades: compruébalo antes de aplicarla. «Es real» guarda en Epos el coste completo (con IVA y recargo, impuestos incluidos) y, si el margen baja del 35 %, crea el aviso en «Precio». Conviene resolver esto antes que el precio. «Enviar a tienda»: si el envase trae precio marcado, se aplican el coste nuevo y ese precio; si no, vuelve aquí sin aplicar nada.</p></div></div>
+      <div className="head"><div><h2>Cambios de coste</h2><p className="sub">El coste del albarán se aplica solo en Epos si cambia hasta un 40 %. Aquí solo quedan los saltos de más del 40 %, que casi siempre son un error de unidades por bulto o una línea asociada al producto equivocado: no se han aplicado. Al corregir la línea en Recepción → Pedidos (o con «Está bien» del agente), el coste entra solo y desaparece de aquí. Si el salto es de verdad, «Es real» lo guarda en Epos y, si el margen baja del objetivo, crea el aviso en «Precio». Conviene resolver esto antes que el precio. «Enviar a tienda»: si el envase trae precio marcado, se aplican el coste nuevo y ese precio; si no, vuelve aquí sin aplicar nada.</p></div></div>
       {!lista.length ? <p className="empty">No hay cambios de coste pendientes.</p> : (
         <div className="tabla-scroll">
           <table className="ranking">
