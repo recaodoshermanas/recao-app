@@ -225,7 +225,8 @@ function Pedidos({ proveedores, onCambio }) {
     setMas(false);
   }, [f]);
   useEffect(() => { const t = setTimeout(() => cargar(0), 250); return () => clearTimeout(t); }, [cargar]);
-  const reintentar = async (r) => { try { const x = await fn("aplicar_stock", { id: r.id }); avisar(x.ok ? `Stock sumado (${x.productos} productos)` : `Faltan ${x.errores.length} productos`, x.ok ? "ok" : "mal"); cargar(0); onCambio(); } catch (e) { avisar(e.message, "mal"); } };
+  // #296: reintenta solo las líneas que fallaron (las que ya entraron no se vuelven a sumar); si el producto está en negativo, el stock pasa a ser lo que entra
+  const reintentar = async (r) => { try { const x = await sb.fn("recepcion-stock", { accion: "reintentar", id: r.id }); avisar(x.ok ? `Stock sumado (${x.productos} productos${x.regla_negativo ? `, ${x.regla_negativo} estaban en negativo` : ""})` : `Faltan ${x.errores.length} productos`, x.ok ? "ok" : "mal"); cargar(0); onCambio(); } catch (e) { avisar(e.message, "mal"); } };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <>
