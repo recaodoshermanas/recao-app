@@ -51,7 +51,7 @@ export const PLANTILLA_ACTUAL = 2;
 
 export const ESCALA_B = "1 = justo lo que no queremos · 2 = floja, general o sin ejemplo · 3 = buena, con criterio · 4 = excelente, con iniciativa propia. Se puede puntuar de medio en medio cuando esté justo entre dos.";
 
-export const AVISO_EJERCICIOS = "No se puntúa si lo hace bien, se puntúa cómo aprende: cuántas veces hay que repetirle lo mismo, si pregunta, si se da cuenta sola de que se ha equivocado, y sobre todo si mejora del primer intento al último.";
+export const AVISO_EJERCICIOS = "Estas dos las pones tú, con lo que veas. No se puntúa si le sale bien, se puntúa cómo lo coge: si pregunta, si se da cuenta sola de que se ha equivocado, y si va soltándose.";
 export const AVISO_COMPANERA = "Las pone la trabajadora que la vio en la caja con clientes. Si fueron dos, la media. Ojo: con la paquetería fuera, es lo único en lo que la ha visto trabajar.";
 
 export const CAMPO_PERFIL = {
@@ -76,8 +76,8 @@ export const ITEMS = {
   Q8: { cod: "Q8", titulo: "Equipo", pregunta: "«¿Has tenido que decirle a una compañera algo que no le iba a gustar? ¿Cómo lo hiciste?»", refs: { 1: "Se lo calló y se fue quemada, o fue a la encargada en vez de a ella", 4: "Se lo dijo a ella directamente, con tacto, y la relación siguió bien" } },
   Q9: { cod: "Q9", titulo: "Fiabilidad", pregunta: "«Si llamo a tu última encargada, ¿en qué te diría que eras la mejor del equipo? ¿Y en qué te diría que cojeabas?»", refs: { 1: "«Nada, la verdad», o un defecto de catálogo («soy muy perfeccionista»)", 4: "Dice algo de verdad y, si puede, qué hace para mejorarlo" } },
   P8: { cod: "P8", titulo: "Autonomía", sub: "solo en el puesto de 40 h", soloPrincipal: true, pregunta: "«¿Te ha tocado estar sola, abrir, cerrar o cuadrar caja? ¿Cómo lo hacías?»", refs: { 1: "Nunca y le da inseguridad", 4: "Sí, con pasos claros, y sabe qué hacer si la caja no cuadra" } },
-  C: { cod: "C", titulo: "La caja", sub: "Tecnología", ejercicio: true, consigna: "Se le explica cómo se cobra y hace dos o tres cobros reales. Lo que se mira es la curva, no el último cobro.", refs: { 1: "En el tercer cobro sigue igual que en el primero; no pregunta; se bloquea delante del cliente", 2: "Mejora algo, pero hay que ir dándole cada paso", 3: "Del primero al tercero se nota: pregunta lo justo y ya va sola", 4: "Al tercero va sola y además se adelanta: prepara el cambio, pregunta qué hacer si pagan con tarjeta o si se equivoca" } },
-  K: { cod: "K", titulo: "La paquetería", sub: "Tecnología", ejercicio: true, consigna: "Se lo explica una compañera, no dirección. Si entra un envío de esa compañía lo hace ella; si no, con un paquete de muestra.", refs: { 1: "No se atreve a tocar el programa, o va dando palos de ciego sin preguntar", 2: "Lo saca con ayuda continua", 3: "Lo saca sola tras la explicación, preguntando lo justo", 4: "Lo saca sola y entiende para qué sirve cada paso: pregunta qué pasa si el cliente no trae el código o si el paquete no cabe" } },
+  C: { cod: "C", titulo: "La caja", sub: "Tecnología", ejercicio: true, consigna: "Lo que veas con los clientes que haya. No hace falta montar nada: vale con dejarla cobrar lo que caiga mientras estáis por allí.", refs: { 1: "Se bloquea delante del cliente y espera a que alguien resuelva", 2: "Lo saca, pero hay que estar encima en cada paso", 3: "Se suelta enseguida, pregunta lo justo y ya va sola", 4: "Va sola y se adelanta: prepara el cambio, pregunta qué hacer si pagan con tarjeta o si se equivoca" } },
+  K: { cod: "K", titulo: "La paquetería", sub: "Aprendizaje", ejercicio: true, consigna: "Se le enseña una vez a dar salida a un paquete. No se mira si lo hace bien: se mira cómo lo coge, porque es algo que no ha hecho en su vida.", refs: { 1: "Hay que repetírselo entero y aun así no lo sigue; no pregunta", 2: "Lo saca con ayuda continua, paso por paso", 3: "Se lo dices una vez y lo repite sola, preguntando lo justo", 4: "Lo coge a la primera y entiende el porqué: pregunta qué pasa si el cliente no trae el código o si el paquete no cabe" } },
   H: { cod: "H", titulo: "El hueco", sub: "Proactividad", ejercicio: true, consigna: "Al acabar la paquetería se le dice «ahora vuelvo» y se la deja sola un par de minutos. Es tiempo muerto de verdad, de los que va a haber todos los días.", refs: { 1: "Se sienta o saca el móvil", 2: "Espera de pie sin hacer nada", 3: "Mira la tienda, los productos, los precios; observa a las compañeras", 4: "Se pone con algo: coloca lo que ve torcido, o le pregunta a una compañera si puede echar una mano" } },
   B: { cod: "B", titulo: "La balda", sub: "Proactividad", ejercicio: true, consigna: "Preparada antes de cada candidata, siempre igual: desordenada, con dos productos caducados escondidos y un precio mal puesto. Se le dice solo: «déjala como la dejarías tú». Nada más.", refs: { 1: "Lenta, la deja a medias, no encuentra nada y al terminar se queda parada", 2: "La deja bien pero no ve los caducados ni el precio, o los ve y no dice nada", 3: "La deja bien, encuentra algo y lo comenta sin que se le pregunte", 4: "Todo lo anterior y, al terminar, busca qué más hacer o pregunta si sigue con la de al lado" } },
   X: { cod: "X", titulo: "Que te lo explique ella", sub: "Aprendizaje", ejercicio: true, consigna: "Se le pide que explique cómo se cobra o cómo se hace el envío, como si se lo contara a una compañera que entra mañana.", refs: { 1: "No sabe por dónde empezar, o repite palabras sueltas sin orden", 2: "Lo cuenta de memoria, en el mismo orden que se lo dijeron, sin entender el porqué", 3: "Lo cuenta con sus palabras y en orden", 4: "Lo cuenta con sus palabras, avisa de dónde está el fallo fácil, y pregunta lo que no le ha quedado claro" } },
@@ -103,12 +103,13 @@ export const TRAMOS = [
   { id: "tienda", label: "Tienda y puesto", min: "0-7", items: [] },
   { id: "movil", label: "El móvil", min: "7-12", items: ["E1"] },
   { id: "preguntas", label: "Las nueve preguntas", min: "12-30", grabacion: true, items: ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"] },
-  { id: "caja", label: "La caja", min: "30-39", items: ["C"], aviso: AVISO_EJERCICIOS },
+  { id: "caja", label: "La caja", min: "30-37", items: ["C"], aviso: AVISO_EJERCICIOS },
+  { id: "paqueteria", label: "La paquetería", min: "37-42", items: ["K"] },
   // 21-12-2026: fuera el hueco y la balda. 23-12-2026: fuera también la paquetería y el
   // explícamelo. Queda entrevista de 45 minutos: preguntas, el móvil y la caja. Los ítems que
   // salieron (H, B, K, X) siguen definidos abajo por si se quieren recuperar.
   // 28-12-2026, dirección: fuera las notas de la compañera (Wt, We). Siguen definidas abajo.
-  { id: "cierre", label: "Cierre", min: "39-45", items: ["P8", "T"], perfil: true },
+  { id: "cierre", label: "Cierre", min: "42-48", items: ["P8", "T"], perfil: true },
 ];
 
 // Competencias: media de sus notas × peso. Autonomía solo en principal.
@@ -118,14 +119,14 @@ export const COMPETENCIAS = [
   { id: "trato", label: "Trato al público", notas: ["Q2", "T"], peso: 3, filtroActitud: true },
   { id: "equipo", label: "Trabajo en equipo", notas: ["Q8"], peso: 3, filtroActitud: true },
   { id: "tecnologia", label: "Agilidad con la tecnología", notas: ["E1", "C"], peso: 2 },
-  { id: "aprendizaje", label: "Capacidad de aprendizaje", notas: ["Q6"], peso: 2 },
+  { id: "aprendizaje", label: "Capacidad de aprendizaje", notas: ["Q6", "K"], peso: 2 },
   { id: "fiabilidad", label: "Fiabilidad", notas: ["Q9"], peso: 2 },
   { id: "compromiso", label: "Compromiso con el sector", notas: ["Q1"], peso: 2 },
   { id: "autonomia", label: "Autonomía", notas: ["P8"], peso: 2, soloPrincipal: true },
 ];
 export const UMBRAL_ACTITUD = 2;
 // Desempate: mejor suma de ejercicios; si sigue, mejor experiencia.
-export const EJERCICIOS_DESEMPATE = ["C"];
+export const EJERCICIOS_DESEMPATE = ["C", "K"];
 
 export const UMBRALES = [
   { min: 75, id: "a_contratar", label: "A contratar", fg: "#1E7A46", bg: "#E7F3EC" },
