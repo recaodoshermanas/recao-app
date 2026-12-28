@@ -27,7 +27,8 @@ function Selector({ value, opciones, onPick, cols }) {
   );
 }
 
-const OP_14 = [1, 2, 3, 4].map((v) => ({ v, label: String(v) }));
+// 28-12-2026, dirección: medios puntos en todas las notas. Cuatro niveles obligaban a redondear
+// hacia arriba o hacia abajo cuando la candidata estaba justo en medio.
 const OP_W = [1, 1.5, 2, 2.5, 3, 3.5, 4].map((v) => ({ v, label: String(v), small: true }));
 const OP_SINO = [{ v: "si", label: "Sí" }, { v: "no", label: "No" }];
 
@@ -73,7 +74,7 @@ function Item({ it, value, onPick }) {
     <div style={{ marginBottom: 16 }}>
       {cab}
       <Referencias refs={it.refs} />
-      <Selector value={value} opciones={it.tipo === "media" ? OP_W : OP_14} onPick={onPick} />
+      <Selector value={value} opciones={OP_W} onPick={onPick} />
     </div>
   );
 }

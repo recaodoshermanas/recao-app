@@ -49,7 +49,7 @@ export const MAX_A = 6; // experiencia(0-2)×2 + transporte(1-2)×1
 // ---------- PARTE B · La entrevista (plantilla 2) ----------
 export const PLANTILLA_ACTUAL = 2;
 
-export const ESCALA_B = "1 = justo lo que no queremos · 2 = floja, general o sin ejemplo · 3 = buena, con criterio · 4 = excelente, con iniciativa propia";
+export const ESCALA_B = "1 = justo lo que no queremos · 2 = floja, general o sin ejemplo · 3 = buena, con criterio · 4 = excelente, con iniciativa propia. Se puede puntuar de medio en medio cuando esté justo entre dos.";
 
 export const AVISO_EJERCICIOS = "No se puntúa si lo hace bien, se puntúa cómo aprende: cuántas veces hay que repetirle lo mismo, si pregunta, si se da cuenta sola de que se ha equivocado, y sobre todo si mejora del primer intento al último.";
 export const AVISO_COMPANERA = "Las pone la trabajadora que la vio en la caja con clientes. Si fueron dos, la media. Ojo: con la paquetería fuera, es lo único en lo que la ha visto trabajar.";
