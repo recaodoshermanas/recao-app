@@ -107,15 +107,16 @@ export const TRAMOS = [
   // 21-12-2026: fuera el hueco y la balda. 23-12-2026: fuera también la paquetería y el
   // explícamelo. Queda entrevista de 45 minutos: preguntas, el móvil y la caja. Los ítems que
   // salieron (H, B, K, X) siguen definidos abajo por si se quieren recuperar.
-  { id: "cierre", label: "Cierre", min: "39-45", items: ["P8", "T", "Wt", "We"], avisoAntes: { Wt: AVISO_COMPANERA }, perfil: true },
+  // 28-12-2026, dirección: fuera las notas de la compañera (Wt, We). Siguen definidas abajo.
+  { id: "cierre", label: "Cierre", min: "39-45", items: ["P8", "T"], perfil: true },
 ];
 
 // Competencias: media de sus notas × peso. Autonomía solo en principal.
 // filtroActitud: si su media es < 2, descarta aunque la nota sea alta.
 export const COMPETENCIAS = [
   { id: "proactividad", label: "Proactividad", notas: ["Q5", "Q7"], peso: 3, filtroActitud: true },
-  { id: "trato", label: "Trato al público", notas: ["Q2", "T", "Wt"], peso: 3, filtroActitud: true },
-  { id: "equipo", label: "Trabajo en equipo", notas: ["Q8", "We"], peso: 3, filtroActitud: true },
+  { id: "trato", label: "Trato al público", notas: ["Q2", "T"], peso: 3, filtroActitud: true },
+  { id: "equipo", label: "Trabajo en equipo", notas: ["Q8"], peso: 3, filtroActitud: true },
   { id: "tecnologia", label: "Agilidad con la tecnología", notas: ["E1", "C"], peso: 2 },
   { id: "aprendizaje", label: "Capacidad de aprendizaje", notas: ["Q6"], peso: 2 },
   { id: "fiabilidad", label: "Fiabilidad", notas: ["Q9"], peso: 2 },
