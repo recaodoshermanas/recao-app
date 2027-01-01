@@ -2,7 +2,7 @@
 // Sale del cuadrante (horarios): turnos de trabajo en días marcados como festivo. Con el fichaje al lado para comprobarlo.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { sb } from "../../../src/lib/supabase.js";
-import { cargarFestivos, horasDeTurno, plusFestivo, plusFestivoDia, PLUS_FESTIVO_8H, AMBITOS } from "../../../src/lib/festivos.js";
+import { cargarFestivos, horasDeTurno, plusFestivo, plusFestivoPersona, PLUS_FESTIVO_8H, AMBITOS } from "../../../src/lib/festivos.js";
 import { TURNOS_TRABAJO } from "../../../src/lib/cobertura.js";
 import { Avatar, fechaCorta, hoyStr } from "../ui.jsx";
 import { eur } from "../fmt.js";
@@ -18,6 +18,7 @@ export function PlusFestivo({ equipo }) {
   const mm = String(mes).padStart(2, "0");
   const desde = `${anio}-${mm}-01`, hasta = `${anio}-${mm}-${ultimoDia(anio, mes)}`;
   const nombreDe = useMemo(() => Object.fromEntries((equipo || []).map((u) => [u.id, u.nombre])), [equipo]);
+  const eventualDe = useMemo(() => Object.fromEntries((equipo || []).map((u) => [u.id, !!u.eventual])), [equipo]);
 
   const cargar = useCallback(async () => {
     setDatos(null);
@@ -26,18 +27,21 @@ export function PlusFestivo({ equipo }) {
       const fechas = Object.keys(festivos);
       if (!fechas.length) return setDatos({ festivos, turnos: [], fichados: new Set() });
       const lista = `(${fechas.join(",")})`;
-      const [hs, fs] = await Promise.all([
+      const [hs, fs, ph] = await Promise.all([
         sb.select("horarios", `select=usuario_id,fecha,turno&fecha=in.${lista}`),
         sb.select("fichajes", `select=usuario_id,entrada&anulado=is.false&entrada=gte.${desde}T00:00:00&entrada=lte.${hasta}T23:59:59`),
+        sb.rpc("plus_festivos_sueldo_horas").catch(() => []),
       ]);
+      const porHoras = new Set(ph || []);
       const fichados = new Set((fs || []).map((x) => `${x.usuario_id}|${String(x.entrada).slice(0, 10)}`));
       const turnos = (hs || []).filter((h) => TURNOS_TRABAJO.includes(h.turno)).map((h) => {
         const horas = horasDeTurno(h.turno, h.fecha);
-        return { ...h, horas, importe: plusFestivoDia(h.fecha, horas), fichado: fichados.has(`${h.usuario_id}|${h.fecha}`) };
+        const { importe, nota } = plusFestivoPersona({ fecha: h.fecha, turno: h.turno, horas, eventual: eventualDe[h.usuario_id], porHoras: porHoras.has(h.usuario_id) });
+        return { ...h, horas, importe, nota, fichado: fichados.has(`${h.usuario_id}|${h.fecha}`) };
       });
       setDatos({ festivos, turnos, fichados });
     } catch (e) { setDatos({ festivos: {}, turnos: [], error: true }); }
-  }, [desde, hasta]);
+  }, [desde, hasta, eventualDe]);
   useEffect(() => { cargar(); }, [cargar]);
 
   const mover = (d) => { let m = mes + d, a = anio; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } setMes(m); setAnio(a); };
@@ -51,8 +55,8 @@ export function PlusFestivo({ equipo }) {
   const festivosMes = Object.values(datos?.festivos || {});
 
   const exportar = () => {
-    const cab = ["Persona", "Fecha", "Festivo", "Turno", "Horas", "Plus (€)", "Fichado"];
-    const rows = porPersona.flatMap((p) => p.ts.map((t) => [nombreDe[t.usuario_id] || "", t.fecha, datos.festivos[t.fecha]?.nombre || "", t.turno, String(t.horas).replace(".", ","), t.importe.toFixed(2).replace(".", ","), t.fecha > hoyS ? "Pendiente" : t.fichado ? "Sí" : "No"]));
+    const cab = ["Persona", "Fecha", "Festivo", "Turno", "Horas", "Plus (€)", "Nota", "Fichado"];
+    const rows = porPersona.flatMap((p) => p.ts.map((t) => [nombreDe[t.usuario_id] || "", t.fecha, datos.festivos[t.fecha]?.nombre || "", t.turno, String(t.horas).replace(".", ","), t.importe.toFixed(2).replace(".", ","), t.nota || "", t.fecha > hoyS ? "Pendiente" : t.fichado ? "Sí" : "No"]));
     const csv = [cab, ...rows].map((r) => r.map((x) => `"${String(x)}"`).join(";")).join("\n");
     const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a"); a.href = url; a.download = `plus_festivos_${anio}_${mm}.csv`; a.click(); URL.revokeObjectURL(url);
@@ -63,7 +67,7 @@ export function PlusFestivo({ equipo }) {
       <div className="head">
         <div>
           <h2>Plus festivos de {MESES[mes - 1]}{datos && total > 0 ? ` · ${eur(total, 2)}` : ""}</h2>
-          <p className="sub">{eur(PLUS_FESTIVO_8H, 2)} más por un turno de 8 h en festivo; los turnos más cortos, la parte proporcional (6 h = {eur(plusFestivo(6), 2)}). Sale del cuadrante.</p>
+          <p className="sub">{eur(PLUS_FESTIVO_8H, 2)} más por un turno de 8 h en festivo; los turnos más cortos, la parte proporcional (6 h = {eur(plusFestivo(6), 2)}). El 25/12, 1/1 y 6/1 la plantilla con nómina cobra un turno extra (64 € o 48 € en apoyos). Sale del cuadrante.</p>
         </div>
         <div className="nav-sem">
           <button className="btn-l" onClick={() => mover(-1)} aria-label="Mes anterior">‹</button>
@@ -84,7 +88,7 @@ export function PlusFestivo({ equipo }) {
                   <ul className="pq-l">
                     {p.ts.map((t) => (
                       <li key={t.fecha + t.turno}>
-                        <span>{fechaCorta(t.fecha)} · {t.turno}<span className="pf">{datos.festivos[t.fecha]?.nombre} · {horasTxt(t.horas)}{t.fecha <= hoyS && (t.fichado ? " · fichado" : "")}</span>
+                        <span>{fechaCorta(t.fecha)} · {t.turno}<span className="pf">{datos.festivos[t.fecha]?.nombre} · {horasTxt(t.horas)}{t.fecha <= hoyS && (t.fichado ? " · fichado" : "")}{t.nota ? ` · ${t.nota}` : ""}</span>
                           {t.fecha < hoyS && !t.fichado && <span className="fest-sin">Sin fichaje ese día: compruébalo antes de pagarlo</span>}
                         </span>
                         <span className="der"><b>{eur(t.importe, 2)}</b></span>

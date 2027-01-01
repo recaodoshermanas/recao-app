@@ -19,7 +19,7 @@ const APARTADOS = [
   ["sueldo_horas", "Sueldo por horas", "Laura López y Marina Z: cada turno terminado (horas reales × 8 €) y 6 h × 8 € por día de vacaciones. Se modifica en Cierre de mes → Salarios."],
   ["eventuales", "Eventuales", "Turnos ya terminados de las eventuales: horas reales × precio."],
   ["horas_extras", "Horas extras", "Horas extras apuntadas, cuando termina el turno de ese día."],
-  ["festivos", "Plus de festivos", "37,50 € por un turno de 8 h; si es más corto, la parte proporcional redondeada al euro."],
+  ["festivos", "Plus de festivos", "37,50 € por un turno de 8 h; si es más corto, la parte proporcional redondeada al euro. El 25/12, 1/1 y 6/1, la plantilla con nómina cobra un turno extra (64 €, o 48 € en apoyos)."],
   ["plus", "Plus del mes", "Sale el día 3 del mes siguiente (cuando han terminado las 48 horas de alegación del mes), con lo que calcula Equipo → Plus del mes. Si dirección pone el plus a mano (o «sin plus») a una trabajadora, el automático de ese mes no le entra; si se quita, vuelve."],
   ["formacion", "Formación", "Sesiones de formación ya pasadas: horas × 6 € (6 h por defecto; con hora de inicio y fin, que se ponen en Horarios). No cuentan como día trabajado."],
   ["otros", "Otros extras", "Lista fija (como Pedidos) y extras puntuales."],

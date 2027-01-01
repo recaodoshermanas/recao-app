@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { F, SF, C, btnDark } from "../../lib/styles.js";
 import { sb } from "../../lib/supabase.js";
 import { ymd, horasTurno, horasExtraAuto, horasPagoNavidad, NAV_DIAS_FEST } from "../../lib/turnos.js";
-import { horasPagoDeTurno, horasDeTurno, plusFestivoDia } from "../../lib/festivos.js";
+import { horasPagoDeTurno, horasDeTurno, plusFestivoPersona } from "../../lib/festivos.js";
 import { DIAS_SOLTAR, esTurnoTrabajo, horarioDe, fechaLarga, diasHasta } from "../../lib/bolsa.js";
 import { IcoCalendar } from "../../lib/icons.jsx";
 import { card, seccion, ShiftChip, DateBlock, Hoja } from "../bolsa/BolsaUI.jsx";
@@ -47,7 +47,7 @@ export function calcularMes({ horarios, extras, festivos, ahora = new Date() }) 
     const fin = finTurno(h.turno, h.fecha);
     const fest = festivos[h.fecha];
     const domingo = new Date(`${h.fecha}T12:00:00`).getDay() === 0;
-    const plus = fest && !domingo ? plusFestivoDia(h.fecha, horas) : 0;
+    const plus = fest && !domingo ? plusFestivoPersona({ fecha: h.fecha, turno: h.turno, horas, eventual: true }).importe : 0;
     const hExtra = extrasPorDia[h.fecha] || 0;
     const dia = { ...h, horas, horasReal, doble, festivo: fest || null, plus, hExtra, notasExtra: notasPorDia[h.fecha] || [], importe: r2(horas * PRECIO_HORA_EVENTUAL + hExtra * PRECIO_HORA_EVENTUAL + plus) };
     if (fin && fin <= ahora) trabajados.push(dia); else proximos.push(dia);

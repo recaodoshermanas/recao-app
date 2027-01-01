@@ -34,4 +34,18 @@ export const plusFestivoDia = (fecha, horas) => (NAV_DIAS_FEST.includes(fecha) ?
 
 // #59: 37,50 € por un turno de 8 h; si dura otra cosa, la parte proporcional redondeada hacia arriba al euro (6 h = 29 €).
 // La misma regla está en la base de datos (función extras_auto, que lo mete en Efectivo de sobres y Salarios).
+// #311: lo mismo que calcula el servidor (extras_auto) para la pantalla «Plus festivos».
+// 25/12, 1/1 y 6/1: la plantilla con nómina cobra un turno extra (64 € Mañana/Tarde, 48 € apoyos); eventuales y sueldo por horas ya lo cobran en su turno.
+// Resto de festivos: 37,50 € por 8 h (proporcional); eventuales desde el 1/1/2027, 29 € en 8 h o 22 € en 6 h (proporcional).
+export function plusFestivoPersona({ fecha, turno, horas, eventual, porHoras }) {
+  if (NAV_DIAS_FEST.includes(fecha)) {
+    if (eventual) return { importe: 0, nota: "Eventual: lo cobra en su turno (+75 %)" };
+    if (porHoras) return { importe: 0, nota: "Cobra por horas: va en su sueldo" };
+    const h = turno === "Mañana" || turno === "Tarde" ? 8 : 6;
+    return { importe: h === 8 ? 64 : 48, nota: `Navidad · turno extra (cobra doble) · ${h} h` };
+  }
+  if (!horas) return { importe: 0, nota: "" };
+  if (eventual && fecha >= "2027-01-01") return { importe: horas === 8 ? 29 : Math.ceil((22 * horas) / 6), nota: "" };
+  return { importe: plusFestivo(horas), nota: "" };
+}
 export const plusFestivo = (horas) => (!horas ? 0 : horas === 8 ? PLUS_FESTIVO_8H : Math.ceil((PLUS_FESTIVO_8H * horas) / 8));
